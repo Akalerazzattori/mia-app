@@ -1,0 +1,122 @@
+/* Mía web · capa CONEXIONES (una por servicio, aisladas: si una falla o caduca, las demás siguen).
+   Las claves se guardan SOLO en este aparato (localStorage). Mía no tiene servidor: nadie más las ve.
+   Ojo, honestidad: lo que preguntas SÍ sale hacia la empresa del cerebro que conteste (ver ajustes.html). */
+var CONEX = (function () {
+  'use strict';
+  var INFO = {
+    gemini: { nombre: 'Gemini (Google)', como: 'clave', web: 'https://aistudio.google.com/apikey', prefijo: 'AIza',
+      nota: 'El mejor gratis. En el plan gratis, Google puede usar lo que le preguntas para mejorar sus productos.' },
+    groq: { nombre: 'Groq', como: 'clave', web: 'https://console.groq.com/keys', prefijo: 'gsk_',
+      nota: 'Muy rápido y gratis (cupo diario). Groq dice que no usa lo que le preguntas para entrenar.' },
+    openrouter: { nombre: 'OpenRouter', como: 'unclic', web: 'https://openrouter.ai',
+      nota: 'Un clic, sin copiar claves. Usa sus modelos gratis (cupo diario pequeño); algunos pueden usar lo preguntado para entrenar.' },
+    pollinations: { nombre: 'Pollinations (sin cuenta)', como: 'sincuenta', web: 'https://pollinations.ai',
+      nota: 'Sin cuenta ni clave. Muy limitado (aprox. 1 pregunta cada 15 s) y solo para uso personal. Lo preguntado va a sus servidores.' }
+  };
+  var LISTA = ['gemini', 'groq', 'openrouter', 'pollinations'];
+  function lget(k) { try { return localStorage.getItem('mia_con_' + k) || ''; } catch (e) { return ''; } }
+  function lset(k, v) { try { if (v) localStorage.setItem('mia_con_' + k, v); else localStorage.removeItem('mia_con_' + k); } catch (e) {} }
+  function limpiarClave(v) {   // a veces se pega con texto de más: nos quedamos con la parte que parece la clave
+    v = String(v || '').trim(); var m = v.match(/(AIza[\w-]{30,}|gsk_\w{20,}|sk-or-[\w-]{20,}|sk-[\w-]{20,}|pk_[\w-]{10,}|sk_[\w-]{10,})/);
+    return m ? m[1] : v.replace(/\s+/g, '');
+  }
+  function clave(p) { return lget(p); }
+  function poner(p, v) { lset(p, p === 'pollinations' ? (v ? '1' : '') : limpiarClave(v)); }
+  function activo(p) { return !!lget(p); }
+  function activos() { return LISTA.filter(activo); }
+
+  function pedir(url, op, ms) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 20000);
+    op = op || {}; op.signal = c.signal;
+    return fetch(url, op).then(function (r) {
+      clearTimeout(t);
+      return r.text().then(function (txt) {
+        if (!r.ok) { var e = new Error('HTTP ' + r.status); e.http = r.status; e.cuerpo = txt.slice(0, 800); e.retry = r.headers.get('retry-after'); throw e; }
+        try { return JSON.parse(txt); } catch (er) { var e2 = new Error('respuesta no JSON: ' + txt.slice(0, 100)); e2.roto = 1; throw e2; }
+      });
+    }, function (e) { clearTimeout(t); if (e && e.name === 'AbortError') { var e3 = new Error('tarda demasiado'); e3.lento = 1; throw e3; } var e4 = new Error('no llego (' + ((e && e.message) || e) + ')'); e4.red = 1; throw e4; });
+  }
+
+  /* ---------- Gemini (Google), con clave ---------- */
+  function gemini(sistema, hist, op) {
+    var k = clave('gemini'), modelo = op.modelo || 'gemini-flash-latest', sinSis = op.sinSistema;
+    sinSis = sinSis || /gemma/.test(modelo);
+    var h = hist.slice(); while (h.length && h[0].role !== 'user') h.shift(); if (!h.length) h = [{ role: 'user', content: '' }];
+    if (sinSis) h[0] = { role: 'user', content: sistema + '\n\n---\n' + h[0].content };
+    var body = { contents: h.map(function (x) { return { role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: x.content }] }; }),
+      generationConfig: { maxOutputTokens: 700, temperature: 0.9 } };
+    if (!op.sinPensar) {   // que no se quede «pensando» por dentro: para charlar no hace falta (igual que en el Fujitsu)
+      if (/^gemini-2\.5/.test(modelo)) body.generationConfig.thinkingConfig = { thinkingBudget: /pro/.test(modelo) ? 128 : 0 };
+      else if (/^gemini-/.test(modelo) && !/^gemini-(1|2\.0)/.test(modelo)) body.generationConfig.thinkingConfig = { thinkingLevel: /flash/.test(modelo) ? 'minimal' : 'low' };
+    }
+    if (!sinSis) body.systemInstruction = { parts: [{ text: sistema }] };
+    if (op.web && !/gemma/.test(modelo)) body.tools = [{ google_search: {} }];
+    return pedir('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent',
+      { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify(body) }, op.ms || 9000)
+      .then(function (d) {
+        try { return d.candidates[0].content.parts.filter(function (p) { return !p.thought; }).map(function (p) { return p.text || ''; }).join(''); }
+        catch (e) { var er = new Error('Gemini no devolvió texto (' + (((d.candidates || [])[0] || {}).finishReason || (d.promptFeedback || {}).blockReason || '?') + ')'); throw er; }
+      }, function (e) {   // ajustes automáticos, como en el Fujitsu
+        var cu = e.cuerpo || '';
+        if (e.http === 400 && !sinSis && /developer instruction|system instruction|systemInstruction/i.test(cu)) return gemini(sistema, hist, Object.assign({}, op, { sinSistema: 1 }));
+        if (e.http === 400 && op.web && /google_search|grounding|tool/i.test(cu)) return gemini(sistema, hist, Object.assign({}, op, { web: 0 }));
+        if (e.http === 400 && !op.sinPensar && /thinking/i.test(cu)) return gemini(sistema, hist, Object.assign({}, op, { sinPensar: 1 }));
+        if (e.http === 429 && op.web && /ground|google_search/i.test(cu)) return gemini(sistema, hist, Object.assign({}, op, { web: 0 }));
+        throw e;
+      });
+  }
+  function geminiModelos() {
+    return pedir('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', { headers: { 'x-goog-api-key': clave('gemini') } }, 6000).then(function (d) {
+      return (d.models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0; }).map(function (m) { return m.name.split('/').pop(); })
+        .filter(function (m) { return /flash|gemma/.test(m) && !/image|tts|live|audio|embed/.test(m); });
+    }).catch(function () { return []; });
+  }
+
+  /* ---------- OpenRouter: un clic (OAuth PKCE, la clave se crea sola y se queda en este aparato) ---------- */
+  function openrouter(sistema, hist, op) {
+    return pedir('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + clave('openrouter') },
+      body: JSON.stringify({ model: op.modelo || 'openrouter/free', messages: [{ role: 'system', content: sistema }].concat(hist), max_tokens: 900, temperature: 0.9 }) }, op.ms || 20000).then(chatTexto);
+  }
+  function b64url(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function orEmpezar(vuelta) {
+    var a = new Uint8Array(48); crypto.getRandomValues(a); var ver = b64url(a);
+    try { localStorage.setItem('mia_or_ver', ver); } catch (e) {}
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)).then(function (h) {
+      location.href = 'https://openrouter.ai/auth?callback_url=' + encodeURIComponent(vuelta) + '&code_challenge=' + b64url(h) + '&code_challenge_method=S256';
+    });
+  }
+  function orCanjear(code) {
+    var ver = ''; try { ver = localStorage.getItem('mia_or_ver') || ''; localStorage.removeItem('mia_or_ver'); } catch (e) {}
+    if (!ver) return Promise.reject(new Error('Se ha perdido la conexión a medias. Vuelve a pulsar «Conectar con un clic».'));
+    return pedir('https://openrouter.ai/api/v1/auth/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, code_verifier: ver, code_challenge_method: 'S256' }) }, 20000)
+      .then(function (d) { if (!d.key) throw new Error('OpenRouter no ha dado la clave.'); poner('openrouter', d.key); return true; });
+  }
+
+  /* ---------- Groq, con clave (comprobado 12/12/2026: deja llamar desde el navegador) ---------- */
+  function groq(sistema, hist, op) {
+    return pedir('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + clave('groq') },
+      body: JSON.stringify({ model: op.modelo || 'openai/gpt-oss-120b', messages: [{ role: 'system', content: sistema }].concat(hist), max_tokens: 900, temperature: 0.9 }) }, op.ms || 15000).then(chatTexto);
+  }
+
+  /* ---------- Pollinations: sin cuenta (último recurso antes de Mini Pony) ---------- */
+  function pollinations(sistema, hist, op) {
+    return pedir('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'openai', messages: [{ role: 'system', content: sistema }].concat(hist), private: true }) }, op.ms || 20000).then(chatTexto);
+  }
+
+  function chatTexto(d) {
+    var ch = (d.choices || [])[0] || {}, m = ch.message || {}, t = m.content || '';
+    if (Array.isArray(t)) t = t.map(function (x) { return (x && x.text) || ''; }).join('');
+    if (!String(t).trim()) throw new Error('respuesta vacía (fin: ' + (ch.finish_reason || '?') + ')');
+    return t;
+  }
+  var FN = { gemini: gemini, groq: groq, openrouter: openrouter, pollinations: pollinations };
+  function llamar(p, sistema, hist, op) { return FN[p](sistema, hist, op || {}); }
+
+  function exportar() { var o = {}; LISTA.forEach(function (p) { if (lget(p)) o[p] = lget(p); }); return o; }
+  function importar(o) { LISTA.forEach(function (p) { if (o && o[p]) lset(p, o[p]); }); }
+  function pista(p) { var k = clave(p); return k ? 'empieza por «' + k.slice(0, 4) + '…», ' + k.length + ' caracteres' : 'sin clave'; }
+
+  return { INFO: INFO, LISTA: LISTA, clave: clave, poner: poner, activo: activo, activos: activos, llamar: llamar,
+    geminiModelos: geminiModelos, orEmpezar: orEmpezar, orCanjear: orCanjear, exportar: exportar, importar: importar, pista: pista };
+})();

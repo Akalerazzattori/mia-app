@@ -1,0 +1,226 @@
+/* Mía web · capa MEMORIA (docs/PLAN_mia_para_todos.md §4)
+   Todo vive SOLO en este aparato (IndexedDB del navegador). Nunca pasa por ningún servidor de Mía.
+   Si IndexedDB falla, se usa localStorage (sin conversaciones largas) y Mía sigue hablando sin recuerdos. */
+var MEM = (function () {
+  'use strict';
+  var DBN = 'mia', db = null, KV = {}, MODO = 'nada';
+  var STOPW = {};
+  ('de la el en y a que los las un una por con para es lo se me te mi tu su al del ya no si como mas pero esto eso esta este estas estos hablabamos hablamos dijiste dije conversacion charla recuerdas acuerdas otra vez ayer antes hoy muy bien algo nada todo todos tambien porque cuando donde quien cual cuanto hay tengo tienes tiene puedes puede quiero quieres hacer hace dime sabes oye mia vale pues bueno gracias hola sobre entre desde hasta tus mis sus nos les fue era son estoy estas esta ese esa eso aqui ahi alli asi aun tal tan cosa cosas vez veces dia')
+    .split(' ').forEach(function (w) { STOPW[w] = 1; });
+
+  function sinTildes(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  function raiz(w) { return w.length <= 5 ? w : w.slice(0, Math.max(5, w.length - 2)); }
+  function raices(t, min) {   // raíces informativas de un texto (sin repetir)
+    var out = [], vistos = {};
+    (sinTildes(t).match(new RegExp('[a-z0-9ñ]{' + (min || 3) + ',}', 'g')) || []).forEach(function (w) {
+      if (STOPW[w] || /^\d+$/.test(w)) return; var r = raiz(w); if (!vistos[r]) { vistos[r] = 1; out.push(r); }
+    });
+    return out;
+  }
+  var SECRETO = /(sk-[\w-]{16,}|AIza[\w-]{30,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|cfut_\w{20,}|xox[abprs]-[\w-]{10,}|eyJ[\w-]{20,}\.[\w-]{10,}\.[\w-]{10,}|\b[A-Za-z0-9+\/_\-]{32,}={0,2}|\b(?:\d[ -]?){13,19}\b|\b[A-Z]{2}\d{2}(?: ?\d{4}){4,7}\b|(?:contrase[ñn]a|password|passwd|clave|token|api[_ ]?key|pin)\s*[:=]\s*\S+)/gi;
+  function tapar(t) { return String(t || '').replace(SECRETO, '[oculto]'); }
+
+  /* ---------- abrir ---------- */
+  function abrir() {
+    return new Promise(function (res) {
+      try {
+        if (!window.indexedDB) return res(false);
+        var r = indexedDB.open(DBN, 2);
+        r.onupgradeneeded = function (ev) {
+          var d = r.result, tx = r.transaction, s;
+          if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+          if (!d.objectStoreNames.contains('msg')) { s = d.createObjectStore('msg', { keyPath: 'k' }); s.createIndex('conv', 'conv'); s.createIndex('ts', 'ts'); }
+          s = tx.objectStore('msg');
+          if (!s.indexNames.contains('r')) {   // índice de palabras (raíces): buscar recuerdos sin leer todos los mensajes
+            s.createIndex('r', 'r', { multiEntry: true });
+            if (ev.oldVersion >= 1) { var c = s.openCursor(); c.onsuccess = function () { var cur = c.result; if (cur) { var v = cur.value; if (!v.r) { v.r = raices(v.texto); cur.update(v); } cur.continue(); } }; }
+          }
+        };
+        r.onsuccess = function () { db = r.result; res(true); };
+        r.onerror = r.onblocked = function () { res(false); };
+      } catch (e) { res(false); }
+    });
+  }
+  var listo = abrir().then(function (ok) {
+    if (!ok) {
+      MODO = 'local';
+      try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf('mia_kv_') === 0) KV[k.slice(7)] = JSON.parse(localStorage.getItem(k)); } } catch (e) {}
+      return;
+    }
+    MODO = 'idb';
+    return new Promise(function (res) {
+      try {
+        var c = db.transaction('kv').objectStore('kv').openCursor();
+        c.onsuccess = function () { var cur = c.result; if (cur) { KV[cur.key] = cur.value; cur.continue(); } else res(); };
+        c.onerror = function () { res(); };
+      } catch (e) { res(); }
+    });
+  }).then(function () {
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(function (p) { KV._persist = !!p; }); } catch (e) {}
+  });
+
+  /* ---------- clave → valor (ficha, hechos, vetos, preferencias, diario, estado de Pony…) ---------- */
+  // varias pestañas (la cara y Ajustes) ven siempre lo mismo
+  var canal = null; try { canal = new BroadcastChannel('mia-mem'); canal.onmessage = function (m) { var d = m.data || {};
+    if (d.todo) { KV = {}; DF = null; return; } if (d.borrar) delete KV[d.k]; else KV[d.k] = d.v; if (d.k === 'df') DF = null; }; } catch (e) {}
+  function avisar(o) { try { canal && canal.postMessage(o); } catch (e) {} }
+  function get(k, d) { var v = KV[k]; return v === undefined ? d : v; }
+  function set(k, v) {
+    KV[k] = v; avisar({ k: k, v: v });
+    if (MODO !== 'idb') { try { localStorage.setItem('mia_kv_' + k, JSON.stringify(v)); } catch (e) {} return Promise.resolve(); }
+    return new Promise(function (res) {
+      try { var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = tx.onerror = tx.onabort = function () { res(); }; } catch (e) { res(); }
+    });
+  }
+  function borrarClave(k) { delete KV[k]; avisar({ k: k, borrar: 1 }); if (MODO !== 'idb') { try { localStorage.removeItem('mia_kv_' + k); } catch (e) {} return Promise.resolve(); }
+    return new Promise(function (res) { try { var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = tx.onerror = function () { res(); }; } catch (e) { res(); } }); }
+
+  /* ---------- conversaciones ---------- */
+  // DF = en cuántos mensajes sale cada raíz: sirve para saber qué palabras son raras (informativas)
+  var DF = null, dfSucio = false, dfT = 0;
+  function df() { if (!DF) DF = get('df', { n: 0, c: {} }); return DF; }
+  function dfSuma(texto, signo) {
+    var d = df(); d.n += signo; raices(texto).forEach(function (r) { d.c[r] = Math.max(0, (d.c[r] || 0) + signo); if (!d.c[r]) delete d.c[r]; });
+    dfSucio = true; clearTimeout(dfT); dfT = setTimeout(dfGuardar, 3000);
+  }
+  function dfGuardar() { if (dfSucio && DF) { dfSucio = false; return set('df', DF); } return Promise.resolve(); }
+  window.addEventListener('pagehide', function () { dfGuardar(); });
+
+  // guarda una lista de mensajes {fuente, conv, rol, texto, ts, idx}; devuelve cuántos eran nuevos
+  function guardarVarios(lista) {
+    lista = (lista || []).filter(function (m) { return m && String(m.texto || '').trim(); });
+    if (!lista.length || MODO !== 'idb') return Promise.resolve(0);
+    return new Promise(function (res) {
+      var nuevos = 0;
+      try {
+        var tx = db.transaction('msg', 'readwrite'), st = tx.objectStore('msg');
+        lista.forEach(function (m) {
+          var texto = String(m.texto).trim(), ts = m.ts || Date.now() / 1000;
+          var reg = { k: m.fuente + '|' + m.conv + '|' + (m.idx !== undefined && m.idx !== null ? m.idx : ts) + '|' + m.rol, fuente: m.fuente, conv: String(m.conv), rol: m.rol, texto: texto, tn: sinTildes(texto), ts: ts, r: raices(texto) };
+          var r = st.add(reg);
+          r.onsuccess = function () { nuevos++; dfSuma(texto, 1); };
+          r.onerror = function (ev) { ev.preventDefault(); ev.stopPropagation(); };   // ya estaba
+        });
+        tx.oncomplete = tx.onerror = tx.onabort = function () { res(nuevos); };
+      } catch (e) { res(nuevos); }
+    });
+  }
+  function guardar(fuente, conv, rol, texto) { return guardarVarios([{ fuente: fuente, conv: conv, rol: rol, texto: texto, ts: Date.now() / 1000 + Math.random() / 1000 }]); }
+
+  function ultimos(conv, n) {   // los últimos n mensajes de una conversación (para el hilo de hoy)
+    if (MODO !== 'idb') return Promise.resolve([]);
+    return new Promise(function (res) {
+      var out = [];
+      try {
+        var c = db.transaction('msg').objectStore('msg').index('conv').openCursor(IDBKeyRange.only(conv));
+        c.onsuccess = function () { var cur = c.result; if (cur) { out.push(cur.value); cur.continue(); } else {
+          out.sort(function (a, b) { return a.ts - b.ts; });
+          res(out.slice(-n).map(function (m) { return { role: m.rol === 'user' ? 'user' : 'assistant', content: m.texto }; }));
+        } };
+        c.onerror = function () { res([]); };
+      } catch (e) { res([]); }
+    });
+  }
+  function recorrer(fn) {   // pasa por todos los mensajes (fn devuelve false para parar)
+    if (MODO !== 'idb') return Promise.resolve();
+    return new Promise(function (res) {
+      try {
+        var c = db.transaction('msg').objectStore('msg').openCursor();
+        c.onsuccess = function () { var cur = c.result; if (cur && fn(cur.value) !== false) cur.continue(); else res(); };
+        c.onerror = function () { res(); };
+      } catch (e) { res(); }
+    });
+  }
+  function contar() {
+    if (MODO !== 'idb') return Promise.resolve({ total: 0, fuentes: {} });
+    var f = {}, t = 0;
+    return recorrer(function (m) { t++; f[m.fuente] = (f[m.fuente] || 0) + 1; }).then(function () { return { total: t, fuentes: f }; });
+  }
+  function delDia(conv) {   // mensajes de un día (para el diario)
+    if (MODO !== 'idb') return Promise.resolve([]);
+    return new Promise(function (res) {
+      var out = [];
+      try {
+        var c = db.transaction('msg').objectStore('msg').index('conv').openCursor(IDBKeyRange.only(conv));
+        c.onsuccess = function () { var cur = c.result; if (cur) { out.push(cur.value); cur.continue(); } else res(out.sort(function (a, b) { return a.ts - b.ts; })); };
+        c.onerror = function () { res([]); };
+      } catch (e) { res([]); }
+    });
+  }
+
+  /* ---------- recuerdos: buscar en tus conversaciones (aquí mismo, gratis) ----------
+     Igual que en el Fujitsu: solo cuentan las palabras RARAS; un trozo vale si comparte 2+ raras o 1 muy rara;
+     1 por conversación, máx. n; se tapan claves y contraseñas. */
+  function buscar(texto, convActual, n, pedido, vetado) {
+    var pal = raices(texto).slice(0, 12), d = df();
+    if (!pal.length || d.n < 20) return Promise.resolve([]);
+    var tope = Math.max(3, Math.floor(d.n * (pedido ? 0.06 : 0.02))), muy = Math.max(2, Math.floor(d.n * 0.003));
+    function frec(w) { if (w.length <= 4) return d.c[w] || 0; var s = 0; for (var k in d.c) if (k.indexOf(w) === 0) s += d.c[k]; return s; }
+    var fr = {}, utiles = pal.filter(function (w) { fr[w] = frec(w); return fr[w] > 0 && fr[w] <= tope; });
+    if (!utiles.length) return Promise.resolve([]);
+    var re = {}; pal.forEach(function (w) { re[w] = new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (w.length > 4 ? '' : '\\b')); });
+    var cand = [], vistos0 = {};
+    // solo se leen los mensajes que tienen alguna de las palabras raras (índice «r»)
+    var leer = MODO !== 'idb' ? Promise.resolve([]) : Promise.all(utiles.map(function (w) {
+      return new Promise(function (res) {
+        try { var rg = w.length > 4 ? IDBKeyRange.bound(w, w + '\uffff') : IDBKeyRange.only(w), q = db.transaction('msg').objectStore('msg').index('r').getAll(rg, 3000);
+          q.onsuccess = function () { res(q.result || []); }; q.onerror = function () { res([]); }; } catch (e) { res([]); }
+      });
+    })).then(function (ls) { var out = []; ls.forEach(function (l) { l.forEach(function (m) { if (!vistos0[m.k]) { vistos0[m.k] = 1; out.push(m); } }); }); return out; });
+    return leer.then(function (ms) { ms.forEach(function (m) {
+      if (m.conv === convActual) return;
+      var dentro = utiles.filter(function (w) { return re[w].test(m.tn); });
+      if (!dentro.length) return;
+      var vale = dentro.length >= 2 || dentro.some(function (w) { return fr[w] <= muy; }) || pedido;
+      if (vale && vetado && vetado(m.texto)) vale = false;
+      if (vale) cand.push({ d: dentro.length, t: pal.filter(function (w) { return re[w].test(m.tn); }).length, m: m, w: dentro[0] });
+    }); }).then(function () {
+      cand.sort(function (a, b) { return b.d - a.d || b.t - a.t || b.m.ts - a.m.ts; });
+      var vistos = {}, out = [], nombre = get('perfil', {}).nombre || 'la persona';
+      cand.some(function (c) {
+        var m = c.m; if (vistos[m.conv]) return false; vistos[m.conv] = 1;
+        var i = m.tn.search(re[c.w]), ini = Math.max(0, i - 120), trozo = m.texto.slice(ini, ini + 280).replace(/\s+/g, ' ').trim();
+        var f = new Date(m.ts * 1000), fecha = ('0' + f.getDate()).slice(-2) + '/' + ('0' + (f.getMonth() + 1)).slice(-2) + '/' + f.getFullYear();
+        var quien = m.rol === 'user' ? nombre : ({ claude: 'Claude', chatgpt: 'ChatGPT', mia: 'Mía' }[m.fuente] || 'la IA');
+        out.push({ txt: '[' + fecha + ', ' + quien + '] ' + tapar((ini ? '…' : '') + trozo).slice(0, 320), fecha: fecha, quien: quien, trozo: tapar(trozo) });
+        return out.length >= (n || 4);
+      });
+      return out;
+    });
+  }
+
+  /* ---------- copia de seguridad, borrar todo ---------- */
+  function exportar(conClaves) {
+    var kv = {}; Object.keys(KV).forEach(function (k) { if (k !== 'df' && k.charAt(0) !== '_') kv[k] = KV[k]; });
+    var msgs = [];
+    return recorrer(function (m) { msgs.push({ f: m.fuente, c: m.conv, r: m.rol, t: m.texto, s: m.ts, k: m.k }); }).then(function () {
+      var out = { mia: 'copia', version: 1, fecha: new Date().toISOString(), kv: kv, mensajes: msgs };
+      if (conClaves && window.CONEX) out.conexiones = CONEX.exportar();
+      return out;
+    });
+  }
+  function importarCopia(o) {
+    if (!o || o.mia !== 'copia') return Promise.reject(new Error('Ese archivo no es una copia de Mía.'));
+    var ps = Object.keys(o.kv || {}).map(function (k) { return set(k, o.kv[k]); });
+    if (o.conexiones && window.CONEX) CONEX.importar(o.conexiones);
+    var lista = (o.mensajes || []).map(function (m) { var p = String(m.k || '').split('|'); return { fuente: m.f, conv: m.c, rol: m.r, texto: m.t, ts: m.s, idx: p.length >= 4 ? p[2] : undefined }; });
+    var total = 0, i = 0;
+    function lote() { if (i >= lista.length) return Promise.resolve(total); var l = lista.slice(i, i + 500); i += 500; return guardarVarios(l).then(function (n) { total += n; return lote(); }); }
+    return Promise.all(ps).then(lote).then(function (n) { return dfGuardar().then(function () { return n; }); });
+  }
+  function borrarTodo() {
+    KV = {}; DF = null; avisar({ todo: 1 });
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('mia_') === 0) localStorage.removeItem(k); }); } catch (e) {}
+    if (MODO !== 'idb') return Promise.resolve();
+    return new Promise(function (res) {
+      try { var tx = db.transaction(['kv', 'msg'], 'readwrite'); tx.objectStore('kv').clear(); tx.objectStore('msg').clear(); tx.oncomplete = tx.onerror = function () { res(); }; } catch (e) { res(); }
+    });
+  }
+
+  return {
+    listo: listo, modo: function () { return MODO; }, get: get, set: set, borrarClave: borrarClave,
+    guardar: guardar, guardarVarios: guardarVarios, ultimos: ultimos, delDia: delDia, recorrer: recorrer, contar: contar, buscar: buscar, dfGuardar: dfGuardar,
+    exportar: exportar, importarCopia: importarCopia, borrarTodo: borrarTodo,
+    util: { sinTildes: sinTildes, raiz: raiz, raices: raices, tapar: tapar, STOPW: STOPW }
+  };
+})();

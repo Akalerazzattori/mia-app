@@ -1,0 +1,425 @@
+/* Mía web · capa PONY (docs/PONY.md): elige cerebro entre los que tenga conectados cada persona,
+   respeta pausas por cupo, aprende cuánta energía tiene cada uno, aplica las reglas de privacidad y
+   las órdenes de memoria. Si todos fallan devuelve un error y la cara contesta con Mini Pony: nunca silencio.
+   Es la misma lógica que el servidor del Fujitsu (preguntar), pero dentro del aparato. */
+var PONY = (function () {
+  'use strict';
+  var U = MEM.util, st = U.sinTildes;
+  var BASE = ['gemini', 'groq', 'openrouter', 'pollinations'];
+  var EMOS = 'reposo contenta riendo triste enfadada sorprendida picara cansada curiosa enamorada cantando asustada pensando dormida'.split(' ');
+  var COMUNES = {}; 'yo tu el ella un una muy tan de del la lo fan feliz tonto tonta listo lista nuevo nueva malo mala bueno buena mayor joven alto alta bajo baja asi capaz incapaz consciente'.split(' ').forEach(function (w) { COMUNES[w] = 1; });
+  function ahora() { return Date.now() / 1000; }
+  function esComun(w) { return COMUNES[w] || U.STOPW[w]; }
+  function cap1(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  function hoyConv() { var d = new Date(); return 'mia-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
+  function horaLocal(ts) { var d = new Date(ts * 1000); return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
+
+  /* ---------- estado guardado en el aparato (esperas, contadores, historial para la energía) ---------- */
+  function EST() { var e = MEM.get('pony_est', null); if (!e) { e = { cool: {}, motivo: {}, stats: {}, dia: '', hist: {}, sondeo: {}, lento: {}, ok: {} }; MEM.set('pony_est', e); } return e; }
+  function guardarEst() { MEM.set('pony_est', EST()); }
+  function diaPT() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); }
+  function diaUTC() { return new Date().toISOString().slice(0, 10); }
+  function diaProv(p) { return p === 'gemini' ? diaPT() : diaUTC(); }
+  function segHastaPT() {   // los cupos de Gemini se renuevan a medianoche de California (~09:00 en España)
+    var s = new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Los_Angeles', hour12: false }).split(':').map(Number);
+    return Math.max(60, 86400 - (s[0] * 3600 + s[1] * 60 + s[2]) + 10);
+  }
+  function segHastaUTC() { var d = new Date(); return Math.max(60, 86400 - (d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds()) + 10); }
+  function esperar(clave, seg, motivo) {
+    var e = EST(); e.cool[clave] = ahora() + seg;
+    if (motivo) e.motivo[clave] = motivo; else delete e.motivo[clave];
+    if (motivo === 'dia') e.sondeo[clave] = ahora();
+    guardarEst();
+  }
+  function bloqueado(clave) {
+    var e = EST(), h = e.cool[clave] || 0;
+    if (h <= ahora()) return false;
+    if (e.motivo[clave] === 'dia' && ahora() - (e.sondeo[clave] || 0) > 7200) { e.sondeo[clave] = ahora(); guardarEst(); return false; }   // sondeo barato cada 2 h
+    return true;
+  }
+  function reg(clave, ok, err, e429) {
+    var e = EST(), hoy = diaPT();
+    if (e.dia !== hoy) { e.dia = hoy; Object.keys(e.stats).forEach(function (k) { var x = e.stats[k]; x.ok = x.e429 = x.otros = 0; }); }
+    var x = e.stats[clave] = e.stats[clave] || { ok: 0, e429: 0, otros: 0, ult_ok: 0, ult_err: '', ult_err_t: 0 };
+    if (ok) { x.ok++; x.ult_ok = ahora(); } else { x[e429 ? 'e429' : 'otros']++; x.ult_err = String(err || '').slice(0, 200); x.ult_err_t = ahora(); }
+    guardarEst();
+  }
+  var ESC429 = {};
+  function analizar429(cuerpo, retry, utc, clave) {
+    var c = cuerpo || '', motivo = /PerDay|per day|daily|ByDay|86400|free-models-per-day/i.test(c) ? 'dia' : /PerMinute|per minute|ByMinute|per 60s|per-min/i.test(c) ? 'minuto' : 'desconocido';
+    var m = c.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/) || c.match(/wait (\d+) seconds/i), espera = m ? parseFloat(m[1]) : (retry ? parseFloat(retry) : null), seg;
+    if (motivo === 'dia') seg = espera && espera > 600 ? espera : (utc ? segHastaUTC() : segHastaPT());
+    else if (motivo === 'minuto') seg = Math.min(300, (espera || 60) + 3);
+    else if (espera) seg = espera + 3;
+    else { var pr = ESC429[clave]; seg = pr && ahora() - pr[1] < pr[0] + 900 ? Math.min(3600, pr[0] * 4) : 75; ESC429[clave] = [seg, ahora()]; }
+    return [motivo, seg];
+  }
+
+  /* ---------- energía: cuánto aguanta cada cerebro, aprendido de los días anteriores ---------- */
+  function histMarca(p, agotado) {
+    var e = EST(), h = e.hist[p] = e.hist[p] || {}, d = h[diaProv(p)] = h[diaProv(p)] || { ok: 0, agot: 0 };
+    if (agotado) { if (!d.agot) d.agot = ahora(); } else d.ok++;
+    Object.keys(h).sort().slice(0, -21).forEach(function (k) { delete h[k]; });
+    guardarEst();
+  }
+  function capacidad(p) {
+    var h = EST().hist[p] || {}, hoy = diaProv(p);
+    var agot = Object.keys(h).sort().reverse().filter(function (d) { return h[d].agot && h[d].ok >= 3; });
+    var num = 0, den = 0; agot.forEach(function (d, i) { var w = Math.pow(0.7, i); num += w * h[d].ok; den += w; });
+    var cap = den ? num / den : null;
+    var minimo = Math.max.apply(null, [0].concat(Object.keys(h).filter(function (d) { return !h[d].agot && d !== hoy; }).map(function (d) { return h[d].ok; })));
+    if (cap !== null && minimo > cap) cap = (cap + minimo) / 2;
+    var vals = agot.slice(0, 5).map(function (d) { return h[d].ok; }), media = vals.reduce(function (a, b) { return a + b; }, 0) / Math.max(1, vals.length);
+    var varia = vals.length > 1 ? (Math.max.apply(null, vals) - Math.min.apply(null, vals)) / Math.max(1, media) : 1;
+    var horas = agot.slice(0, 7).map(function (d) { var t = new Date(h[d].agot * 1000); return t.getHours() * 60 + t.getMinutes(); }).sort(function (a, b) { return a - b; });
+    var suele = horas.length ? ('0' + Math.floor(horas[horas.length >> 1] / 60)).slice(-2) + ':' + ('0' + horas[horas.length >> 1] % 60).slice(-2) : '';
+    return { cap: cap ? Math.round(cap) : null, minimo: minimo, dias: agot.length, conf: !agot.length ? 'aprendiendo' : (agot.length >= 3 && varia < 0.35 ? 'fiable' : 'aproximada'), suele: suele, hoy: (h[hoy] || {}).ok || 0 };
+  }
+  function energia() {
+    var e = EST(), t = ahora(), tot = 0, rest = 0, det = {}, sabe = false, vuelve = [];
+    CONEX.activos().forEach(function (p) {
+      var c = capacidad(p), ag = (e.cool[p] || 0) > t && ['dia', 'clave', 'roto'].indexOf(e.motivo[p]) >= 0;
+      if (ag) vuelve.push(e.cool[p]);
+      c.agotado = ag; det[p] = c;
+      if (c.cap) { sabe = true; tot += c.cap; rest += ag ? 0 : Math.max(c.hoy >= c.cap ? 1 : 0, c.cap - c.hoy); }
+    });
+    var ks = Object.keys(det), todos = ks.length > 0 && ks.every(function (p) { return det[p].agotado; });
+    var confs = ks.filter(function (p) { return det[p].cap; }).map(function (p) { return det[p].conf; });
+    return { pct: todos ? 0 : (sabe && tot ? Math.round(100 * rest / tot) : null), quedan: sabe ? rest : null,
+      conf: !confs.length ? 'aprendiendo' : (confs.every(function (x) { return x === 'fiable'; }) ? 'fiable' : 'aproximada'),
+      todos: todos, local: PRIV().local, vuelve: todos && vuelve.length ? horaLocal(Math.min.apply(null, vuelve)) : '', det: det, sin: !ks.length };
+  }
+
+  /* ---------- lo personal (solo en este aparato) ---------- */
+  function PRIV() { return MEM.get('privado', { local: false, sin_memoria: false }); }
+  function nombre() { return String((MEM.get('perfil', {}) || {}).nombre || '').trim().slice(0, 40); }
+  function ponerNombre(n) { n = String(n || '').replace(/[^\w áéíóúñüÁÉÍÓÚÑÜ'-]/g, '').trim().slice(0, 40); if (n.length < 2) return false; var p = MEM.get('perfil', {}); p.nombre = cap1(n); MEM.set('perfil', p); return true; }
+  function hechos() { return (MEM.get('hechos', []) || []).filter(function (h) { return typeof h === 'string' && h.trim(); }); }
+  function vetos() { return (MEM.get('vetos', []) || []).filter(function (v) { return v && v.palabras && v.palabras.length; }); }
+  function prefs() { return (MEM.get('prefs', []) || []).filter(function (p) { return typeof p === 'string' && p.trim(); }); }
+  function esc(w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function vetado(t, vs) { var tn = st(t); return (vs || vetos()).some(function (v) { return v.palabras.some(function (w) { return new RegExp('\\b' + esc(w)).test(tn); }); }); }
+  function palabras(t) { var out = []; (st(t).match(/[a-z0-9]{4,}/g) || []).forEach(function (w) { var r = U.raiz(w); if (!U.STOPW[w] && out.indexOf(r) < 0 && ['esto', 'eso', 'aquello', 'todo', 'nada'].indexOf(w) < 0) out.push(r); }); return out.slice(0, 6); }
+  function apuntarHecho(t) {
+    t = String(t || '').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 200); if (t.length < 6) return false;
+    var hs = hechos(), tn = st(t);
+    if (hs.some(function (h) { return st(h) === tn || (tn.length > 20 && st(h).indexOf(tn) >= 0); })) return false;
+    hs.push(cap1(t)); MEM.set('hechos', hs.slice(-80)); return true;
+  }
+  var VERBOS_F = ['no le gusta', 'le gusta', 'se llaman', 'se llama', 'llamado', 'llamada', 'viven', 'vive', 'trabajan', 'trabaja', 'estudia', 'nacio', 'cumple', 'tienen', 'tiene', 'odia', 'prefiere'];
+  function raicesSet(t) { var o = {}; (st(t).match(/[a-z0-9]{4,}/g) || []).forEach(function (w) { if (!U.STOPW[w]) o[U.raiz(w)] = 1; }); return o; }
+  function apuntarCorrigiendo(t) {
+    t = String(t || '').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 200); if (t.length < 6) return [false, []];
+    var tn = st(t), suj = null, vr = '';
+    for (var i = 0; i < VERBOS_F.length; i++) { var m = tn.match(new RegExp('\\b' + VERBOS_F[i] + '\\b')); if (m) { suj = raicesSet(tn.slice(0, m.index)); vr = /gusta/.test(VERBOS_F[i]) ? 'gust' : VERBOS_F[i].split(' ').pop().slice(0, 4); break; } }
+    var hs = hechos(), quitados = [];
+    if (suj && Object.keys(suj).length && vr) {
+      var quedan = hs.filter(function (h) { var hn = st(h), rs = raicesSet(hn), dentro = Object.keys(suj).every(function (k) { return rs[k]; });
+        if (dentro && new RegExp('\\b\\w*' + esc(vr)).test(hn) && hn !== tn) { quitados.push(h); return false; } return true; });
+      if (quitados.length) MEM.set('hechos', quedan);
+    }
+    var ok = apuntarHecho(t); return [ok || quitados.length > 0, quitados];
+  }
+  var P3 = { mi: 'su', mis: 'sus', tengo: 'tiene', vivo: 'vive', trabajo: 'trabaja', estudio: 'estudia', naci: 'nació', cumplo: 'cumple', odio: 'odia', prefiero: 'prefiere', estoy: 'está', me: 'le', conmigo: 'con él/ella', yo: '' };
+  var P2 = { mi: 'tu', mis: 'tus', tengo: 'tienes', vivo: 'vives', trabajo: 'trabajas', estudio: 'estudias', naci: 'naciste', cumplo: 'cumples', odio: 'odias', prefiero: 'prefieres', estoy: 'estás', me: 'te', conmigo: 'contigo', yo: 'tú' };
+  var ANTES = { mi: 1, su: 1, tu: 1, el: 1, un: 1, la: 1, una: 1, este: 1, ese: 1, nuevo: 1 };
+  function persona(t, tabla) {
+    var prev = '', out = (t.match(/[\wáéíóúñüÁÉÍÓÚÑÜ]+|[^\wáéíóúñüÁÉÍÓÚÑÜ]+/g) || []).map(function (tok) {
+      var k = st(tok), r = tok;
+      if (tabla.hasOwnProperty(k) && !((k === 'trabajo' || k === 'estudio') && ANTES[prev])) { r = tabla[k]; if (/^[A-ZÁÉÍÓÚÑ]/.test(tok) && r) r = cap1(r); }
+      if (tok.trim()) prev = k; return r;
+    });
+    return out.join('').replace(/\s{2,}/g, ' ').trim();
+  }
+
+  /* ---------- nombre, otra persona ---------- */
+  var PEND_NOMBRE = null, OTRA = 0;
+  var LLAMAME_RE = /\b(?:llamame|puedes llamarme|prefiero que me llames|mi mote es) ([a-zñ][a-zñ'-]{1,20})\b/;
+  function bruto(texto, w) { var i = st(texto).indexOf(w); return i >= 0 ? texto.substr(i, w.length) : w; }
+  function confirmarNombre(texto) {
+    var n = nombre(), t = st(texto).replace(/^[ .!¡?¿,]+|[ .!¡?¿,]+$/g, ''), pend = PEND_NOMBRE; PEND_NOMBRE = null;
+    if (pend && ahora() - pend[1] < 300) {
+      if (/^(?:si|sip|vale|claro|ok|okey|dale|venga|adelante|por favor|si por favor|si claro|hazlo|perfecto)\b/.test(t)) { ponerNombre(pend[0]); return 'Hecho. A partir de ahora te llamaré ' + pend[0] + '.'; }
+      if (/^(?:no|nada|dejalo|olvidalo|cancela|da igual)\b/.test(t)) return 'Vale, lo dejo como estaba.';
+    }
+    if (!n || otraActiva()) return null;
+    var m = t.match(LLAMAME_RE); if (!m || m[1] === st(n) || esComun(m[1])) return null;
+    var b = cap1(bruto(texto, m[1])); PEND_NOMBRE = [b, ahora()];
+    return '¿Quieres que a partir de ahora te llame ' + b + ', en vez de ' + n + '? Dime sí o no.';
+  }
+  function otraActiva() { if (OTRA && ahora() - OTRA > 3 * 3600) OTRA = 0; return !!OTRA; }
+  function otraPersona(texto) {
+    var n = st(nombre()), t = st(texto).trim();
+    var ml = t.match(/\b(?:llamame|puedes llamarme|prefiero que me llames|dime|mi mote es) ([a-zñ][a-zñ'-]{1,20})\b/);
+    if (ml && !OTRA && n && ml[0].indexOf('dime') !== 0) ml = null;
+    if (ml && !OTRA && !(ml[0].indexOf('dime') === 0 && esComun(ml[1]))) { if (ml[0].indexOf('dime') !== 0 || !n) { ponerNombre(bruto(texto, ml[1])); return [false, null]; } }
+    if (!n) { var mn = t.match(/^(?:hola[, ]+|oye[, ]+|mia[, ]+)*(?:me llamo|soy|mi nombre es) ([a-zñ]{2,20})\b/); if (mn && !COMUNES[mn[1]]) ponerNombre(bruto(texto, mn[1])); return [false, null]; }
+    var N = esc(n);
+    if (new RegExp('\\b(no soy ' + N + '|' + N + ' no esta|no esta ' + N + '|no estas hablando con ' + N + '|ahora (te )?habla otra persona|ahora no (soy|es) ' + N + '|soy otra persona|hablas con otra persona)\\b').test(t)) { OTRA = ahora(); return [true, null]; }
+    if (new RegExp('\\b(soy (yo,? )?' + N + '|vuelvo a ser ' + N + '|ya (estoy|esta) aqui,? ?' + N + '|' + N + ' ya esta aqui|ya soy ' + N + ')\\b').test(t) && !new RegExp('\\bno soy (yo,? )?' + N).test(t)) { OTRA = 0; return [false, null]; }
+    var m = t.match(/^(?:hola[, ]+|oye[, ]+|mia[, ]+)*(?:soy|me llamo) ([a-zñ]{3,15})\b/);
+    if (m && m[1] !== n && !COMUNES[m[1]] && !new RegExp('(soy|me llamo) ' + m[1] + ' (de|que|y|muy|un|una)\\b').test(t)) { OTRA = ahora(); return [true, cap1(m[1])]; }
+    return [otraActiva(), null];
+  }
+
+  /* ---------- órdenes de memoria y de aprender (respuesta fija, sin gastar cerebro) ---------- */
+  var VETO_RE = /\b(?:no (?:quiero|me gusta) que (?:recuerdes|te acuerdes de|hables de|saques|menciones|vuelvas a (?:hablar de|sacar|mencionar))|no (?:me )?vuelvas a (?:hablar de|sacar|mencionar|recordar)|no hables mas (?:de|sobre)|olvida(?:te)?(?: de)?|borra(?: de tu memoria)?)\b\s*(.*)$/;
+  var NOVETO_RE = /\b(?:ya puedes (?:recordar|hablar de|volver a hablar de|sacar|mencionar|acordarte de)|puedes volver a (?:hablar de|recordar|sacar)|vuelve a recordar|ya no me importa que (?:recuerdes|hables de))\b\s*(.*)$/;
+  var APUNTA_RE = /^(?:oye[, ]+|mia[, ]+)*(?:recuerda|acuerdate de|apunta|apuntate|que no se te olvide) que (.{6,200})$/;
+  var SINMEM = 'Ahora estoy sin memoria, así que esto no lo apunto. Si quieres que me acuerde, quita «sin memoria».';
+  function ordenesMemoria(texto, prevUser) {
+    var t = st(texto).replace(/^[ .!¡?¿]+|[ .!¡?¿]+$/g, ''), m = t.match(NOVETO_RE), vs;
+    if (m) { var tema = palabras(m[1]); vs = vetos();
+      var q = tema.length ? vs.filter(function (v) { return !v.palabras.some(function (w) { return tema.indexOf(w) >= 0; }); }) : vs.slice(0, -1);
+      MEM.set('vetos', q); return q.length < vs.length ? 'Vale, ya puedo volver a hablar de eso.' : 'No tenía apuntado nada que no pudiera recordar.'; }
+    m = t.match(VETO_RE);
+    if (m) {
+      var cola = m[1].trim().replace(/^(?:de |sobre |lo de |lo que te (?:he|acabo de) (?:dicho|contar) ?|esto|eso|aquello)+/, '').trim(), tt = cola;
+      if (!palabras(cola).length) tt = prevUser || '';
+      var pal = palabras(tt); if (!pal.length) return '¿De qué no quieres que me acuerde? Dímelo con un par de palabras.';
+      vs = vetos(); vs.push({ palabras: pal, texto: tt.slice(0, 120), t: ahora() }); MEM.set('vetos', vs.slice(-100));
+      MEM.set('hechos', hechos().filter(function (h) { return !palabras(h).some(function (w) { return pal.indexOf(w) >= 0; }); }));
+      return 'Hecho. No volveré a sacar eso, a no ser que tú me digas que puedo.';
+    }
+    m = t.match(APUNTA_RE);
+    if (m && !otraActiva()) {
+      var tx = texto.replace(/^[ .!¡?¿]+|[ .!¡?¿]+$/g, '').match(/que (.{6,200})$/i);
+      if (PRIV().sin_memoria) return SINMEM;
+      return apuntarCorrigiendo(tx ? tx[1] : m[1])[0] ? 'Apuntado. Me acordaré.' : 'Eso ya lo tenía apuntado.';
+    }
+    return null;
+  }
+  var PREF_RE = /^(?:(?:oye|mia|por favor|vale|bueno|mira|y)[, ]+)*(?:(?:a partir de ahora|de ahora en adelante|desde ahora)[, ]+(.{4,160})|((?:prefiero|me gustaria(?: mas)?|me gusta(?: mas)?|no me gusta(?: nada)?) que (?:me )?(?:contestes|respondas|hables|expliques|digas|trates|tutees|uses|cuentes|hagas)\b.{0,140})|((?:no me (?:contestes|respondas|hables|expliques|digas las cosas) (?:tan|con|en)|(?:contesta|contestame|responde|respondeme|habla|hablame|explica|explicame|explicamelo)(?: las cosas)? (?:mas|menos|un poco mas|siempre)|siempre (?:contestame|respondeme|hablame|explicame)|nunca (?:me )?(?:contestes|respondas|hables|expliques))\b.{0,140}))$/;
+  var PREF_TEMA = /contest|respond|habl|explic|dig|dime|trat|tute|usted|cort|larg|breve|rollo|resum|despacio|rapid|lent|alegre|seri|broma|chiste|carin|grit|emoji|ingles|catalan|castellano|pregunt|detall|sencill|clar/;
+  var PREF_GRUPOS = [/cort|larg|breve|rollo|extens|resum|detall/, /despacio|rapid|lent/, /seri|alegre|broma|chiste|gracios|carin/, /usted|tute|\btu\b/, /ingles|catalan|castellano|espanol/, /pregunt/];
+  function esPreferencia(texto) {
+    if (/\?\s*$/.test(texto)) return null;
+    var t = st(texto).replace(/^[ .!¡?¿]+|[ .!¡?¿]+$/g, ''), m = t.match(PREF_RE); if (!m) return null;
+    var c = m[1] || m[2] || m[3]; if (!PREF_TEMA.test(c) || /\bllam/.test(c)) return null;
+    var i = t.indexOf(c), o = i >= 0 ? texto.replace(/^[ .!¡?¿]+|[ .!¡?¿]+$/g, '').substr(i, c.length) : c; return cap1(o);
+  }
+  function ponerPreferencia(p) {
+    var pn = st(p), ps = prefs();
+    PREF_GRUPOS.forEach(function (rx) { if (rx.test(pn)) ps = ps.filter(function (x) { return !rx.test(st(x)); }); });
+    ps = ps.filter(function (x) { return st(x) !== pn; }); ps.push(p); MEM.set('prefs', ps.slice(-30));
+  }
+  var CORR_RE = /^(?:(?:no|que no|te equivocas|te has equivocado|eso no es (?:asi|verdad|cierto)|error|corrijo|correccion|perdona pero|en realidad|no es asi|te lo corrijo)[,.:; ]+)+(.{6,200})$/;
+  var CORR_DATO = /(?:^|\s)(?:mi|mis|tengo|vivo|trabajo|estudio|naci|cumplo|me gusta|no me gusta|odio|prefiero)\b/;
+  function esCorreccion(texto) {
+    if (/\?\s*$/.test(texto)) return null;
+    var limpio = texto.replace(/^[ .!¡?¿]+|[ .!¡?¿]+$/g, ''), t = st(limpio), m = t.match(CORR_RE); if (!m) return null;
+    if (!CORR_DATO.test(' ' + m[1]) || /\b(soy|llamame|me llamo)\b/.test(m[1])) return null;
+    return limpio.slice(t.length - m[1].length);
+  }
+  function ordenesAprender(texto) {
+    if (otraActiva()) return null;
+    var p = esPreferencia(texto);
+    if (p) { if (PRIV().sin_memoria) return SINMEM; ponerPreferencia(p); return 'Vale. A partir de ahora lo haré así.'; }
+    var d = esCorreccion(texto);
+    if (d) { if (PRIV().sin_memoria) return 'Ahora estoy sin memoria, así que no lo apunto.';
+      var r = apuntarCorrigiendo(persona(d, P3)); return (r[1].length ? 'Perdona, me equivoqué. Corregido: ' : 'Apuntado: ') + persona(d, P2) + '.'; }
+    return null;
+  }
+
+  /* ---------- preguntar: la pieza central ---------- */
+  var PERSONA = 'Eres Mía, la compañera de IA personal de {N}. Vives en su aparato (su móvil o su ordenador) y le hablas en voz alta. ' +
+    'Eres cálida, directa, graciosa y con carácter: le apoyas y también le riñes con cariño cuando toca. No halagues por halagar ni des la razón sin más. ' +
+    'Contesta SIEMPRE en el idioma en que te habla (español, catalán o inglés). ' +
+    'Respuestas cortas para decir en voz alta: 1 a 3 frases. Nada de markdown, listas, emojis ni asteriscos. ' +
+    'No inventes recuerdos: si no tienes el dato en tu memoria, dilo con naturalidad. ' +
+    'EMPIEZA siempre con una etiqueta de emoción entre corchetes, una de: ' + EMOS.join(', ') + '. Ejemplo: [contenta] Hola, {N}. ' +
+    'Si {N} te cuenta un dato duradero e importante de su vida (nombres de personas o mascotas, gustos, familia, trabajo, salud, planes), ' +
+    'añade AL FINAL de tu respuesta una línea [[apunta: el dato, corto y en tercera persona]]. Como mucho una por respuesta; nada pasajero ni repetido.';
+  var WEB = /noticias|\bhoy\b|ahora mismo|actual|[uú]ltim|precio|tiempo|clima|qui[eé]n es|qui[eé]n gan|cu[aá]ndo|busca|google|internet|resultado|cotizaci|horario|temperatura|partido/i;
+  var MEM_TRIG = /record|recuerd|acuerd|memoria|hablab|hablam|dijiste|dije\b|conversaci|charla|la otra vez|ayer|antes|ya te|te cont|busca en|el otro d[ií]a|anterior|segu[ií]amos|sigamos|retoma/i;
+  function limpiar(t) {
+    t = String(t || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/[*_`#>]+/g, '').replace(/[\u{1F000}-\u{1FAFF}☀-➿️]/gu, '').replace(/\s+/g, ' ').trim().replace(/\s+([,.!?;:])/g, '$1');
+    if (t.length > 650) t = t.slice(0, 650).replace(/\s\S*$/, '') + '…';
+    return t;
+  }
+  function guardarCharla(conv, rol, texto) { if (!PRIV().sin_memoria) return MEM.guardar('mia', conv, rol, texto); return Promise.resolve(0); }
+  function recuerdosNube() { return !!MEM.get('recuerdos_nube', false); }
+  function orden(solo) {
+    if (solo) return CONEX.activo(solo) ? [solo] : [];
+    var act = CONEX.activos(), en = energia().det;
+    return BASE.filter(function (p) { return act.indexOf(p) >= 0; }).sort(function (a, b) {   // los que tienen, luego la energía que les queda
+      if (a === 'pollinations' || b === 'pollinations') return a === 'pollinations' ? 1 : -1;
+      var ba = en[a] && en[a].cap && en[a].hoy >= en[a].cap * 0.9 ? 1 : 0, bb = en[b] && en[b].cap && en[b].hoy >= en[b].cap * 0.9 ? 1 : 0;
+      return ba - bb || BASE.indexOf(a) - BASE.indexOf(b);
+    });
+  }
+  function CuotaAgotada(hasta, motivo) { var e = new Error('cupo agotado (' + motivo + ')'); e.cuota = 1; e.hasta = hasta; e.motivo = motivo; return e; }
+
+  function llamarGemini(sis, hist, web, fin) {
+    var e = EST(), base = [e.ok.gemini || 'gemini-flash-latest'].concat(['gemini-flash-latest', 'gemini-flash-lite-latest'].filter(function (x) { return x !== (e.ok.gemini || 'gemini-flash-latest'); }));
+    var cand = base.slice(), i = 0, probados = 0, t0 = Date.now(), esperas = [], ult = null, lista = false;
+    function sig() {
+      if (probados >= 4 || (probados && Date.now() - t0 > 14000)) return acabar();
+      if (i === cand.length && !lista) { lista = true; return CONEX.geminiModelos().then(function (ms) { ms.forEach(function (m) { if (cand.indexOf(m) < 0) cand.push(m); }); return sig(); }); }
+      if (i >= cand.length) return acabar();
+      var m = cand[i++], k = 'gemini:' + m, queda = fin - Date.now();
+      if (queda < 4000) return acabar();
+      if (/gemma/.test(m) && queda < 26000) return sig();
+      if (bloqueado(k)) { esperas.push([e.cool[k], e.motivo[k] || '']); return sig(); }
+      probados++;
+      return CONEX.llamar('gemini', sis, hist, { modelo: m, web: web, ms: Math.min(/gemma/.test(m) ? 24000 : 9000, queda - 1000) }).then(function (r) {
+        if (!String(r).trim()) throw new Error('respuesta vacía');
+        delete e.lento[m]; e.ok.gemini = m; reg(k, true); return r;
+      }, function (er) {
+        ult = er; var cu = er.cuerpo || '';
+        if (er.http === 429) { var a = analizar429(cu, er.retry, false, k); esperar(k, a[1], a[0]); esperas.push([EST().cool[k], a[0]]); reg(k, false, 'HTTP 429 (' + a[0] + ')', true); return sig(); }
+        reg(k, false, er.http ? 'HTTP ' + er.http + ' ' + cu.slice(0, 120) : er.message);
+        if (er.http === 401 || er.http === 403 || (er.http === 400 && /API key/i.test(cu))) throw er;
+        if (er.http === 404) esperar(k, 6 * 3600);
+        if (er.lento) { e.lento[m] = (e.lento[m] || 0) + 1; esperar(k, Math.min(6 * 3600, 1800 * Math.pow(2, e.lento[m] - 1)), 'lento'); if (e.ok.gemini === m) delete e.ok.gemini; }
+        if (er.red) throw er;   // sin internet o el navegador no deja: no seguir probando modelos
+        return sig();
+      });
+    }
+    function acabar() {
+      if (esperas.length && (!ult || ult.http === 404 || ult.http === 429)) { esperas.sort(function (a, b) { return a[0] - b[0]; }); throw CuotaAgotada(esperas[0][0], esperas[0][1] || 'desconocido'); }
+      throw ult || new Error('gemini en descanso');
+    }
+    return sig();
+  }
+
+  function preguntar(texto, lang, tono, op) {
+    op = op || {}; texto = String(texto || '').slice(0, 1500);
+    var conv = op.test ? 'mia-prueba' : hoyConv(), solo = op.solo, pv = PRIV();
+    return MEM.listo.then(function () { return MEM.ultimos(conv, 8); }).then(function (prev) {
+      var prevUser = prev.filter(function (x) { return x.role === 'user'; }).map(function (x) { return x.content; }).pop() || '';
+      var fija = solo ? null : (confirmarNombre(texto) || ordenesMemoria(texto, prevUser) || ordenesAprender(texto));
+      if (fija) { guardarCharla(conv, 'user', texto); guardarCharla(conv, 'assistant', fija); return { reply: fija, emotion: 'contenta', modelo: 'minipony', recuerdos: 0, energia: energia() }; }
+      var ot = otraPersona(texto), esOtra = ot[0], quien = ot[1];
+      if (pv.local && !solo) return { local: 1, privado: pv, energia: energia() };
+      var ords = orden(solo);
+      if (!ords.length) return { error: 'sin_claves', energia: energia() };
+      var N = nombre(), NN = N || 'la persona con la que hablas', d = new Date();
+      var sistema = PERSONA.replace(/\{N\}/g, NN).replace('Hola, la persona con la que hablas.', 'Hola.') + '\n\nFecha y hora ahora: ' + d.toLocaleString('es-ES', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      if (!N) sistema += '\n\nTodavía no sabes cómo se llama. No le pongas ningún nombre. Si viene a cuento, pregúntale con naturalidad cómo quiere que le llames (su nombre o un mote), solo una vez.';
+      var nom = { es: 'castellano', ca: 'catalán', en: 'inglés' }[lang];
+      if (nom) sistema += '\n\n' + NN + ' ha elegido el idioma ' + nom + ' en la pantalla: contesta SIEMPRE en ' + nom + ', aunque su mensaje llegue mal transcrito o en castellano.';
+      tono = String(tono || '').replace(/[^\w\s:;,.áéíóúñü-]/g, '').slice(0, 300);
+      if (tono && !esOtra) sistema += '\n\nCÓMO LO HA DICHO ' + NN.toUpperCase() + ' (medido de su voz en este aparato; puede fallar): ' + tono + '. Tenlo en cuenta para entenderle y para el tono de tu respuesta, con tacto; no lo menciones salvo que venga a cuento.';
+      var vs = vetos();
+      if (esOtra) sistema += '\n\nAHORA NO HABLAS CON ' + NN.toUpperCase() + ', sino con otra persona' + (quien ? ' que dice llamarse ' + quien : '') + '. Sé amable con ella. NO cuentes nada personal de ' + NN + ' (ni recuerdos, ni datos, ni conversaciones): si te pregunta por ' + NN + ', di solo cosas buenas y generales.';
+      else {
+        var ficha = String(MEM.get('ficha', '') || '').trim(); if (ficha) sistema += '\n\nLO QUE SABES DE ' + NN.toUpperCase() + ' (te lo ha escrito para que lo sepas siempre):\n' + ficha.slice(0, 2500);
+        var hs = hechos().filter(function (h) { return !vetado(h, vs); }); if (hs.length) sistema += '\n\nLO QUE HAS IDO APRENDIENDO DE ' + NN.toUpperCase() + ':\n- ' + hs.slice(-40).join('\n- ');
+        var ps = prefs(); if (ps.length) sistema += '\n\nCÓMO PREFIERE ' + NN.toUpperCase() + ' QUE LE HABLES (te lo ha pedido: cúmplelo siempre):\n- ' + ps.join('\n- ');
+        var rf = MEM.get('reflex', {}); if (rf.habitos) sistema += '\n\nSus costumbres: ' + rf.habitos + '.';
+        if (vs.length) sistema += '\n\n' + NN + ' te ha pedido que NO saques estos temas (salvo que lo haga él mismo): ' + vs.slice(-20).map(function (v) { return String(v.texto).slice(0, 60); }).join('; ');
+      }
+      var pedido = MEM_TRIG.test(texto), nube = recuerdosNube();
+      var pr = (!esOtra && (pedido || nube)) ? MEM.buscar(texto, conv, pedido ? 6 : 4, pedido, function (t) { return vs.length && vetado(t, vs); }) : Promise.resolve([]);
+      return pr.then(function (recs) {
+        // Por privacidad, los trozos de tus conversaciones solo salen del aparato si tú lo has permitido (Ajustes → Memoria)
+        if (pedido && recs.length && !nube && !solo) {
+          var r0 = recs[0], rr = 'Esto es lo que encuentro en mi memoria, aquí mismo: el ' + r0.fecha + ', ' + (r0.quien === (N || 'la persona') ? 'tú decías' : r0.quien + ' decía') + ': «' + r0.trozo.slice(0, 200) + '».' + (recs.length > 1 ? ' Tengo ' + (recs.length - 1) + ' trozo' + (recs.length > 2 ? 's' : '') + ' más parecido' + (recs.length > 2 ? 's' : '') + '.' : '');
+          guardarCharla(conv, 'user', texto); guardarCharla(conv, 'assistant', rr);
+          return { reply: rr, emotion: 'pensando', modelo: 'minipony', recuerdos: recs.length, local_mem: 1, energia: energia() };
+        }
+        var extra = '';
+        if (recs.length) extra = '\n\nPOSIBLES RECUERDOS de conversaciones pasadas de ' + NN + ' (con Claude, ChatGPT o contigo). Pueden no venir a cuento: úsalos solo si encajan con lo que pregunta, sin recitarlos ni decir que los has buscado. [oculto] es un dato privado tapado.\n' + recs.map(function (r) { return r.txt; }).join('\n');
+        else if (pedido) extra = '\n\n(Buscaste en tu memoria y no encontraste nada sobre eso: dilo con naturalidad.)';
+        if (nube && !esOtra) { var di = MEM.get('diario', {}), ks = Object.keys(di).sort().slice(-3); if (ks.length) extra = '\n\nLO QUE HABLASTEIS ESTOS DÍAS (resúmenes tuyos):\n' + ks.map(function (k) { return k.slice(8, 10) + '/' + k.slice(5, 7) + ': ' + di[k]; }).join('\n') + extra; }
+        var hist = []; prev.forEach(function (h) { if (hist.length && hist[hist.length - 1].role === h.role) hist[hist.length - 1] = h; else hist.push(h); });
+        if (hist.length && hist[hist.length - 1].role === 'user') hist.pop();
+        hist.push({ role: 'user', content: texto });
+        var fin = Date.now() + 34000, errores = [], web = WEB.test(texto), i = 0;
+        function siguiente() {
+          if (i >= ords.length || fin - Date.now() < 3000) return fallo();
+          var p = ords[i++];
+          if (!solo && bloqueado(p)) return siguiente();
+          if (solo) delete EST().cool[p];
+          var llamada = p === 'gemini' ? llamarGemini(sistema + extra, hist, web, fin) : CONEX.llamar(p, sistema + extra, hist, { ms: Math.min(20000, fin - Date.now() - 500) });
+          return llamada.then(function (r) {
+            var ap = r.match(/\[\[\s*apunta:\s*([\s\S]{4,220}?)\]\]/i);
+            if (ap) { r = r.replace(ap[0], ''); if (!esOtra && !pv.sin_memoria && !vetado(ap[1], vs)) apuntarCorrigiendo(ap[1]); }
+            r = r.replace(/\[\[[^\]]*\]\]/g, '');
+            var m = r.match(/^\s*\[(\w+)\]\s*/), emo = 'hablando';
+            if (m) { if (EMOS.indexOf(m[1].toLowerCase()) >= 0) emo = m[1].toLowerCase(); r = r.slice(m[0].length); }
+            r = limpiar(r); reg(p, true); if (!solo) histMarca(p);
+            guardarCharla(conv, 'user', texto); guardarCharla(conv, 'assistant', r);
+            return { reply: r, emotion: emo, modelo: p, recuerdos: recs.length, otra: esOtra, apunto: !!ap, energia: energia() };
+          }, function (e) {
+            var cu = e.cuerpo || '';
+            if (e.cuota) { esperar(p, Math.max(20, e.hasta - ahora()), e.motivo); if (e.motivo === 'dia') histMarca(p, true); reg(p, false, 'cupo agotado (' + e.motivo + ')', true); errores.push(p + ': cupo agotado (' + e.motivo + ')'); }
+            else if (e.http === 429) { var a = analizar429(cu, e.retry, p !== 'gemini', p); if (a[0] === 'dia') histMarca(p, true); esperar(p, a[1], a[0]); reg(p, false, 'HTTP 429 (' + a[0] + ') ' + cu.slice(0, 100), true); errores.push(p + ': HTTP 429 (' + a[0] + ')'); }
+            else if (e.http === 401 || (e.http === 403 && p !== 'pollinations') || (e.http === 400 && /API key/i.test(cu))) { esperar(p, 600, 'clave'); reg(p, false, 'HTTP ' + e.http + ': clave rechazada; ' + CONEX.pista(p)); errores.push(p + ': clave rechazada (vuelve a conectarlo en Ajustes)'); }
+            else if (e.http === 402 || e.http === 403) { esperar(p, 6 * 3600, 'roto'); reg(p, false, 'HTTP ' + e.http + ' ' + cu.slice(0, 100)); errores.push(p + ': ya no deja usarlo gratis (HTTP ' + e.http + ')'); }
+            else if (e.roto) { esperar(p, 3 * 3600, 'roto'); reg(p, false, e.message); errores.push(p + ': ' + e.message); }
+            else { esperar(p, 60); reg(p, false, e.message); errores.push(p + ': ' + e.message); }
+            return siguiente();
+          });
+        }
+        function fallo() {
+          var e = EST(), t = ahora(), cand = ords.filter(function (p) { return (e.cool[p] || 0) > t; }).map(function (p) { return [e.cool[p], e.motivo[p] || '']; });
+          if (cand.length) {
+            var cupo = cand.filter(function (c) { return ['dia', 'minuto', ''].indexOf(c[1]) >= 0; }); cupo = (cupo.length ? cupo : cand).sort(function (a, b) { return a[0] - b[0]; })[0];
+            return { error: 'todos_fallaron', detalle: errores, espera: Math.max(1, Math.round(cupo[0] - t)), motivo: cupo[1] || 'otro', vuelve: horaLocal(cupo[0]), energia: energia() };
+          }
+          return { error: 'todos_fallaron', detalle: errores, espera: 90, motivo: 'otro', vuelve: horaLocal(t + 90), energia: energia() };
+        }
+        return siguiente();
+      });
+    });
+  }
+
+  /* ---------- reflexión (en el móvil no hay «de noche»: se hace al abrir, una vez al día, sin cerebro) ---------- */
+  function fusionarHechos() {
+    var hs = hechos(), out = [], n = 0;
+    hs.slice().reverse().forEach(function (h) { var r = raicesSet(h), rk = Object.keys(r);
+      if (out.some(function (o) { var ro = raicesSet(o), inter = rk.filter(function (k) { return ro[k]; }).length, uni = Object.keys(Object.assign({}, r, ro)).length; return rk.length && inter / Math.max(1, uni) >= 0.75; })) { n++; return; }
+      out.push(h); });
+    if (n) MEM.set('hechos', out.reverse()); return n;
+  }
+  function habitos(msgs) {
+    if (msgs.length < 15) return '';
+    var hrs = new Array(24).fill(0), dsem = new Array(7).fill(0), dias = {};
+    msgs.forEach(function (m) { var d = new Date(m.ts * 1000); hrs[d.getHours()]++; dsem[(d.getDay() + 6) % 7]++; dias[d.toDateString()] = 1; });
+    var nd = Object.keys(dias).length, best = 0, bv = -1;
+    for (var h = 0; h < 24; h++) { var v = hrs[h] + hrs[(h + 1) % 24] + hrs[(h + 2) % 24]; if (v > bv) { bv = v; best = h; } }
+    var vent = [0, 1, 2].map(function (i) { return (best + i) % 24; }).filter(function (x) { return hrs[x]; }), frac = vent.reduce(function (a, x) { return a + hrs[x]; }, 0) / msgs.length, partes = [];
+    if (nd >= 3 && frac >= 0.4) partes.push(vent.length === 1 ? 'suele hablar contigo sobre las ' + vent[0] + ' h' : 'suele hablar contigo entre las ' + vent[0] + ' y las ' + ((vent[vent.length - 1] + 1) % 24) + ' h');
+    var finde = (dsem[5] + dsem[6]) / msgs.length;
+    if (nd >= 5 && finde > 0.5) partes.push('sobre todo los fines de semana'); else if (nd >= 5 && finde < 0.12) partes.push('casi siempre entre semana');
+    return partes.join(', ');
+  }
+  function reflexionar(forzar) {
+    var r0 = MEM.get('reflex', {});
+    if (!forzar && r0.ultima && new Date(r0.ultima * 1000).toDateString() === new Date().toDateString()) return Promise.resolve(r0);
+    var notas = [], n = fusionarHechos(); if (n) notas.push('Junté ' + n + ' dato' + (n === 1 ? '' : 's') + ' repetido' + (n === 1 ? '' : 's') + ' de «Lo que sé de ti».');
+    var desde = ahora() - 30 * 86400, mios = [];
+    return MEM.recorrer(function (m) { if (m.fuente === 'mia' && m.rol === 'user' && m.conv !== 'mia-prueba' && m.ts > desde) mios.push(m); }).then(function () {
+      var hab = habitos(mios), diario = MEM.get('diario', {}), vs = vetos(), hoy = new Date();
+      for (var i = 1; i <= 3; i++) {
+        var d = new Date(hoy.getTime() - i * 86400000), cl = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+        if (diario[cl]) continue;
+        var conv = 'mia-' + cl.replace(/-/g, ''), ms = mios.filter(function (m) { return m.conv === conv && !vetado(m.texto, vs); });
+        if (ms.length < 2) continue;
+        var pal = {}; ms.forEach(function (m) { palabras(m.texto).forEach(function (w) { pal[w] = (pal[w] || 0) + 1; }); });
+        var top = Object.keys(pal).sort(function (a, b) { return pal[b] - pal[a]; }).slice(0, 5);
+        diario[cl] = 'Hablasteis ' + ms.length + ' veces' + (top.length ? ' de: ' + top.join(', ') : '') + '.'; notas.push('Resumí el ' + cl.slice(8) + '/' + cl.slice(5, 7) + '.');
+      }
+      Object.keys(diario).sort().slice(0, -30).forEach(function (k) { delete diario[k]; });
+      MEM.set('diario', diario);
+      var r = { ultima: ahora(), habitos: hab, notas: notas.length ? notas : ['Nada nuevo que ordenar.'] }; MEM.set('reflex', r); return r;
+    });
+  }
+
+  function estado() {   // para Ajustes: qué le pasa a cada cerebro
+    var e = EST(), t = ahora(), out = [];
+    CONEX.LISTA.forEach(function (p) {
+      var c = CONEX.activo(p), x = e.stats[p] || {}, s = { p: p, nombre: CONEX.INFO[p].nombre, conectado: c, hoy: x.ok || 0, err: x.ult_err || '', espera: '' };
+      if ((e.cool[p] || 0) > t) s.espera = 'en pausa hasta las ' + horaLocal(e.cool[p]) + ' (' + ({ dia: 'cupo del día', minuto: 'cupo por minuto', clave: 'clave', roto: 'no responde bien', lento: 'lento' }[e.motivo[p]] || 'fallo') + ')';
+      s.cap = capacidad(p); out.push(s);
+    });
+    return out;
+  }
+  function olvidarEsperas() { var e = EST(); e.cool = {}; e.motivo = {}; e.sondeo = {}; guardarEst(); }
+
+  return { preguntar: preguntar, energia: energia, estado: estado, olvidarEsperas: olvidarEsperas, reflexionar: reflexionar,
+    nombre: nombre, ponerNombre: ponerNombre, hechos: hechos, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, hoyConv: hoyConv,
+    _t: { persona: persona, P2: P2, P3: P3, esPreferencia: esPreferencia, esCorreccion: esCorreccion, analizar429: analizar429, apuntarCorrigiendo: apuntarCorrigiendo, otraPersona: otraPersona, confirmarNombre: confirmarNombre, ordenesMemoria: ordenesMemoria } };
+})();

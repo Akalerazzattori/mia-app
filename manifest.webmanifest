@@ -1,0 +1,1 @@
+{"name": "M.I.A.", "short_name": "Mía", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any", "background_color": "#0e0a0e", "theme_color": "#0e0a0e", "lang": "es", "icons": [{"src": "icono.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}]}

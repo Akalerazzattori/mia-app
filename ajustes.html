@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0a0e">
+<link rel="icon" type="image/png" href="icono.png">
+<title>Ajustes de Mía</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0e0a0e;color:#e8ecff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:16px;line-height:1.45;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:640px;margin:0 auto;padding:14px 16px 60px}
+h1{font-size:22px;margin:8px 0 4px}h2{font-size:18px;margin:0 0 8px}
+a{color:#5eebff}
+.vuelta{display:inline-block;margin:6px 0 10px;text-decoration:none;font-size:17px}
+.sec{background:#1a1418;border:1px solid #3a2c34;border-radius:14px;padding:14px;margin:14px 0}
+.peq{color:#a9a3b8;font-size:14px}
+.ok{color:#5fd39a}.mal{color:#ff8a8a}.av{color:#e5c35a}
+.cere{border-top:1px solid #2c2128;padding:12px 0}.cere:first-of-type{border-top:0}
+.fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,.bt{background:#2a1f27;color:#e8ecff;border:1px solid #4a3a44;border-radius:10px;padding:9px 13px;font-size:15px;cursor:pointer;text-decoration:none}
+button.pri{background:#0f5f6b;border-color:#2bb7c9}
+button.rojo{background:#5a1f24;border-color:#a33}
+input[type=text],input[type=password],textarea{width:100%;background:#0e0a0e;color:#e8ecff;border:1px solid #4a3a44;border-radius:10px;padding:10px;font-size:16px}
+textarea{min-height:90px}
+ol{padding-left:22px;margin:6px 0}
+ul.lista{list-style:none;padding:0;margin:6px 0}ul.lista li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #2c2128}
+ul.lista li button{padding:2px 9px}
+.res{white-space:pre-wrap;font-size:14px;color:#c8c2d4;margin-top:6px}
+label.sw{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
+label.sw input{width:22px;height:22px;flex:none;margin-top:2px}
+details summary{cursor:pointer;color:#5eebff}
+</style>
+</head>
+<body>
+<main>
+<a class="vuelta" href="./">← Volver a Mía</a>
+<h1>Ajustes</h1>
+<div class="peq">Todo lo que ves aquí se guarda <b>solo en este aparato</b>. Mía no tiene servidor: ni Marc ni nadie puede ver tus claves, tu memoria ni tus conversaciones.</div>
+
+<div class="sec" id="s-cerebros">
+ <h2>🧠 Conecta tus cerebros</h2>
+ <div class="peq">Cuantos más conectes, más tiempo aguanta Mía al día. Pony elige solo el mejor que tengas libre. Si no hay ninguno, contesta Mini Pony (sabe menos, pero nunca se queda callada).<br><b>Ojo:</b> cuando contesta un cerebro de fuera, tu pregunta va a esa empresa.</div>
+ <div id="cerebros"></div>
+ <div class="fila"><button id="probarTodos">Probar todos</button></div>
+ <div class="res" id="probarRes"></div>
+</div>
+
+<div class="sec">
+ <h2>⚡ Energía y estado</h2>
+ <div id="estado" class="res"></div>
+ <div class="fila"><button id="olvidar">Olvidar esperas</button></div>
+</div>
+
+<div class="sec">
+ <h2>👤 Tú</h2>
+ <label>¿Cómo te llamas? (o tu mote)</label>
+ <div class="fila"><input type="text" id="nombre" maxlength="40" style="flex:1"><button id="gNombre">Guardar</button></div>
+ <label style="display:block;margin-top:10px">Lo que quieres que Mía sepa siempre de ti</label>
+ <textarea id="ficha" placeholder="Ej.: vivo en Girona, tengo un gato que se llama Lola, me gusta el rock…"></textarea>
+ <div class="fila"><button id="gFicha">Guardar</button><span class="peq" id="fichaOk"></span></div>
+ <h3 style="font-size:16px;margin:14px 0 4px">📝 Lo que sé de ti <span class="peq">(lo apunta Mía sola o cuando dices «recuerda que…»)</span></h3>
+ <ul class="lista" id="hechos"></ul>
+ <h3 style="font-size:16px;margin:14px 0 4px">🙊 Temas que no quieres que saque</h3>
+ <ul class="lista" id="vetos"></ul>
+ <h3 style="font-size:16px;margin:14px 0 4px">🗣 Cómo prefieres que te hable</h3>
+ <ul class="lista" id="prefs"></ul>
+ <h3 style="font-size:16px;margin:14px 0 4px">📔 Diario y costumbres</h3>
+ <div class="res" id="diario"></div>
+ <div class="fila"><button id="reflex">Reflexionar ahora</button></div>
+</div>
+
+<div class="sec">
+ <h2>🗂 Memoria</h2>
+ <div id="memInfo" class="peq"></div>
+ <h3 style="font-size:16px;margin:12px 0 4px">Traer tus conversaciones de ChatGPT o Claude</h3>
+ <div class="peq">Pide la exportación de tus datos en ChatGPT o en Claude (te llega un .zip por correo) y elígelo aquí. Se lee en este aparato y no se sube a ningún sitio.</div>
+ <div class="fila"><input type="file" id="zip" accept=".zip,.json,.txt,.md"></div>
+ <div class="res" id="zipRes"></div>
+ <label class="sw"><input type="checkbox" id="nube"><span><b>Usar mis recuerdos con los cerebros de la nube.</b> <span class="peq">Apagado (recomendado): tus conversaciones pasadas nunca salen del aparato; si preguntas «¿te acuerdas de…?», Mía te lee lo que encuentra aquí mismo. Encendido: Mía envía 2–4 trozos relacionados (con claves y contraseñas tapadas) al cerebro que conteste, y responde mejor; esa empresa los verá.</span></span></label>
+ <div class="fila"><button class="rojo" id="borrar">Borrar toda mi memoria de este aparato</button></div>
+</div>
+
+<div class="sec">
+ <h2>💾 Copia de seguridad</h2>
+ <div class="peq">Guarda una copia de tu Mía (memoria, lo que sabe de ti, preferencias…) en un archivo. Sirve para pasarla a otro aparato o por si el navegador borra datos. Guárdala en un sitio tuyo.</div>
+ <label class="sw"><input type="checkbox" id="conClaves"><span>Incluir mis conexiones (claves). <span class="peq">Quien tenga el archivo podrá usar tus cerebros.</span></span></label>
+ <div class="fila"><button id="exportar" class="pri">Descargar copia</button><label class="bt">Restaurar copia<input type="file" id="restaurar" accept=".json" style="display:none"></label></div>
+ <div class="res" id="copiaRes"></div>
+</div>
+
+<div class="sec">
+ <h2>🤫 Privacidad: qué sale de este aparato</h2>
+ <ul style="padding-left:20px;margin:4px 0" class="peq">
+  <li><b>Nunca sale:</b> tu memoria, lo que Mía sabe de ti, tus claves, tus copias.</li>
+  <li><b>Sale tu pregunta</b> (y tu nombre y lo que sabe de ti, para que te conteste bien) hacia el cerebro que conteste: Google, Groq, OpenRouter o Pollinations.</li>
+  <li><b>Tu voz:</b> la convierte en texto el propio teléfono o navegador (en iPhone, Apple; en Chrome, Google).</li>
+  <li><b>El tiempo y Wikipedia:</b> solo se envía la ciudad o el tema.</li>
+  <li><b>Botón 🤫 Pensamiento local:</b> contesta solo Mini Pony y no se pregunta a ningún cerebro de fuera.</li>
+ </ul>
+</div>
+
+<div class="sec">
+ <h2>🏠 Mi ordenador de casa (opcional)</h2>
+ <div class="peq">Si tienes Mía instalada en un ordenador de casa (como el Fujitsu), pon aquí su dirección para abrirla con un toque. Esa Mía tiene su propia memoria.</div>
+ <div class="fila"><input type="text" id="casa" placeholder="https://mi-ordenador.tu-red.ts.net" style="flex:1"><button id="gCasa">Guardar</button></div>
+ <div class="fila"><a class="bt" id="abrirCasa" href="#" style="display:none">Abrir la Mía de casa</a></div>
+</div>
+<div class="peq" id="ver" style="text-align:center"></div>
+</main>
+<script src="memoria.js"></script>
+<script src="conexiones.js"></script>
+<script src="pony.js"></script>
+<script src="importar.js"></script>
+<script>
+(function () {
+'use strict';
+function $(i) { return document.getElementById(i); }
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+var VUELTA = location.origin + location.pathname;
+
+/* ---------- cerebros ---------- */
+function pintarCerebros() {
+  var h = '';
+  CONEX.LISTA.forEach(function (p) {
+    var I = CONEX.INFO[p], on = CONEX.activo(p);
+    h += '<div class="cere"><b>' + esc(I.nombre) + '</b> ' + (on ? '<span class="ok">✓ conectado</span>' : '<span class="peq">sin conectar</span>') + '<div class="peq">' + esc(I.nota) + '</div>';
+    if (p === 'openrouter') h += on ? '' : '<div class="fila"><button class="pri" data-or="1">Conectar con un clic</button></div><div class="peq">Te lleva a OpenRouter: entra o crea tu cuenta (gratis, sin tarjeta), pulsa «Authorize» y vuelves aquí ya conectada.</div>';
+    if (p === 'gemini' && !on) h += '<details><summary>Conectar paso a paso (2 minutos)</summary><ol>' +
+      '<li>Abre <a href="' + I.web + '" target="_blank" rel="noopener">Google AI Studio</a> y entra con tu cuenta de Google.</li>' +
+      '<li>Pulsa <b>«Create API key»</b> (Crear clave). Si te pregunta por un proyecto, elige el que salga o «Create project».</li>' +
+      '<li>Pulsa <b>copiar</b> junto a la clave (empieza por <code>AIza</code>).</li>' +
+      '<li>Vuelve aquí, pégala abajo y pulsa <b>Guardar</b>. No hace falta tarjeta.</li></ol>' +
+      '<div class="fila"><input type="password" id="k_gemini" placeholder="Pega aquí la clave (AIza…)" autocomplete="off" style="flex:1"><button class="pri" data-guardar="gemini">Guardar</button></div></details>';
+    if (p === 'groq' && !on) h += '<details><summary>Conectar paso a paso (2 minutos)</summary><ol>' +
+      '<li>Abre <a href="' + I.web + '" target="_blank" rel="noopener">la consola de Groq</a> y entra (con Google, GitHub o tu correo). Es gratis y sin tarjeta.</li>' +
+      '<li>Pulsa <b>«Create API Key»</b>, ponle de nombre «Mía» y pulsa <b>Submit</b>.</li>' +
+      '<li>Pulsa <b>copiar</b> (la clave empieza por <code>gsk_</code>; solo se enseña una vez).</li>' +
+      '<li>Vuelve aquí, pégala abajo y pulsa <b>Guardar</b>.</li></ol>' +
+      '<div class="fila"><input type="password" id="k_groq" placeholder="Pega aquí la clave (gsk_…)" autocomplete="off" style="flex:1"><button class="pri" data-guardar="groq">Guardar</button></div></details>';
+    if (p === 'pollinations') h += '<label class="sw"><input type="checkbox" data-poll="1"' + (on ? ' checked' : '') + '><span>Usar Pollinations como último recurso (antes de Mini Pony)</span></label>';
+    if (on) h += '<div class="fila"><button data-probar="' + p + '">Probar</button>' + (p !== 'pollinations' ? '<button data-quitar="' + p + '">Desconectar</button>' : '') + '</div>';
+    h += '<div class="res" id="r_' + p + '"></div></div>';
+  });
+  $('cerebros').innerHTML = h;
+}
+$('cerebros').addEventListener('click', function (ev) {
+  var b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.or) { b.textContent = 'Abriendo OpenRouter…'; CONEX.orEmpezar(VUELTA).catch(function (e) { $('r_openrouter').textContent = '✗ ' + e.message; }); }
+  if (b.dataset.guardar) { var v = $('k_' + b.dataset.guardar).value.trim(); if (!v) return; CONEX.poner(b.dataset.guardar, v); pintarCerebros(); probar(b.dataset.guardar); }
+  if (b.dataset.quitar) { if (confirm('¿Desconectar ' + CONEX.INFO[b.dataset.quitar].nombre + '? Se borra su clave de este aparato.')) { CONEX.poner(b.dataset.quitar, ''); pintarCerebros(); pintarEstado(); } }
+  if (b.dataset.probar) probar(b.dataset.probar);
+});
+$('cerebros').addEventListener('change', function (ev) { if (ev.target.dataset.poll) { CONEX.poner('pollinations', ev.target.checked); pintarCerebros(); pintarEstado(); } });
+function probar(p) {
+  var r = $('r_' + p); if (r) r.textContent = 'Probando…';
+  return PONY.preguntar('Di hola en una frase corta.', 'es', '', { test: 1, solo: p }).then(function (x) {
+    var t = x.reply ? '✓ Funciona: «' + x.reply + '»' : '✗ No contesta: ' + ((x.detalle || [x.error]).join(' · '));
+    if (r) { r.textContent = t; r.className = 'res ' + (x.reply ? 'ok' : 'mal'); } pintarEstado(); return p + ': ' + t;
+  });
+}
+$('probarTodos').onclick = function () {
+  var ps = CONEX.activos(); if (!ps.length) { $('probarRes').textContent = 'Aún no has conectado ningún cerebro.'; return; }
+  $('probarRes').textContent = 'Probando…'; var out = [];
+  ps.reduce(function (pr, p) { return pr.then(function () { return probar(p).then(function (t) { out.push(t); $('probarRes').textContent = out.join('\n'); }); }); }, Promise.resolve());
+};
+
+/* ---------- energía ---------- */
+function pintarEstado() {
+  var e = PONY.energia(), L = [];
+  if (e.sin) L.push('Sin cerebros conectados: contesta Mini Pony.');
+  else if (e.pct === null) L.push('⚡ Energía: aún aprendiendo. Necesito ver un día en que se acabe el cupo para saber cuánto aguanta.');
+  else L.push('⚡ Energía ahora: ' + e.pct + '%' + (e.quedan ? ' (~' + e.quedan + ' respuestas)' : '') + ' · estimación ' + e.conf);
+  PONY.estado().forEach(function (s) {
+    if (!s.conectado) return;
+    var t = '  ' + s.nombre + ': hoy ' + s.hoy + (s.cap.cap ? ' de ~' + s.cap.cap + ' (' + s.cap.conf + ')' : '') + (s.cap.suele ? ' · suele agotarse sobre las ' + s.cap.suele : '');
+    if (s.espera) t += ' · ⏸ ' + s.espera; if (s.err) t += '\n     último fallo: ' + s.err;
+    L.push(t);
+  });
+  $('estado').textContent = L.join('\n');
+}
+$('olvidar').onclick = function () { PONY.olvidarEsperas(); pintarEstado(); };
+
+/* ---------- tú ---------- */
+function lista(id, items, borrar) {
+  $(id).innerHTML = items.length ? items.map(function (t, i) { return '<li><span>' + esc(t) + '</span><button data-i="' + i + '" title="Borrar">✕</button></li>'; }).join('') : '<li class="peq">Nada todavía.</li>';
+  $(id).onclick = function (ev) { var b = ev.target.closest('button'); if (b) { borrar(+b.dataset.i); pintarTu(); } };
+}
+function pintarTu() {
+  $('nombre').value = PONY.nombre(); $('ficha').value = MEM.get('ficha', '');
+  lista('hechos', PONY.hechos(), function (i) { var h = PONY.hechos(); h.splice(i, 1); MEM.set('hechos', h); });
+  var vs = PONY.vetos(); lista('vetos', vs.map(function (v) { return v.texto || v.palabras.join(' '); }), function (i) { vs.splice(i, 1); MEM.set('vetos', vs); });
+  lista('prefs', PONY.prefs(), function (i) { var p = PONY.prefs(); p.splice(i, 1); MEM.set('prefs', p); });
+  var d = MEM.get('diario', {}), r = MEM.get('reflex', {}), ks = Object.keys(d).sort().reverse().slice(0, 7);
+  $('diario').textContent = (r.habitos ? 'Costumbres: ' + r.habitos + '\n' : '') + (ks.length ? ks.map(function (k) { return k.slice(8, 10) + '/' + k.slice(5, 7) + ': ' + d[k]; }).join('\n') : 'Aún no hay diario (se escribe solo con lo que hablas cada día).') + (r.notas ? '\nÚltima reflexión: ' + r.notas.join(' ') : '');
+}
+$('gNombre').onclick = function () { if (PONY.ponerNombre($('nombre').value)) { this.textContent = 'Guardado ✓'; } };
+$('gFicha').onclick = function () { MEM.set('ficha', $('ficha').value.slice(0, 2500)); $('fichaOk').textContent = 'Guardado ✓'; };
+$('reflex').onclick = function () { PONY.reflexionar(true).then(pintarTu); };
+
+/* ---------- memoria ---------- */
+function pintarMem() {
+  MEM.contar().then(function (c) {
+    var f = c.fuentes, partes = Object.keys(f).map(function (k) { return ({ mia: 'con Mía', chatgpt: 'de ChatGPT', claude: 'de Claude', texto: 'de textos' }[k] || k) + ': ' + f[k]; });
+    $('memInfo').textContent = c.total + ' mensajes guardados en este aparato' + (partes.length ? ' (' + partes.join(' · ') + ')' : '') + (MEM.modo() !== 'idb' ? ' · ⚠ este navegador no deja guardar conversaciones largas' : '');
+  });
+  $('nube').checked = !!MEM.get('recuerdos_nube', false);
+}
+$('nube').onchange = function () { MEM.set('recuerdos_nube', this.checked); };
+$('zip').onchange = function () {
+  var f = this.files[0]; if (!f) return; var t0 = Date.now();
+  $('zipRes').textContent = 'Leyendo ' + f.name + ' (' + Math.round(f.size / 1048576) + ' MB)… no cierres esta página.';
+  IMPORTAR.importar(f, function (s) { $('zipRes').textContent = 'Leyendo… ' + s.conv + ' conversaciones, ' + s.n + ' mensajes'; })
+    .then(function (inf) { $('zipRes').textContent = '✓ Hecho en ' + Math.round((Date.now() - t0) / 1000) + ' s: ' + inf; pintarMem(); })
+    .catch(function (e) { $('zipRes').textContent = '✗ ' + ((e && e.message) || e); });
+};
+$('borrar').onclick = function () {
+  if (!confirm('¿Borrar TODA la memoria de Mía en este aparato (conversaciones, lo que sabe de ti, preferencias y conexiones)? No se puede deshacer.')) return;
+  if (!confirm('¿Seguro? Si quieres, antes descarga una copia de seguridad.')) return;
+  MEM.borrarTodo().then(function () { location.reload(); });
+};
+
+/* ---------- copia ---------- */
+$('exportar').onclick = function () {
+  $('copiaRes').textContent = 'Preparando…';
+  MEM.exportar($('conClaves').checked).then(function (o) {
+    var b = new Blob([JSON.stringify(o)], { type: 'application/json' }), a = document.createElement('a'), d = new Date();
+    a.href = URL.createObjectURL(b); a.download = 'mia-copia-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '.json';
+    document.body.appendChild(a); a.click(); a.remove(); $('copiaRes').textContent = '✓ Copia descargada (' + o.mensajes.length + ' mensajes).';
+  });
+};
+$('restaurar').onchange = function () {
+  var f = this.files[0]; if (!f) return; $('copiaRes').textContent = 'Restaurando…';
+  f.text().then(function (t) { return MEM.importarCopia(JSON.parse(t)); }).then(function (n) { $('copiaRes').textContent = '✓ Copia restaurada (' + n + ' mensajes nuevos).'; pintarTodo(); })
+    .catch(function (e) { $('copiaRes').textContent = '✗ ' + ((e && e.message) || e); });
+};
+
+/* ---------- casa ---------- */
+function pintarCasa() { var u = MEM.get('casa_url', ''); $('casa').value = u; $('abrirCasa').style.display = u ? '' : 'none'; $('abrirCasa').href = u || '#'; }
+$('gCasa').onclick = function () { var u = $('casa').value.trim(); if (u && !/^https?:\/\//.test(u)) u = 'https://' + u; MEM.set('casa_url', u); pintarCasa(); };
+
+function pintarTodo() { pintarCerebros(); pintarEstado(); pintarTu(); pintarMem(); pintarCasa(); }
+MEM.listo.then(function () {
+  var q = new URLSearchParams(location.search), code = q.get('code');
+  if (code) {   // vuelta de OpenRouter
+    history.replaceState(null, '', location.pathname);
+    pintarTodo(); $('r_openrouter').textContent = 'Terminando de conectar…';
+    CONEX.orCanjear(code).then(function () { pintarCerebros(); $('r_openrouter').textContent = ''; return probar('openrouter'); })
+      .catch(function (e) { pintarCerebros(); $('r_openrouter').textContent = '✗ ' + e.message; });
+  } else pintarTodo();
+  fetch('version.txt', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) { $('ver').textContent = v ? 'Mía web · ' + v.trim() : ''; }).catch(function () {});
+});
+})();
+</script>
+</body>
+</html>

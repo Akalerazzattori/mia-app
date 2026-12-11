@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<link rel="icon" type="image/png" href="icono.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M.I.A.">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e0a0e">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>M.I.A.</title>
+<style>
+:root{--c:#5eebff;--c2:#c8fbff;--level:0;--level:0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 30%,#241a20 0,#0e0a0e 60%,#050305 100%);color:#e8ecff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding-bottom:env(safe-area-inset-bottom);padding-top:env(safe-area-inset-top)}
+#top{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;font-size:14px;color:#8d97c4}
+#status{padding:5px 14px;border-radius:99px;background:#1a1418;border:1px solid #3a2c34;color:#d8cfd4}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#face{width:100%;height:100%}
+.neon{filter:drop-shadow(0 0 9px var(--c))}
+.st{fill:none;stroke:var(--c);stroke-width:15;stroke-linecap:round;stroke-linejoin:round}
+.st2 path{fill:none;stroke:var(--c);stroke-width:10;stroke-linecap:round}
+.fl{fill:var(--c2)}
+.ex{opacity:0;transition:opacity .5s}
+body[data-emo=dormida] .zzz,body[data-emo=cansada] .zzz{opacity:1}
+body[data-emo=pensando] .dots{opacity:1}
+body[data-emo=llorando] .tears{opacity:1}
+body[data-emo=cantando] .notes{opacity:1}
+body[data-emo=picara] .spk,body[data-emo=enamorada] .spk{opacity:1}
+body[data-emo=riendo] .rays{opacity:1}
+.zzz text{fill:var(--c);font-weight:700;animation:zz 3s infinite ease-in-out}
+.zzz text:nth-child(2){animation-delay:1s}.zzz text:nth-child(3){animation-delay:2s}
+@keyframes zz{0%{transform:translate(0,30px);opacity:0}30%{opacity:.9}100%{transform:translate(30px,-50px);opacity:0}}
+.dots circle{fill:var(--c);animation:dd 1.2s infinite ease-in-out}
+.dots circle:nth-child(2){animation-delay:.2s}.dots circle:nth-child(3){animation-delay:.4s}
+@keyframes dd{0%,100%{transform:translateY(0);opacity:.3}50%{transform:translateY(-12px);opacity:1}}
+.tear{fill:var(--c);animation:tr 1.6s infinite ease-in}.tear.t2{animation-delay:.8s}
+@keyframes tr{0%{transform:translateY(0);opacity:0}15%{opacity:.95}100%{transform:translateY(70px);opacity:0}}
+.note{fill:var(--c);animation:nt 2.6s infinite ease-out}.note.n2{animation-delay:1.3s}
+@keyframes nt{0%{transform:translateY(20px);opacity:0}25%{opacity:1}100%{transform:translateY(-60px);opacity:0}}
+.spk path{fill:var(--c);transform-box:fill-box;transform-origin:center;animation:tw 1.5s infinite ease-in-out}
+@keyframes tw{0%,100%{transform:translate(800px,175px) scale(.4);opacity:.3}50%{transform:translate(800px,175px) scale(1);opacity:1}}
+.rays path{animation:fl .5s infinite alternate}
+@keyframes fl{from{opacity:.55}to{opacity:1}}
+
+html{background:#050305}
+#top{padding:10px 16px}
+#topr{display:flex;align-items:center;gap:10px}
+.rb.chico{width:36px;height:36px;font-size:17px}
+#ver{opacity:.45;letter-spacing:.08em;font-size:12px}
+#status{font-size:13px;max-width:62vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#subs{min-height:64px;padding:0 22px 6px;text-align:center;display:flex;flex-direction:column;gap:6px;justify-content:flex-end}
+#me{font-size:14px;color:#8d97c4;opacity:.85}
+#mia{font-size:18px;line-height:1.35;color:#eef3ff;text-shadow:0 0 18px rgba(94,235,255,.25)}
+#diag{display:flex;align-items:center;justify-content:center;gap:8px;font-size:11.5px;color:#7c86b3;padding:2px 16px 8px}
+#diag>span:first-child{display:none}
+#bar{width:46px;height:4px;border-radius:4px;background:#2a2230;overflow:hidden}
+#barf{height:100%;width:0;background:var(--c);transition:width .08s}
+#modo{display:none;position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#2a2140;color:#e9d8ff;border:1px solid #6b4fa8;border-radius:999px;padding:5px 14px;font-size:13px;z-index:30;box-shadow:0 2px 10px #0006}
+#modo.on{display:block}
+#priv{display:none;position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#14281e;color:#c9f5dc;border:1px solid #3f9a6a;border-radius:999px;padding:5px 14px;font-size:13px;z-index:31;box-shadow:0 2px 10px #0006;max-width:92vw;text-align:center}
+#priv.on{display:block}
+#privb.on{border-color:#5fd39a;color:#5fd39a;box-shadow:0 0 14px rgba(95,211,154,.3)}
+#ene{display:inline-flex;align-items:center;gap:5px;margin-left:10px;font-size:12px;color:#9fb0d8;cursor:default}
+#ene i{display:inline-block;width:46px;height:7px;border-radius:4px;background:#2a2430;overflow:hidden}
+#ene u{display:block;height:100%;width:0;background:#5fd39a;transition:width .6s,background .6s}
+#smw{display:none}#smw.on{display:inline-flex;align-items:center;gap:6px}
+#info{font-size:12px;color:#8fa0d8;opacity:.85;margin-top:6px;min-height:15px}
+#dtxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:78vw}
+#dock{display:flex;align-items:center;justify-content:center;gap:26px;padding:6px 16px 14px;position:relative}
+.rb{width:52px;height:52px;border-radius:50%;border:1px solid #3a2c34;background:#1a1418;color:#d8cfd4;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;transition:transform .15s,background .2s,border-color .2s}
+.rb:active{transform:scale(.92)}
+.rb.on{border-color:var(--c);color:var(--c);box-shadow:0 0 14px rgba(94,235,255,.25)}
+#habla{width:84px;height:84px;border-radius:50%;border:2px solid var(--c);background:radial-gradient(circle at 50% 40%,#16303a 0,#0d1a20 70%);color:var(--c);font-size:34px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent;box-shadow:0 0 22px rgba(94,235,255,.28);transition:transform .15s,box-shadow .2s,background .2s;position:relative;z-index:2}
+#habla svg{width:36px;height:36px;pointer-events:none}
+#habla[data-st=escucha]{background:radial-gradient(circle,#1f5566 0,#0f2a33 75%);box-shadow:0 0 calc(22px + var(--lv,0)*40px) rgba(94,235,255,.55)}
+#habla[data-st=mantiene]{transform:scale(1.18);background:radial-gradient(circle,#27707f 0,#123640 75%);box-shadow:0 0 calc(30px + var(--lv,0)*50px) rgba(94,235,255,.7)}
+#habla[data-st=bloqueado]{background:radial-gradient(circle,#5a2340 0,#2a1020 75%);border-color:#ff7ab8;color:#ff9cca;box-shadow:0 0 calc(22px + var(--lv,0)*40px) rgba(255,122,184,.5)}
+#habla[data-st=habla]{border-color:#ffd27a;color:#ffd27a;box-shadow:0 0 22px rgba(255,210,122,.4)}
+#habla[data-st=otro]{opacity:.55;border-style:dashed}
+#habla[data-st=off]{opacity:.5;border-color:#6a5560;color:#8a7580;background:#14101a;position:relative}
+#habla[data-st=off]::after{content:'';position:absolute;left:18%;right:18%;top:50%;height:3px;background:#ff7ab8;border-radius:2px;transform:rotate(-45deg)}
+#lockhint{text-align:center;position:absolute;left:50%;bottom:112px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:4px;color:#c8fbff;font-size:12px;pointer-events:none;z-index:3}
+#lockhint .pill{width:44px;height:78px;border-radius:22px;background:rgba(26,20,24,.92);border:1px solid #3a2c34;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px 0;font-size:18px}
+#lockhint.on{display:flex}
+#lockhint.listo .pill{border-color:#ff7ab8;color:#ff9cca}
+#stopb{position:absolute;right:calc(50% - 150px);bottom:30px}
+#pausab{position:absolute;right:calc(50% - 210px);bottom:30px}
+#more{display:none;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;padding:4px 16px 12px}
+#more.on{display:flex}
+#more select,#more input#typed{background:#1a1418;color:#e8ecff;border:1px solid #3a2c34;border-radius:12px;padding:9px 12px;font-size:15px}
+#more input#typed{flex:1 1 100%;min-width:0}
+#more label{color:#8d97c4;font-size:13px}
+#more details{flex:1 1 100%;color:#8d97c4;font-size:13px;text-align:center}
+#emos button{background:#1a1418;color:#d8cfd4;border:1px solid #3a2c34;border-radius:10px;padding:5px 9px;margin:3px;font-size:13px}
+</style>
+<meta name="referrer" content="no-referrer">
+<script src="memoria.js"></script>
+<script src="conexiones.js"></script>
+<script src="pony.js"></script>
+<script src="importar.js"></script>
+<script src="mia_web.js"></script>
+</head>
+<body data-emo="dormida">
+<div id="app">
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v72</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="stage">
+ <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
+  <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
+  <g id="halo" class="neon" opacity="0" style="transform-origin:500px 300px"><ellipse id="h1" cx="500" cy="300" rx="455" ry="275" fill="none" stroke="var(--c)" stroke-width="6" stroke-linecap="round" stroke-dasharray="520 60 300 60"/><ellipse id="h2" cx="500" cy="300" rx="480" ry="292" fill="none" stroke="var(--c2)" stroke-width="2.5" opacity=".6"/></g>
+  <g id="head">
+   <g id="eL" class="neon"><g id="rrL"><g clip-path="url(#clipL)"><circle id="rgL" class="st" r="72" pathLength="100"/><circle id="puL" class="fl" r="0"/></g><g id="lgL"><line id="ldL" class="st" x1="-60" x2="60" y1="0" y2="0"/></g></g><path id="heL" class="st" d="M0 30C-62-14-56-70-22-70-7-70 0-56 0-50 0-56 7-70 22-70 56-70 62-14 0 30Z" opacity="0"/></g>
+   <g id="eR" class="neon"><g id="rrR"><g clip-path="url(#clipR)"><circle id="rgR" class="st" r="72" pathLength="100"/><circle id="puR" class="fl" r="0"/></g><g id="lgR"><line id="ldR" class="st" x1="-60" x2="60" y1="0" y2="0"/></g></g><path id="heR" class="st" d="M0 30C-62-14-56-70-22-70-7-70 0-56 0-50 0-56 7-70 22-70 56-70 62-14 0 30Z" opacity="0"/></g>
+   <g id="eq" class="neon" transform="translate(500,430)"></g>
+   <g class="ex zzz neon" font-size="54"><text x="790" y="170">z</text><text x="820" y="145">Z</text><text x="850" y="115">Z</text></g>
+   <g class="ex dots"><circle cx="760" cy="120" r="9"/><circle cx="795" cy="120" r="9"/><circle cx="830" cy="120" r="9"/></g>
+   <g class="ex tears"><g transform="translate(305,360)"><path class="tear" d="M0 0q-9 16 0 24q9-8 0-24z"/></g><g transform="translate(350,360)"><path class="tear t2" d="M0 0q-9 16 0 24q9-8 0-24z"/></g><g transform="translate(650,360)"><path class="tear t2" d="M0 0q-9 16 0 24q9-8 0-24z"/></g><g transform="translate(695,360)"><path class="tear" d="M0 0q-9 16 0 24q9-8 0-24z"/></g></g>
+   <g class="ex notes neon" font-size="60"><text class="note" x="215" y="200">♪</text><text class="note n2" x="770" y="190">♫</text></g>
+   <g class="ex spk neon"><path d="M0-26L6-6L26 0L6 6L0 26L-6 6L-26 0L-6-6Z" transform="translate(800,175)"/></g>
+   <g class="ex rays st2 neon"><path d="M235 205l-22-22M270 185l-8-28M395 185l8-28M430 205l22-22"/><path d="M570 205l-22-22M605 185l-8-28M730 185l8-28M765 205l22-22"/></g>
+  </g>
+ </svg>
+ </div>
+ <div id="priv" title="Pensamiento local: oye, piensa y habla aquí, en casa. No sale nada.">🤫 Pensamiento local<span id="privv"></span></div>
+ <div id="modo" title="Sin cerebro en la nube: contesta Mini Pony, que sabe lo básico">🐴 Modo Mini Pony<span id="modov"></span></div>
+ <div id="subs"><div id="me"></div><div id="mia"></div><div id="info"></div></div>
+ <div id="diag"><span>Micrófono:</span><div id="bar"><div id="barf"></div></div><span id="dtxt">sin activar</span></div>
+ <div id="dock">
+  <div id="lockhint"><div class="pill"><span>🔒</span><span>⌃</span></div><span>Desliza ⬆ y suelta:<br>te sigo escuchando</span></div>
+  <button id="go" class="rb" title="Despertar / dormir" aria-label="Despertar">⏻</button>
+  <button id="habla" aria-label="Hablar" data-st=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/></svg></button>
+  <button id="privb" class="rb" title="Pensamiento local: todo aquí, en casa (como la navegación privada)" aria-label="Pensamiento local">🤫</button>
+  <button id="masb" class="rb" title="Escribir y más opciones" aria-label="Más">⌨</button>
+  <button id="stopb" class="rb" style="display:none" title="Parar" aria-label="Parar">✋</button>
+  <button id="pausab" class="rb" style="display:none" title="Pausa (o di «espera, Mía»)" aria-label="Pausa">⏸</button>
+ </div>
+ <div id="more">
+  <input id="typed" placeholder="Escríbele aquí y pulsa Enter">
+  <select id="perfil" title="Voz e idioma de Mía"></select>
+  <select id="lang" style="display:none"><option value="es-ES">Español</option><option value="ca-ES">Català</option><option value="en-US">English</option></select>
+  <select id="voice" style="display:none"></select>
+  <label title="Cuánto silencio espera Mía para saber que has terminado de hablar">Espera al callarte <input id="pause" type="range" min="1" max="4" step=".5" value="2" style="width:90px;padding:0"> <span id="pv">2 s</span></label>
+  <label id="smw" title="En pensamiento local, que no guarde nada de lo que habláis"><input type="checkbox" id="sinmem" style="width:auto"> 🤫 Sin memoria: no guardo lo que hablamos</label>
+  <details><summary>Probar todas las emociones</summary><div id="emos"></div></details>
+ </div>
+</div>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+/* ---------- EMOCIONES ---------- */
+var R=72,CY=275,CX={L:330,R:670};
+var BASE={f:.32,ang:0,pup:0,lt:0,tilt:0,gx:0,gy:0,sc:1,heart:0};
+var CYAN=[94,235,255];
+function E(L,R2,o){o=o||{};var d={L:L||{},R:R2,head:0,col:CYAN,shk:0,shf:30,bnc:0,bnf:2,eq:0};for(var k in o)d[k]=o[k];return d}
+var EMO={
+ reposo:E({},null,{bnc:3,bnf:1.1,head:0}),
+ escuchando:E({f:1,pup:22},null,{head:7,col:[140,250,255]}),
+ pensando:E({f:1,pup:20,lt:.3,tilt:8},{f:1,pup:20},{head:-6,col:[130,200,255]}),
+ hablando:E({f:.34},null,{bnc:3,bnf:9}),
+ contenta:E({f:.4,gy:-4},null,{head:-5,bnc:3,bnf:2.4}),
+ riendo:E({f:.42},null,{head:-4,shk:3,shf:28,bnc:9,bnf:7,rire:1}),
+ llorando:E({f:.34,ang:180,gy:6},null,{head:-3,shk:1.6,shf:22,col:[130,200,255]}),
+ triste:E({f:1,pup:20,lt:.32,tilt:-16,gy:8},null,{head:-4,col:[130,170,255]}),
+ enfadada:E({f:1,pup:20,lt:.34,tilt:22},null,{shk:1.2,shf:40,col:[255,150,110]}),
+ sorprendida:E({f:1,pup:11,sc:1.18},null,{col:[200,255,255]}),
+ picara:E({f:1,pup:20,gx:20},{f:.32},{head:9,col:[150,245,255]}),
+ enamorada:E({heart:1},null,{head:-5,col:[255,130,175]}),
+ cansada:E({f:1,pup:20,lt:.5,gy:8},null,{head:5,col:[110,200,225]}),
+ dormida:E({f:.32,ang:180,gy:10},null,{head:4,col:[80,140,175]}),
+ curiosa:E({f:1,pup:20,sc:.86},{f:1,pup:24,sc:1.2},{head:11,col:[170,250,210]}),
+ cantando:E({f:.38},null,{head:-6,bnc:5,bnf:3,col:[140,250,255]}),
+ reojo:E({f:1,pup:20,lt:.4,gx:30},null,{head:3}),
+ asustada:E({f:1,pup:9,sc:1.12},null,{shk:2.6,shf:46,col:[210,255,255]})
+};
+Object.keys(EMO).forEach(function(k){var e=EMO[k];e.L=Object.assign({},BASE,e.L);e.R=e.R?Object.assign({},BASE,e.R):Object.assign({},e.L)});
+function cp(e){return{L:Object.assign({},e.L),R:Object.assign({},e.R),head:e.head,col:e.col.slice(),shk:e.shk,bnc:e.bnc}}
+var hs=0,ampExt=-1;var cur=cp(EMO.dormida),emo='dormida',talking=false,level=0,blink=0,blinkT=0,nextBlink=2,sacc={x:0,y:0,tx:0,ty:0},nextSacc=1,ta=0,eqv=0,eqa=0;
+var IDLE={escuchando:.6,sorprendida:.2,triste:.2,cansada:.2};
+function setEmo(n){if(!EMO[n])return;emo=n;document.body.setAttribute('data-emo',n)}
+function lerp(a,b,k){return a+(b-a)*k}
+function sm(a,b,x){x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
+function mix(c,w,a){return c.map(function(v){return lerp(v,w,a)})}
+function rgb(c){return 'rgb('+c.map(Math.round).join(',')+')'}
+/* barras de audio */
+var NB=17,bars=[];(function(){var g=$('eq');for(var i=0;i<NB;i++){var r=document.createElementNS('http://www.w3.org/2000/svg','rect');r.setAttribute('width','9');r.setAttribute('rx','4.5');r.setAttribute('x',((i-(NB-1)/2)*20-4.5).toFixed(1));r.setAttribute('fill','var(--c)');g.appendChild(r);bars.push(r)}})();
+function dyn(T,tl,tr){
+ if(emo==='picara'){var w=(T%3.6)<2.3;if(w){tr.f=.32;tr.pup=0}else{tr.f=1;tr.pup=20;tr.gx=20}}
+ if(emo==='pensando'){var gx=-16+Math.sin(T*.8)*9,gy=-18+Math.sin(T*1.3)*5;tl.gx=tr.gx=gx;tl.gy=tr.gy=gy}
+ if(emo==='curiosa'){tl.gx=tr.gx=Math.sin(T*.9)*22;tl.gy=tr.gy=-6}
+ if(emo==='cansada'){var l=.46+.14*Math.sin(T*.7);tl.lt=tr.lt=l}
+ if(emo==='cantando'){var f=.38+.05*Math.sin(T*3);tl.f=tr.f=f}
+ if(emo==='hablando'){var f2=.34+.06*ta;tl.f=tr.f=f2}
+ if(emo==='reposo'){var f3=.32+.015*Math.sin(T*1.3);tl.f=tr.f=f3}
+ if(emo==='escuchando'){tl.pup=tr.pup=22+level*9;tl.gx=tr.gx=Math.sin(T*.5)*6}
+}
+var last=performance.now(),T=0;
+function frame(now){
+ if(now-last<30){requestAnimationFrame(frame);return}
+ var dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
+ var tg=EMO[emo],k=1-Math.exp(-dt*7);
+ var tl=Object.assign({},tg.L),tr=Object.assign({},tg.R);
+ dyn(T,tl,tr);
+ for(var key in BASE){cur.L[key]=lerp(cur.L[key],tl[key],k);cur.R[key]=lerp(cur.R[key],tr[key],k)}
+ cur.head=lerp(cur.head,tg.head,k);cur.shk=lerp(cur.shk,tg.shk,k);cur.bnc=lerp(cur.bnc,tg.bnc,k);
+ for(var i=0;i<3;i++)cur.col[i]=lerp(cur.col[i],tg.col[i],k);
+ var asleep=emo==='dormida';
+ ta=lerp(ta,talking?(ampExt>=0?Math.min(1,ampExt*3):(.35+.65*Math.abs(Math.sin(T*9.3)*Math.sin(T*4.1+1)))):0,1-Math.exp(-dt*18));
+ nextBlink-=dt;
+ if(nextBlink<=0&&!asleep&&emo!=='enamorada'){blinkT=.16;nextBlink=Math.random()<.2?.28:2.4+Math.random()*3.6}
+ if(blinkT>0){blinkT-=dt;blink=Math.sin(Math.max(0,blinkT)/.16*Math.PI)}else blink=0;
+ nextSacc-=dt;var amp=IDLE[emo]||0;
+ if(nextSacc<=0){nextSacc=1.2+Math.random()*3;sacc.tx=(Math.random()*2-1)*10*amp;sacc.ty=(Math.random()*2-1)*6*amp}
+ sacc.x=lerp(sacc.x,sacc.tx,1-Math.exp(-dt*14));sacc.y=lerp(sacc.y,sacc.ty,1-Math.exp(-dt*14));
+ var br=Math.sin(T*(asleep?1.1:1.8))*(asleep?.025:.012);
+ var headA=cur.head+Math.sin(T*.7)*.7+(talking?Math.sin(T*4.6)*1.2:0);
+ $('head').setAttribute('transform','translate(500,300) rotate('+headA.toFixed(2)+') translate(-500,-300)');
+ var c=cur.col;var st=document.documentElement.style;
+ st.setProperty('--c',rgb(c));st.setProperty('--c2',rgb(mix(c,[255,255,255],.7)));
+ 
+ var jx=Math.sin(T*(tg.shf))*cur.shk,jy=(emo==='riendo'?-Math.abs(Math.sin(T*tg.bnf)):Math.sin(T*tg.bnf))*cur.bnc;
+ ['L','R'].forEach(function(s){
+  var p=cur[s],sg=s==='L'?1:-1;
+  var ring=sm(.55,.95,p.f);
+  var lt=lerp(p.lt,1.05,blink*ring),sy=1-blink*.85*(1-ring);
+  var sc=p.sc*(1+br);
+  $('e'+s).setAttribute('transform','translate('+(CX[s]+p.gx*.2+sacc.x*.2+jx).toFixed(1)+','+(CY+p.gy*.2+jy).toFixed(1)+') scale('+sc.toFixed(3)+','+(sc*sy).toFixed(3)+')');
+  var rg=$('rg'+s),f=Math.min(1,Math.max(.02,p.f));
+  rg.setAttribute('stroke-dasharray',(f*100).toFixed(2)+' '+(100-f*100+.01).toFixed(2));
+  rg.setAttribute('transform','rotate('+(-90-f*180+p.ang).toFixed(1)+')');
+  rg.style.opacity=(1-p.heart).toFixed(3);
+  var lidY=-R-30+lt*(2*R+60);
+  var ck=$('ck'+s);ck.setAttribute('y',lidY.toFixed(1));ck.setAttribute('transform','rotate('+(sg*p.tilt).toFixed(2)+')');
+  var cy=Math.max(-R,Math.min(R,lidY)),hl=Math.sqrt(Math.max(0,R*R-cy*cy))+4;if(lidY>R)hl=R*.6;
+  var ld=$('ld'+s);ld.setAttribute('x1',(-hl).toFixed(1));ld.setAttribute('x2',hl.toFixed(1));
+  $('lg'+s).setAttribute('transform','rotate('+(sg*p.tilt).toFixed(2)+') translate(0,'+lidY.toFixed(1)+')');
+  $('lg'+s).style.opacity=(Math.min(1,Math.max(0,(lt-.03)*14))*ring*(1-p.heart)).toFixed(3);
+  var pu=$('pu'+s),po=sm(.7,1,p.f)*(1-p.heart);
+  pu.setAttribute('r',Math.max(0,p.pup).toFixed(1));pu.style.opacity=po.toFixed(3);
+  pu.setAttribute('transform','translate('+(p.gx*.8+sacc.x).toFixed(1)+','+(p.gy*.8+sacc.y).toFixed(1)+')');
+  var he=$('he'+s);he.style.opacity=p.heart.toFixed(3);he.setAttribute('transform','scale('+(1+Math.sin(T*6)*.05*p.heart).toFixed(3)+')');
+ });
+ /* línea de audio */
+ var tv=0,aa=0;
+ if(talking){tv=.95;aa=ta}else if(emo==='cantando'){tv=.9;aa=.55+.35*Math.sin(T*5)}
+ var hv=active?(level>.03?Math.min(1,.45+level*5):(awake&&!speaking?.3:0)):0;
+ hs=lerp(hs,hv,1-Math.exp(-dt*14));var H=$('halo');H.style.opacity=hs.toFixed(2);H.style.transform='scale('+(1+hs*.025+level*.05).toFixed(3)+')';$('h1').setAttribute('stroke-width',(4+level*22*hs).toFixed(1));$('h1').setAttribute('stroke-dashoffset',(T*60).toFixed(0));
+ eqv=lerp(eqv,tv,1-Math.exp(-dt*8));eqa=lerp(eqa,aa,1-Math.exp(-dt*20));
+ $('eq').style.opacity=eqv.toFixed(2);
+ for(var i=0;i<NB;i++){var prof=Math.exp(-Math.pow((i-(NB-1)/2)/5.2,2));var v=eqa*(.5+.5*Math.sin(T*8+i*.9))*prof;var h=9+v*64;bars[i].setAttribute('height',h.toFixed(1));bars[i].setAttribute('y',(-h/2).toFixed(1))}
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+/* ---------- UI ---------- */
+var active=false,awake=false,speaking=false,rec=null,committed='',interim='',endTimer=null,followTimer=null,ignoreUntil=0,ctx=null,micStream=null,restarts=0,lastStart=0,quick=0,sessions=0,baseEmo='dormida';
+var ETQ={fuerte:'fuerte',bajito:'bajito',agudo:'aguda',grave:'grave',monotono:'plana',expresivo:'expresiva',rapido:'deprisa',lento:'despacio',apagado:'suenas apagado',alterado:'suenas alterado',animado:'suenas animado',dudas:'dudando',risa:'risa',pregunta:'sube al final'};
+function tonoTxt(){if(!ULTONO)return '';if(ULTONO.sinDatos&&!ULTONO.etq.length)return ' · tono: no lo he podido medir';if((BASE.n||0)<3&&!ULTONO.etq.length)return ' · aprendiendo tu voz ('+(BASE.n||0)+'/3)';return ' · tono: '+(ULTONO.etq.length?ULTONO.etq.map(function(e){return ETQ[e]||e}).join(', '):'normal')}
+function modoMini(on,vuelve){try{if(on&&PRIV.local)on=false;$('modo').classList.toggle('on',!!on);$('modov').textContent=on&&vuelve?' · el cerebro vuelve sobre las '+vuelve:''}catch(e){}}
+function info(t){try{$('info').textContent=t||''}catch(e){}}
+function diag(t,bad){$('dtxt').textContent=t;$('dtxt').style.color=bad?'#ff8a8a':'#7c86b3'}
+function status(t){$('status').textContent=t}
+function norm(s){return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}
+function clock(){$('clock').textContent=new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}
+setInterval(clock,10000);clock();
+$('pause').oninput=function(){$('pv').textContent=this.value+' s'};
+function rest(){baseEmo=!active?'dormida':(awake?'escuchando':'reposo');setEmo(baseEmo)}
+/* ---------- ruiditos de Mía (inspirados en R2-D2, suaves y agradables) ----------
+   Se fabrican con el propio navegador: cero archivos, cero coste, funcionan sin internet.
+   Cada nota: [frecuencia inicial, frecuencia final, cuándo empieza (s), cuánto dura (s), volumen relativo].
+   Ninguna pasa de ~1200 Hz y todas llevan un filtro que quita lo agudo, para que nunca piquen.
+   Mientras Mía habla, todo baja a un fondo muy suave (sfxM). */
+var SFX={
+ escucho:{t:'sine',n:[[660,700,0,.14],[880,960,.11,.16]]},                                   // te escucho: sube (el de siempre, con un gorjeo)
+ sedeja:{t:'sine',n:[[880,820,0,.12],[660,590,.11,.18]]},                                    // dejo de escucharte: baja (el mismo, al revés)
+ despertar:{t:'triangle',n:[[440,520,0,.12],[587,660,.1,.12],[784,880,.2,.14],[1047,1175,.32,.22,.8]]}, // buenos días
+ dormir:{t:'sine',lp:1800,n:[[784,740,0,.2,.8],[659,620,.2,.22,.7],[523,480,.42,.26,.6],[392,330,.68,.5,.5]]}, // a dormir
+ pensando:{t:'sine',lp:1600,vib:[7,25],n:[[330,360,0,.22,.55],[392,370,.2,.26,.5]]},         // mmm… (pensando)
+ contenta:{t:'triangle',n:[[523,560,0,.1],[659,700,.09,.1],[784,900,.18,.22]]},
+ riendo:{t:'triangle',vib:[16,20],n:[[784,820,0,.07],[659,690,.08,.07],[784,830,.16,.07],[880,960,.24,.07],[784,900,.32,.16]]},
+ triste:{t:'sine',lp:1500,n:[[523,480,0,.26,.8],[440,380,.26,.34,.7]]},
+ llorando:{t:'sine',lp:1400,vib:[6,35],n:[[440,400,0,.3,.7],[392,330,.3,.4,.6]]},
+ enfadada:{t:'triangle',lp:1100,vib:[26,40],n:[[247,230,0,.14,.9],[220,200,.16,.2,.9]]},     // un "mmh, mmh" grave, sin rabia
+ sorprendida:{t:'sine',lp:3000,n:[[440,1047,0,.13,.9],[1175,1175,.14,.12,.6]]},
+ picara:{t:'triangle',n:[[784,784,0,.07],[988,988,.09,.07],[988,660,.19,.2,.9]]},
+ enamorada:{t:'sine',lp:2400,vib:[5,15],n:[[523,540,0,.22,.8],[698,720,.2,.22,.8],[880,900,.4,.34,.8]]},
+ cansada:{t:'sine',lp:1500,vib:[4,20],n:[[523,330,0,.55,.75]]},                              // un suspiro
+ curiosa:{t:'triangle',n:[[523,784,0,.16,.9],[659,880,.26,.2,.9]]},                          // "¿uh-ah?"
+ cantando:{t:'triangle',n:[[659,680,0,.1],[784,800,.11,.1],[880,900,.22,.1],[784,740,.33,.16]]},
+ asustada:{t:'triangle',lp:2600,vib:[22,30],n:[[880,988,0,.07,.8],[988,880,.07,.07,.8],[880,988,.14,.07,.8],[988,1100,.21,.14,.8]]}
+};
+var sfxM=null,ultRx='';
+function sfx(nombre){
+ var d=SFX[nombre];if(!d)return;
+ try{
+  ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();
+  if(!sfxM){sfxM=ctx.createGain();sfxM.gain.value=1;sfxM.connect(ctx.destination)}
+  var t=ctx.currentTime+.02;
+  d.n.forEach(function(n){
+   var t0=t+n[2],du=n[3],g=(n[4]||1)*.1;
+   var o=ctx.createOscillator(),e=ctx.createGain(),lp=ctx.createBiquadFilter();
+   o.type=d.t||'sine';lp.type='lowpass';lp.frequency.value=d.lp||3200;lp.Q.value=.5;
+   o.frequency.setValueAtTime(n[0],t0);o.frequency.exponentialRampToValueAtTime(n[1],t0+du*.9);
+   e.gain.setValueAtTime(.0001,t0);e.gain.exponentialRampToValueAtTime(g,t0+.015);e.gain.exponentialRampToValueAtTime(.0001,t0+du);
+   if(d.vib){var l=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=d.vib[0];lg.gain.value=d.vib[1];l.connect(lg);lg.connect(o.detune);l.start(t0);l.stop(t0+du+.03)}
+   o.connect(e);e.connect(lp);lp.connect(sfxM);o.start(t0);o.stop(t0+du+.03)})
+ }catch(e){}
+}
+// cuando Mía empieza a hablar, los ruiditos bajan a un fondo muy suave; cuando calla, vuelven
+setInterval(function(){if(!sfxM||!ctx)return;try{sfxM.gain.setTargetAtTime(talking?.22:1,ctx.currentTime,.06)}catch(e){}},80);
+// cómo le sienta lo que le dices (solo para el ruidito mientras piensa)
+function reaccion(t,to){
+ var l=(to&&to.etq)||[];
+ if(/te quiero|te adoro|eres (la mejor|genial|guapa|increible)/.test(t))return 'enamorada';
+ if(/\bgracias\b|\bhola\b|buenos dias|buenas tardes|buenas noches|\bbuenas\b/.test(t))return 'contenta';
+ if(/jaja|chiste|gracios/.test(t))return 'riendo';
+ if(/tonta|idiota|inutil|estupida|callate|eres mala|no me gustas/.test(t))return 'enfadada';
+ if(/estoy (triste|mal|agobiado|cansado|hecho polvo)|vaya dia|me siento mal|he perdido|lloro/.test(t))return 'triste';
+ if(/miedo|susto|socorro/.test(t))return 'asustada';
+ if(/adivina|sorpresa|no te (lo )?vas a creer/.test(t))return 'sorprendida';
+ if(l.indexOf('risa')>=0)return 'riendo';if(l.indexOf('apagado')>=0)return 'triste';if(l.indexOf('alterado')>=0)return 'sorprendida';if(l.indexOf('animado')>=0)return 'contenta';if(l.indexOf('dudas')>=0)return 'curiosa';
+ return 'pensando';
+}
+function goDormir(){sfx('dormir');sinSonidoRest=true;goRest()}
+var sinSonidoRest=false;
+function meter(stream){
+ try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();
+ var src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=512;src.connect(an);var buf=new Uint8Array(an.fftSize);
+ tonoIniciar(src);
+ (function loop(){an.getByteTimeDomainData(buf);var m=0;for(var i=0;i<buf.length;i++)m=Math.max(m,Math.abs(buf[i]-128));var v=Math.min(1,m/70);level=lerp(level,v,.35);$('barf').style.width=Math.round(level*100)+'%';$('habla').style.setProperty('--lv',level.toFixed(2));requestAnimationFrame(loop)})()}catch(e){diag('No puedo medir el nivel: '+e.message,1)}
+}
+/* ---------- tono de voz (todo en este ordenador, no sale nada) ---------- */
+var TONO=[],tonoProm=0,tonoN=0;
+function tonoIniciar(src){try{
+ var an=ctx.createAnalyser();an.fftSize=2048;src.connect(an);var x=new Float32Array(2048),sr=ctx.sampleRate,d=[];
+ setInterval(function(){
+  if(!awake||speaking){if(TONO.length&&Date.now()-TONO[TONO.length-1].t>6000)TONO=[];return}
+  an.getFloatTimeDomainData(x);
+  var N=1024,y=d.length===N?d:(d=new Array(N)),e=0;for(var i=0;i<N;i++){y[i]=(x[2*i]+x[2*i+1])/2;e+=y[i]*y[i]}
+  var rms=Math.sqrt(e/N),fs=sr/2,f0=0;
+  if(rms>0.008){var lo=Math.floor(fs/400),hi=Math.min(N-200,Math.floor(fs/70)),best=0,bl=0,rs=[];
+   for(var l=lo;l<=hi;l++){var a=0,b=0,c=0;for(var j=0;j<N-l;j++){a+=y[j]*y[j+l];b+=y[j]*y[j];c+=y[j+l]*y[j+l]}var r=a/Math.sqrt(b*c+1e-12);rs.push(r);if(r>best){best=r;bl=l}}
+   if(best>0.6){for(var k=0;k<rs.length;k++){if(rs[k]>best*0.9&&(k===0||rs[k]>=rs[k-1])&&(k===rs.length-1||rs[k]>=rs[k+1])){bl=lo+k;break}}f0=fs/bl}}
+  TONO.push({t:Date.now(),f:f0,v:rms});if(TONO.length>450)TONO.shift();
+ },40)}catch(e){}}
+function med(a){if(!a.length)return 0;var b=a.slice().sort(function(p,q){return p-q});return b[Math.floor(b.length/2)]}
+var ULTONO=null,BASE=(function(){try{return JSON.parse(localStorage.getItem('mia_tono'))||{n:0}}catch(e){return {n:0}}})();
+function tonoLeer(texto){ // cómo has hablado, comparado con cómo hablas normalmente
+ var todo=TONO.slice(),v=todo.filter(function(o){return o.f>0}),r={sube:false,fuerte:false,etq:[],resumen:''};TONO=[];
+ var palabras=(texto||'').trim().split(/\s+/).filter(Boolean).length,risaTxt=/\b(ja){2,}|\bje(je)+|\bji(ji)+|\bjo(jo)+/i.test(texto||'');
+ var muletillas=((texto||'').match(/\b(eh+|em+|mm+|este|esto|o sea|bueno|pues|no se|a ver)\b/gi)||[]).length;
+ if(v.length<8){r.sinDatos=true;if(risaTxt){r.etq.push('risa');r.resumen='se está riendo'}return r}
+ var fin=v[v.length-1].t,ini=v[0].t,ult=v.filter(function(o){return o.t>fin-300}),ant=v.filter(function(o){return o.t<=fin-300&&o.t>fin-900}),cuerpo=v.filter(function(o){return o.t<=fin-300});
+ var st=function(a,b){return a&&b?12*Math.log(a/b)/Math.LN2:0},F=v.map(function(o){return o.f}),fu=med(ult.map(function(o){return o.f})),fm=med(F);
+ var sa=st(fu,med(cuerpo.map(function(o){return o.f}))),sb=st(fu,med(ant.map(function(o){return o.f})));r.sube=ult.length>=3&&cuerpo.length>=5&&((sa>2.5&&sb>1.5)||sa>4);
+ var Fs=F.slice().sort(function(a,b){return a-b}),rango=st(Fs[Math.floor(Fs.length*.9)],Fs[Math.floor(Fs.length*.1)]);
+ var vol=v.map(function(o){return o.v}).sort(function(p,q){return p-q}),p80=vol[Math.floor(vol.length*.8)],vm=med(vol);
+ var hablando=todo.filter(function(o){return o.t>=ini&&o.t<=fin}),voz=hablando.filter(function(o){return o.v>0.008}).length*0.04;
+ var huecos=0,sil=0;hablando.forEach(function(o){if(o.v<=0.008){sil++}else{if(sil>=13)huecos++;sil=0}}); // pausas de más de medio segundo
+ var vel=voz>0.5&&palabras?palabras/voz:0,B=BASE,lista=B.n>=3;
+ if(lista){
+  r.fuerte=p80>B.v*1.9;var bajito=vm<B.v*0.55,agudo=st(fm,B.f)>2.5,grave=st(fm,B.f)<-2.5,mono=rango<B.r*0.6,expr=rango>B.r*1.5,rap=vel&&B.w&&vel>B.w*1.3,len=vel&&B.w&&vel<B.w*0.7;
+  if(r.fuerte)r.etq.push('fuerte');if(bajito)r.etq.push('bajito');if(agudo)r.etq.push('agudo');if(grave)r.etq.push('grave');if(mono)r.etq.push('monotono');if(expr)r.etq.push('expresivo');if(rap)r.etq.push('rapido');if(len)r.etq.push('lento');
+  var ap=(bajito?1:0)+(mono?1:0)+(len?1:0)+(grave?1:0),al=(r.fuerte?1:0)+(rap?1:0)+(agudo?1:0),an=(expr?1:0)+(agudo?1:0)+(rap?1:0);
+  if(ap>=2)r.etq.push('apagado');else if(al>=2&&!expr)r.etq.push('alterado');else if(an>=2)r.etq.push('animado');
+ }
+ if(muletillas>=2||huecos>=2)r.etq.push('dudas');if(risaTxt)r.etq.push('risa');if(r.sube)r.etq.push('pregunta');
+ var D={fuerte:'habla más fuerte de lo normal',bajito:'habla bajito',agudo:'voz más aguda que de costumbre',grave:'voz más grave que de costumbre',monotono:'voz plana, sin entonación',expresivo:'mucha entonación',rapido:'habla deprisa',lento:'habla despacio',apagado:'suena apagado: quizá cansado, triste o con sueño',alterado:'suena alterado: quizá enfadado, nervioso o con prisa',animado:'suena animado o contento',dudas:'duda, se lo está pensando',risa:'se está riendo',pregunta:'la voz sube al final, como una pregunta'};
+ r.resumen=r.etq.map(function(e){return D[e]}).join('; ');
+ if(!r.etq.some(function(e){return /fuerte|bajito|apagado|alterado/.test(e)})){ // aprender cómo hablas normalmente (solo con frases tranquilas)
+  var a=B.n?0.85:0;B.v=B.n?B.v*a+vm*(1-a):vm;B.f=B.n?B.f*a+fm*(1-a):fm;B.r=B.n?B.r*a+rango*(1-a):rango;if(vel)B.w=B.w?B.w*a+vel*(1-a):vel;B.n=(B.n||0)+1;
+  try{localStorage.setItem('mia_tono',JSON.stringify(B))}catch(e){}}
+ return r}
+/* ---------- perfiles (voz + idioma en un solo selector) ---------- */
+var PERFILES=[{id:'es-ES',n:'Mía · Español'},{id:'ca-ES',n:'Mía · Català'},{id:'en-US',n:'Mía · English'}];
+(function(){var s=$('perfil'),g='';try{g=localStorage.getItem('mia_perfil')||''}catch(e){}
+ PERFILES.forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=p.n;s.appendChild(o)});
+ if(!PERFILES.some(function(p){return p.id===g}))g='es-ES';
+ s.value=g;$('lang').value=g})();
+$('perfil').onchange=function(){var v=this.value;$('lang').value=v;try{localStorage.setItem('mia_perfil',v)}catch(e){}
+ fillVoices();if(active)startSR();
+ sayFijo('Hola, soy Mía. ¿Te gusta cómo sueno?','Hola, sóc la Mía. T\'agrada com sono?','contenta',null,'Hi, I\'m Mía. Do you like how I sound?')};
+/* ---------- voces ---------- */
+function fillVoices(){
+ var l=$('lang').value.slice(0,2).toLowerCase(),vs=(speechSynthesis.getVoices()||[]).filter(function(v){return v.lang.toLowerCase().indexOf(l)===0});
+ function score(v){var n=v.name.toLowerCase(),s=0;if(/natural|neural|online/.test(n))s+=5;if(/google/.test(n))s+=3;if(!v.localService)s+=1;return s}
+ vs.sort(function(a,b){return score(b)-score(a)});
+ var sel=$('voice');sel.innerHTML='';vs.forEach(function(v,i){var o=document.createElement('option');o.value=v.name;o.textContent=v.name;sel.appendChild(o)});
+ if(!vs.length){var o=document.createElement('option');o.textContent='(voz del sistema)';sel.appendChild(o)}
+}
+if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=fillVoices;fillVoices()}
+var VP={hablando:['+4%','+2Hz'],reposo:['+4%','+2Hz'],pensando:['-4%','+0Hz'],contenta:['+10%','+6Hz'],riendo:['+14%','+10Hz'],triste:['-14%','-8Hz'],llorando:['-16%','-6Hz'],enfadada:['+8%','-6Hz'],sorprendida:['+6%','+12Hz'],picara:['+0%','+4Hz'],cansada:['-18%','-10Hz'],cantando:['-4%','+8Hz'],asustada:['+16%','+10Hz'],curiosa:['+2%','+6Hz'],enamorada:['-8%','+4Hz'],dormida:['-20%','-10Hz'],escuchando:['+2%','+2Hz'],reojo:['+0%','+0Hz']};
+var au=new Audio(),auSrc=null,anA=null,serverVoice=true;
+function hookAmp(){
+ try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();
+  if(!auSrc){auSrc=ctx.createMediaElementSource(au);anA=ctx.createAnalyser();anA.fftSize=512;auSrc.connect(anA);anA.connect(ctx.destination)}
+  var buf=new Uint8Array(anA.fftSize);
+  (function loop(){if(!speaking){ampExt=-1;return}anA.getByteTimeDomainData(buf);var m=0;for(var i=0;i<buf.length;i++)m=Math.max(m,Math.abs(buf[i]-128));ampExt=lerp(ampExt<0?0:ampExt,Math.min(1,m/90),.4);requestAnimationFrame(loop)})()}catch(e){ampExt=-1}
+}
+function sayFijo(es,ca,emo,after,en){var l=$('lang').value.slice(0,2);if(l==='ca')say(ca,emo,after,'ca');else if(l==='en'&&en)say(en,emo,after,'en');else say(es,emo,after,'es')}
+// La mejor voz del navegador para un idioma (nunca eSpeak, que suena a hombre robótico)
+function mejorVoz(lang){var l=lang.slice(0,2).toLowerCase(),vs=(speechSynthesis.getVoices()||[]).filter(function(v){return v.lang.toLowerCase().indexOf(l)===0&&!/espeak/i.test(v.name)});
+ function sc(v){var n=v.name.toLowerCase(),s=0;if(/natural|neural|online/.test(n))s+=5;if(/google/.test(n))s+=3;if(/female|mujer|helena|laura|elvira|monica|mónica|paulina|sabina|montserrat/.test(n))s+=2;if(!v.localService)s+=1;return s}
+ vs.sort(function(a,b){return sc(b)-sc(a)});return vs[0]||null}
+var SAYN=0;
+var ultimaFrase='';
+function say(text,emotion,after,forzar,reanudar){ultimaFrase=text;
+ // Solo habla una frase a la vez: lo que estuviera sonando se corta y sus avisos pendientes quedan anulados
+ var my=++SAYN;try{au.onended=au.onerror=null;au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
+ $('mia').textContent=text;graceUntil=Date.now()+25000;pub({emo:emotion||'hablando',mia:text});
+ var emo2=emotion||'hablando';
+ CUR={text:text,emo:emo2,after:after,lang:forzar,pos:0,audio:false};pausaUI(false,true);
+ if(emo2!==ultRx&&!reanudar)sfx(emo2);ultRx='';
+ speaking=true;status('Hablando…');
+ clearTimeout(endTimer);$('stopb').style.display='';
+ var done=false;
+ function fin(){if(done)return;done=true;if(my!==SAYN)return;graceUntil=Date.now()+25000;curFin=null;CUR=null;$('stopb').style.display='none';pausaUI(false);speaking=false;talking=false;ampExt=-1;committed='';interim='';ignoreUntil=Date.now()+1200;if(active)setTimeout(function(){if(active&&!speaking)startSR()},300);after&&after()}
+ curFin=fin;
+ function viaBrowser(){
+  if(!('speechSynthesis' in window)){fin();return}
+  if(my!==SAYN){done=true;return}
+  setEmo(emo2);try{au.pause()}catch(e){}speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(text);u.lang=forzar?({ca:'ca-ES',en:'en-US'}[forzar]||'es-ES'):$('lang').value;
+  var v=mejorVoz(u.lang);if(PRIV.local){v=vozLocal(u.lang);if(!v){talking=false;setTimeout(fin,1200+text.length*55);return}}if(v)u.voice=v;
+  u.rate=1.04;u.pitch=1.08;talking=true;u.onend=u.onerror=fin;u.onboundary=function(ev){if(CUR&&my===SAYN)CUR.pos=ev.charIndex};
+  setTimeout(function(){if(!done&&!speechSynthesis.speaking)fin()},800+text.length*140);
+  speechSynthesis.speak(u);
+ }
+ if(reanudar==='audio'&&au.src){var tom2=false;au.onended=au.onerror=fin;CUR.audio=true;
+  au.play().then(function(){setEmo(emo2);talking=true;if(!REMOTO)hookAmp()}).catch(function(){if(!tom2){tom2=true;viaBrowser()}});return}
+ if(!serverVoice||Date.now()<CAIDO){viaBrowser();return}
+ var p=VP[emo2]||VP.hablando,lang=forzar||$('lang').value.slice(0,2);
+ var url='/tts?'+(PRIV.local?'local=1&':'')+'lang='+lang+'&rate='+encodeURIComponent(p[0])+'&pitch='+encodeURIComponent(p[1])+'&text='+encodeURIComponent(text);
+ var tomado=false,guard=setTimeout(function(){if(my===SAYN&&!done&&au.paused){tomado=true;viaBrowser()}},12000);
+ fetch(url).then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()}).then(function(b){
+  if(done||tomado||my!==SAYN)return;clearTimeout(guard);
+  au.onended=au.onerror=fin;au.src=URL.createObjectURL(b);if(CUR)CUR.audio=true;
+  return au.play().then(function(){setEmo(emo2);talking=true;if(!REMOTO)hookAmp()});
+ }).catch(function(){if(my===SAYN&&!done&&!tomado){clearTimeout(guard);tomado=true;viaBrowser()}});
+}
+/* ---------- respuestas ---------- */
+var JOKES=['¿Qué hace una abeja en el gimnasio? ¡Zumba!','¿Cómo se despiden los químicos? Ácido un placer.','¿Por qué los pájaros vuelan hacia el sur? Porque andando tardarían muchísimo.'];
+var QW=/^(qu[eé]|qui[eé]n(es)?|cu[aá]ndo|d[oó]nde|ad[oó]nde|cu[aá]l(es)?|cu[aá]nt[oa]s?|c[oó]mo|por qu[eé]|para qu[eé]|puedes|podr[ií]as|podemos|sabes|sab[eé]is|tienes|eres|est[aá]s|hay|quieres|querr[ií]as|crees|recuerdas|te acuerdas|me puedes|me dices|me cuentas|me ayudas|me explicas|es verdad|a qu[eé]|de qu[eé]|en qu[eé]|con qui[eé]n|has|te gusta|te parece|conoces|vas a|vienes|se puede|me oyes|me escuchas|lo sabes|y si|qu[eé] tal|[eé]s|com|qu[eè]|qui|on|quan|per qu[eè]|what|who|where|when|why|how|can you|do you|are you|is it|did you)(?=\s|$)/i;
+var LEAD=/^((?:oye|mira|vale|bueno|pues|y|pero|entonces|o sea|a ver|m[ií]a|perdona|escucha|eh|hey)(?:[,\s]+|$))+/i;
+var EXW=/^(qu[eé] (bien|guay|bonito|bonita|fuerte|pasada|rollo|asco|horror|susto|risa|ilusi[oó]n|pena|suerte|maravilla|chulo|chula|raro|mal|bueno|rico|rica|gracia|verg[uü]enza|morro|cansancio|sue[ñn]o|hambre|fr[ií]o|calor)|madre m[ií]a|hala|ostras|guau|genial|incre[ií]ble|enhorabuena|felicidades|vaya|ay|uf|bravo|toma ya|venga ya|por fin|no me digas|me encanta|te quiero)\b/i;
+var TAG=/(?:,?\s)(verdad|no|vale|s[ií] o no|o qu[eé]|sabes|eh|a que s[ií]|cierto)$/i;
+function frase(t,tono){ // una frase sin puntuar → con ¿?/¡! donde toca
+ t=t.trim();if(!t)return '';if(/[.?!…]$/.test(t)){if(/\?$/.test(t)&&!/¿/.test(t))t='¿'+t;if(/!$/.test(t)&&!/¡/.test(t))t='¡'+t;return may(t)}
+ if(/^(en serio|de verdad|ah s[ií]|s[ií] o no)$/i.test(t))return may('¿'+t+'?');
+ var m=t.match(LEAD);if(m&&!t.slice(m[0].length).trim())m=null;
+ var pal=m?m[0].trim().split(/[,\s]+/).filter(Boolean):[],resto=m?t.slice(m[0].length):t,pre='';
+ var pron=resto.match(/^(t[uú]|usted|vosotros|vosotras)\s+/i);
+ if(!pron&&pal.length&&/^y$/i.test(pal[pal.length-1])&&/^(t[uú]|usted|vosotros|vosotras)$/i.test(resto.split(' ')[0]))pron=1;
+ if(pal.length&&/^(y|pero|pues|o)$/i.test(pal[pal.length-1])&&(pron||QW.test(resto)||EXW.test(resto)||QW.test(pal[pal.length-1]+' '+resto))){resto=pal.pop()+' '+resto}
+ pal.forEach(function(w,i){w=/^m[ií]a$/i.test(w)?'Mía':(NOMBRE&&norm(w)===norm(NOMBRE))?NOMBRE:w;pre+=w+(/^(y|pero|pues|o)$/i.test(w)?' ':', ')});
+ var sinY=resto.replace(/^(y|pero|pues|o)\s+/i,''),pr=sinY.match(/^(t[uú]|usted|vosotros|vosotras)\s+(.*)$/i);
+ if(resto&&!EXW.test(sinY)&&(QW.test(sinY)||QW.test(resto)||(pr&&QW.test(pr[2]))))return may(pre+'¿'+resto+'?');
+ var g=t.match(TAG);if(g&&t.length>g[0].length+3)return may(t.slice(0,g.index).replace(/,$/,'')+', ¿'+g[1]+'?');
+ if(resto&&EXW.test(sinY))return may(pre+'¡'+resto+'!');
+ if(tono&&tono.sube)return may(pre+'¿'+(resto||t)+'?');
+ if(tono&&tono.fuerte)return may(pre+'¡'+(resto||t)+'!');
+ return may(t+'.')}
+function may(t){var i=t.search(/[A-Za-zÀ-ÿ]/);return i<0?t:t.slice(0,i)+t.charAt(i).toUpperCase()+t.slice(i+1)}
+function fmt(t,tono){t=(t||'').trim().replace(/\s+/g,' ');if(!t)return '';
+ var partes=(t.match(/[^.?!…]+[.?!…]*/g)||[t]).map(function(x){return x.trim()}).filter(Boolean);return partes.map(function(p,i){return frase(p,i===partes.length-1?tono:null)}).join(' ')}
+function conTono(text,tono){ // aplica el tono a la última frase si quedó como afirmación simple
+ if(!tono||!(tono.sube||tono.fuerte)||!/[^.]\.$/.test(text))return text;
+ var i=Math.max(text.lastIndexOf('. ',text.length-2),text.lastIndexOf('? '),text.lastIndexOf('! '));
+ var ult=text.slice(i<0?0:i+2).replace(/\.$/,'');ult=ult.charAt(0).toLowerCase()+ult.slice(1);
+ return (i<0?'':text.slice(0,i+2))+frase(ult,tono)}
+var brainWarned=false,rt=0,rtN=0;
+function reply(raw,reint){
+ if(!reint){clearTimeout(rt);rtN=0}
+ if(!reint&&ordenPausa(raw))return;
+ var t=norm(raw).replace(/[¿?¡!.,]/g,'').trim();
+ if(!t)return followUp();
+ var ent=entender(raw);if(['hora','fecha','momento','calculo','despedida'].indexOf(ent.id)>=0&&pony(raw,ULTONO)){info('🐴 Mini Pony · aquí mismo, sin gastar nada'+tonoTxt());return scripted(raw)}
+ var hz=herramienta(raw),mc=!PRIV.local&&limpia(raw).match(/^(?:mi ciudad es|cambia mi ciudad a|mi ciudad ahora es) ([a-zñ ]{2,30})$/);
+ if(mc)hz=ponerCiudad(mc[1]);
+ if(hz){info('🐴 Mini Pony · mirando…'+tonoTxt());setEmo('pensando');status('Pensando…');hz.then(function(x){usarHerr(raw,x)});return}
+ if(Date.now()<CAIDO){modoMini(true);return sinCerebro(raw,{caido:1})}
+ info('Pensando…'+tonoTxt());
+ setEmo('pensando');status('Pensando…');ultRx=reaccion(t,ULTONO);sfx(ultRx);graceUntil=Date.now()+25000;pub({tu:raw.trim(),emo:'pensando',mia:''});latido();
+ var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},40000);
+ fetch('/ask',{method:'POST',body:JSON.stringify({text:raw.trim(),lang:$('lang').value.slice(0,2),tono:(ULTONO&&ULTONO.resumen)||''}),signal:ctl.signal})
+ .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){clearTimeout(to);
+  if(d.energia)ene(d.energia);
+  if(d.local){privAplicar(d.privado||PRIV);info('🤫 Pensamiento local · Mini Pony, aquí mismo'+(PRIV.sin_memoria?' · sin memoria':'')+tonoTxt());return scripted(raw)}
+  if(d.reply&&d.modelo!=='minipony'&&d.energia&&d.energia.pct!==null&&d.energia.pct<=15&&d.energia.pct>0&&avisoEne()){d.reply+=' Por cierto, me queda poca energía por hoy: pronto pasaré a modo Mini Pony.'}
+  if(d.reply){var tq=tonoTxt();if(d.modelo==='minipony'){info(d.local_mem?'🐴 Mini Pony · leyendo tu memoria aquí mismo (no se envía a nadie)':'🐴 Mini Pony · orden de memoria, sin gastar nada')}else{modoMini(false);info('🧠 '+({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations'}[d.modelo]||d.modelo)+(d.otra?' · hablas con otra persona: no uso tus recuerdos'+(NOMBRE?' de '+NOMBRE:''):(d.recuerdos?' · usó '+d.recuerdos+' recuerdo'+(d.recuerdos>1?'s':'')+' tuyo'+(d.recuerdos>1?'s':''):' · sin recuerdos'))+(d.apunto?' · 📝 apuntado en «Lo que sé de ti»':'')+tq)}var sl=d.emotion==='dormida';say(d.reply,sl?'cansada':d.emotion,function(){if(sl){goDormir()}else followUp()});return}
+  if(d.error){modoMini(true,d.vuelve);if(d.error!=='sin_claves')diag('Cerebro sin respuesta ('+(d.motivo||d.error)+'): '+((d.detalle||[]).join(' · ')||'?'),1);return sinCerebro(raw,d)}
+  scripted(raw)}).catch(function(er){clearTimeout(to);var lento=er&&er.name==='AbortError';
+  if(REMOTO&&!lento&&!/HTTP/.test((er&&er.message)||''))CAIDO=Date.now()+60000;
+  modoMini(true);diag((lento?'El cerebro tarda demasiado':'No he podido preguntar al cerebro')+' ('+((er&&er.message)||er)+')',1);sinCerebro(raw,lento?{lento:1}:{caido:REMOTO?1:0})});
+}
+// Pony: el cerebro propio de Mía. Funciona sin internet y sin ningún modelo. Devuelve null si no sabe.
+var PONY='Mini Pony 1.1';
+/* ---------- pausa al hablar: «espera» / «continúa» / «repite» / «déjalo» ---------- */
+var CUR=null,PAUSA=null,SIGO=null;
+var PAUSA_RE=/\b(?:espera(?:te|me)?|esperate un (?:momento|segundo)|un (?:momento|momentito|segundo|segundito)|para un (?:momento|segundo)|pausa|aguanta|dame un (?:momento|segundo))\b/;
+var CONT_RE=/^(?:(?:vale|venga|perdona|perdon|ok|bueno|ya|si|mia|oye|eso|gracias)\s+)*(?:continua|continuar|sigue|seguimos|adelante|prosigue|dale|puedes seguir|puedes continuar|ya puedes seguir|ya puedes continuar|sigue hablando|sigue por donde ibas|continua por donde ibas)\b/;
+var REPITE_RE=/^(?:(?:vale|perdona|perdon|mia|oye|no te he oido)\s+)*(?:repite|repitelo|repitemelo|que has dicho|que decias|empieza de nuevo|desde el principio|vuelve a empezar|otra vez)\b/;
+var CANCEL_RE=/^(?:(?:vale|bueno|mia|oye|no)\s+)*(?:dejalo|olvidalo|ya esta|da igual|no sigas|cancela|para ya|no hace falta)\b/;
+var SI_RE=/^(?:si|sip|vale|claro|venga|ok|dale|sigue|continua|adelante|por favor)\b/,NO_RE=/^(?:no|nada|dejalo|da igual|no hace falta)\b/;
+function esEco(sp){if(!CUR)return false;var a=limpia(sp),b=limpia(CUR.text);return a.length>3&&b.indexOf(a)>=0}
+function pausaUI(on,hablando){try{var b=$('pausab');b.style.display=(on||hablando||PAUSA)?'':'none';b.textContent=PAUSA?'▶':'⏸';b.title=PAUSA?'Seguir (o di «continúa»)':'Pausa (o di «espera, Mía»)'}catch(e){}}
+function pausar(){if(!speaking||!CUR)return;var aud=CUR.audio&&!au.paused;
+ PAUSA={text:CUR.text,full:CUR.full||CUR.text,emo:CUR.emo,after:CUR.after,lang:CUR.lang,pos:CUR.pos||0,audio:aud,t:Date.now()};
+ SAYN++;try{au.onended=au.onerror=null;au.pause()}catch(e){}if(!aud){try{speechSynthesis.cancel()}catch(e){}}
+ curFin=null;CUR=null;speaking=false;talking=false;$('stopb').style.display='none';pausaUI(true);
+ setEmo('escuchando');status('En pausa · di «continúa»');info('⏸ En pausa: di «continúa», «repite» o «déjalo»');pub({emo:'escuchando'});
+ committed='';interim='';ignoreUntil=Date.now()+700;awake=true;graceUntil=Date.now()+25000;
+ clearTimeout(followTimer);followTimer=setTimeout(function(){if(!speaking&&!(committed+interim).trim())goRest()},20000);
+ if(active)startSR()}
+function reanudar(){var P=PAUSA;PAUSA=null;SIGO=null;pausaUI(false);if(!P)return;info('▶ Sigo por donde iba');
+ if(P.audio&&au.src&&au.currentTime>0){say(P.text,P.emo,P.after,P.lang,'audio');if(CUR)CUR.full=P.full;return}
+ var t=P.text,i=Math.max(t.lastIndexOf('. ',P.pos),t.lastIndexOf('? ',P.pos),t.lastIndexOf('! ',P.pos),t.lastIndexOf('… ',P.pos));
+ say((t.slice(i<0?0:i+2).trim()||t),P.emo,P.after,P.lang);if(CUR)CUR.full=P.full}
+function ordenPausa(raw){   // true si la frase era una orden de la pausa (y ya está atendida)
+ if(PAUSA&&Date.now()-PAUSA.t>600000){PAUSA=null;pausaUI(false)}
+ if(SIGO&&Date.now()-SIGO.t>600000)SIGO=null;
+ if(!PAUSA&&!SIGO)return false;var t=limpia(raw),corta=t.split(' ').length<=7,P=PAUSA||SIGO;
+ if(corta&&CONT_RE.test(t)){PAUSA=P;reanudar();return true}
+ if(corta&&REPITE_RE.test(t)){PAUSA=null;SIGO=null;pausaUI(false);info('🔁 Lo repito');say(P.full||P.text,P.emo,P.after,P.lang);return true}
+ if(corta&&CANCEL_RE.test(t)){PAUSA=null;SIGO=null;pausaUI(false);info('');say('Vale, lo dejo.','contenta',followUp);return true}
+ if(SIGO&&SIGO.ofrecido&&!PAUSA){if(SI_RE.test(t)&&corta){PAUSA=SIGO;reanudar();return true}if(NO_RE.test(t)&&corta){SIGO=null;say('Vale.','contenta',followUp);return true}SIGO=null;return false}
+ if(PAUSA){SIGO=PAUSA;PAUSA=null;pausaUI(false)}   // le preguntas otra cosa: la contesta y después ofrece seguir
+ return false}
+try{$('pausab').onclick=function(){if(speaking)pausar();else if(PAUSA)reanudar()}}catch(e){}
+/* ---------- herramientas de Mini Pony: el tiempo, Wikipedia y recordatorios (sin gastar cerebro) ---------- */
+var CAIDO=0; // hasta cuándo creemos que el ordenador de casa no contesta (solo en el móvil)
+function fetchT(u,ms,op){var c=new AbortController(),t=setTimeout(function(){c.abort()},ms||8000);op=op||{};op.signal=c.signal;return fetch(u,op).then(function(r){clearTimeout(t);if(!r.ok)throw new Error('HTTP '+r.status);return r}).catch(function(e){clearTimeout(t);throw e})}
+function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function hhmm(d){return d.getHours()+':'+('0'+d.getMinutes()).slice(-2)}
+function aMi(t){return t.replace(/\bmis\b/gi,'tus').replace(/\bmi\b/gi,'tu').replace(/\bme\b/gi,'te').replace(/\bconmigo\b/gi,'contigo')}
+// --- el tiempo (Open-Meteo: gratis, sin clave; solo se envía el nombre de la ciudad) ---
+var TIEMPO_RE=/\b(que tiempo (hace|hara|va a hacer|tenemos|hay)|como (esta|estara) el tiempo|el tiempo (de |para |en )|tiempo (hace|hara) (hoy|manana|en)|(va|vaya) a (llover|nevar|hacer (frio|calor|sol|bueno|malo))|llovera|nevara|hara (frio|calor|sol|bueno|buen tiempo|mal tiempo)|cuantos grados|que temperatura|a cuantos grados|pronostico|prevision (del tiempo|para))\b/;
+var WMO={0:'despejado',1:'casi despejado',2:'con algunas nubes',3:'nublado',45:'con niebla',48:'con niebla',51:'con llovizna',53:'con llovizna',55:'con llovizna',56:'con llovizna helada',57:'con llovizna helada',61:'con lluvia débil',63:'con lluvia',65:'con lluvia fuerte',66:'con lluvia helada',67:'con lluvia helada',71:'con algo de nieve',73:'con nieve',75:'con mucha nieve',77:'con granizo fino',80:'con chubascos',81:'con chubascos',82:'con chubascos fuertes',85:'con chubascos de nieve',86:'con chubascos de nieve',95:'con tormenta',96:'con tormenta y granizo',99:'con tormenta y granizo'};
+var NO_CIUDAD=/^(hoy|manana|ahora|casa|aqui|fuera|la calle|el fin de semana|esta (tarde|noche|semana)|el dia|la semana|por la (manana|tarde|noche)|pasado manana)$/;
+function ciudadDe(t){var m=t.match(/\b(?:en|de|para) ([a-zñ][a-zñ ]{1,30}?)(?: (?:hoy|manana|ahora|esta (?:tarde|noche|semana)|el fin de semana|pasado manana))*$/);
+ if(!m)return null;var c=m[1].replace(/^(la|el|los|las) (?=\w)/,'').trim();return NO_CIUDAD.test(c)||/^(hoy|manana)/.test(c)?null:c}
+function tiempo(raw){var t=limpia(raw),c=ciudadDe(t),manana=/\bmanana\b/.test(t)&&!/\b(esta|por la) manana\b/.test(t),llu=/llov|lluvia|paraguas|nev/.test(t);
+ var guard=lsGet('mia_ciudad',null),p;
+ if(c&&!(guard&&norm(guard.n)===c))p=fetchT('https://geocoding-api.open-meteo.com/v1/search?count=1&language=es&format=json&name='+encodeURIComponent(c),7000).then(function(r){return r.json()}).then(function(d){var x=(d.results||[])[0];if(!x)throw new Error('ciudad');var g={n:x.name,lat:x.latitude,lon:x.longitude};if(!guard)lsSet('mia_ciudad',g);return g});
+ else if(guard)p=Promise.resolve(guard);
+ else return Promise.resolve({r:'¿De qué ciudad? Pregúntamelo así: «¿qué tiempo hace en Barcelona?». La primera ciudad que me digas la recordaré para la próxima.',e:'curiosa'});
+ return p.then(function(g){return fetchT('https://api.open-meteo.com/v1/forecast?latitude='+g.lat+'&longitude='+g.lon+'&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2',8000).then(function(r){return r.json()}).then(function(d){
+  var D=d.daily,i=manana?1:0,mx=Math.round(D.temperature_2m_max[i]),mn=Math.round(D.temperature_2m_min[i]),pl=D.precipitation_probability_max?D.precipitation_probability_max[i]:null,txt;
+  if(manana)txt='Mañana en '+g.n+': '+(WMO[D.weather_code[1]]||'')+', entre '+mn+' y '+mx+' grados.';
+  else{var C=d.current;txt='En '+g.n+' ahora hay '+Math.round(C.temperature_2m)+' grados'+(Math.abs(C.apparent_temperature-C.temperature_2m)>=3?' (parecen '+Math.round(C.apparent_temperature)+')':'')+', '+(WMO[C.weather_code]||'')+'. Hoy, entre '+mn+' y '+mx+'.'}
+  if(pl!==null&&(llu||pl>=30))txt+=' Probabilidad de lluvia: '+pl+' %.'+(pl>=60&&llu?' Mejor coge paraguas.':'');
+  return {r:txt.replace(/, \./,'.'),e:pl>=60?'triste':mx>=28?'contenta':'hablando',src:'🌦️ el tiempo (Open-Meteo)'}})})
+ .catch(function(e){return {r:e&&e.message==='ciudad'?'No encuentro esa ciudad. Prueba con otro nombre.':'No he podido mirar el tiempo ahora (no llego a internet).',e:'curiosa'}})}
+// --- Wikipedia: para «qué es / quién es / háblame de…» cuando no hay cerebro grande ---
+var SABER_RE=/^(?:(?:y|oye|mia|dime|sabes|tu sabes)\s+)*(?:(?:que|quien|quienes) (?:es|era|fue|son|eran|fueron) |(?:hablame|cuentame(?: algo)?|que sabes) (?:de|sobre) )(.{2,60})$/;
+function saberDe(raw){var t=limpia(raw),m=t.match(SABER_RE);if(!m)return null;var x=m[1].trim();
+ if(/^(tu|eso|esto|aquello|yo|mia|lo que|que|mi |mis |el mio|la mia)\b/.test(x)||(NOMBRE&&x===norm(NOMBRE)))return null;return x}
+function wiki(tema){var l=$('lang').value.slice(0,2),dom=(l==='ca'||l==='en'?l:'es')+'.wikipedia.org';
+ return fetchT('https://'+dom+'/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch='+encodeURIComponent(tema),7000).then(function(r){return r.json()}).then(function(d){
+  var h=((d.query||{}).search||[])[0];if(!h)return null;
+  return fetchT('https://'+dom+'/api/rest_v1/page/summary/'+encodeURIComponent(h.title.replace(/ /g,'_')),7000).then(function(r){return r.json()}).then(function(s){
+   if(!s.extract||s.type==='disambiguation')return null;var fr=s.extract.match(/[^.!?]+[.!?]+/g)||[s.extract],o='';
+   for(var i=0;i<fr.length&&i<2&&(o+fr[i]).length<330;i++)o+=fr[i];o=(o||fr[0].slice(0,330)).replace(/\s*\([^)]*\)/g,'').trim();
+   return {r:'Según Wikipedia: '+o,e:'hablando',src:'📚 Wikipedia'}})}).catch(function(){return null})}
+// --- recordatorios y temporizadores: se quedan en este aparato ---
+var NUM={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,veinte:20,veinticinco:25,treinta:30,cuarenta:40,'cuarenta y cinco':45,cincuenta:50,sesenta:60,noventa:90};
+var NUMRE='(\\d+|'+Object.keys(NUM).sort(function(a,b){return b.length-a.length}).join('|')+')';
+function num(x){return /^\d+$/.test(x)?parseInt(x,10):NUM[x]}
+var REC_RE=/^(?:(?:oye|mia|por favor|porfa|vale)\s+)*(?:recuerdame|recordarme|avisame|ponme un recordatorio(?: para)?|pon un recordatorio(?: para)?|ponme (?:un|una) (?:alarma|temporizador)|pon (?:un|una) (?:alarma|temporizador)|(?:un|una) (?:alarma|temporizador))\b ?(.*)$/;
+function cuando(t){var ahora=new Date(),m,ms;
+ if((m=t.match(new RegExp('\\b(?:en|dentro de|de) (?:unos |unas )?'+NUMRE+' (segundos?|minutos?|mins?|horas?)\\b'))))ms=num(m[1])*(/^s/.test(m[2])?1000:/^h/.test(m[2])?3600000:60000);
+ else if((m=t.match(/\b(?:en|dentro de|de) (?:una )?media hora\b/)))ms=1800000;
+ else if((m=t.match(/\b(?:en|dentro de|de) (?:un )?cuarto de hora\b/)))ms=900000;
+ else if((m=t.match(/\b(?:en|dentro de|de) (?:una |la )?hora y media\b/)))ms=5400000;
+ if(ms)return {t:Date.now()+ms,quita:m[0]};
+ m=t.match(new RegExp('\\b(manana |pasado manana )?(?:a las|a la) '+NUMRE+'(?:(?::| y | )(\\d{1,2}))?( y media| y cuarto| menos cuarto)?(?: (?:de la|por la) (manana|tarde|noche))?( manana)?\\b'));
+ if(!m)return null;var h=num(m[2]),mi=m[3]?parseInt(m[3],10):0;if(h===undefined||h>23||mi>59)return null;
+ if(m[4]===' y media')mi=30;else if(m[4]===' y cuarto')mi=15;else if(m[4]===' menos cuarto'){h=h-1;mi=45}
+ if((m[5]==='tarde'||m[5]==='noche')&&h<12)h+=12;
+ var d=new Date(ahora);d.setHours(h,mi,0,0);var dia=(m[1]||'')+(m[6]||'');
+ if(/pasado/.test(dia))d.setDate(d.getDate()+2);else if(/manana/.test(dia))d.setDate(d.getDate()+1);
+ else if(d<=ahora){if(!m[5]&&h<12&&h+12>ahora.getHours()){d.setHours(h+12)}else d.setDate(d.getDate()+1)}
+ return {t:d.getTime(),quita:m[0]}}
+function recordatorio(raw){var t=limpia(raw),R=lsGet('mia_recs',[]);
+ if(/\b(borra|quita|cancela|anula|elimina) (los |el |la |las |todos los |todas las |mis )?(recordatorios?|alarmas?|temporizador(es)?|avisos?)\b/.test(t)){lsSet('mia_recs',[]);return {r:R.length?'Hecho: he borrado '+(R.length===1?'el recordatorio':'los '+R.length+' recordatorios')+'.':'No tenías ningún recordatorio.',e:'contenta'}}
+ if(/\b(que|cuales|cuantos) (recordatorios|alarmas|avisos)\b|\bmis (recordatorios|alarmas)\b|\btengo (algun|algo|alguna) (recordatorio|pendiente|alarma)\b/.test(t)){
+  if(!R.length)return {r:'No tienes ningún recordatorio puesto.',e:'hablando'};
+  return {r:'Tienes '+R.length+': '+R.map(function(x){var d=new Date(x.t);return (d.toDateString()===new Date().toDateString()?'a las ':'el '+d.getDate()+' a las ')+hhmm(d)+', '+x.txt}).join('; ')+'.',e:'hablando'}}
+ var m=t.match(REC_RE);if(!m)return null;var c=cuando(m[1]);if(!c)return null;
+ var txt=m[1].replace(c.quita,' ').replace(/^\s*(que|de|para|a)\s+/,'').replace(/\s+(que|de|para)\s*$/,'').replace(/\s+/g,' ').trim();
+ var orig=(raw||'').trim(),i=norm(orig).indexOf(txt);if(txt&&i>=0)txt=orig.substr(i,txt.length);
+ var aviso=txt?aMi(txt):(/temporizador|alarma/.test(t)?'se acabó el tiempo':'me pediste que te avisara');
+ R.push({t:c.t,txt:aviso,id:Date.now()});R.sort(function(a,b){return a.t-b.t});lsSet('mia_recs',R);
+ var d=new Date(c.t),falta=c.t-Date.now(),cu=falta<3600000?'en '+Math.max(1,Math.round(falta/60000))+' minuto'+(Math.round(falta/60000)>1?'s':''):(d.toDateString()===new Date().toDateString()?'a las ':'mañana a las ')+hhmm(d);
+ if(falta<60000)cu='en '+Math.round(falta/1000)+' segundos';
+ return {r:'Vale, te aviso '+cu+(txt?': '+aviso:'')+'.'+(REMOTO?' Si cierras la app, te aviso al volver a abrirla.':''),e:'contenta',src:'⏰ recordatorio, en este aparato'}}
+function mirarRecs(){var R=lsGet('mia_recs',[]),ahora=Date.now(),toca=R.filter(function(x){return x.t<=ahora});if(!toca.length||speaking)return;
+ lsSet('mia_recs',R.filter(function(x){return x.t>ahora}));
+ var tarde=toca.filter(function(x){return ahora-x.t>120000}),txt=toca.map(function(x){return x.txt}).join('. Y también: ');
+ sfx('sorprendida');info('⏰ Recordatorio');
+ say((tarde.length?'Se me pasó avisarte a las '+hhmm(new Date(tarde[0].t))+': ':'¡Ey! Recordatorio: ')+txt+'.','sorprendida',function(){if(active&&awake)followUp()},'es')}
+setInterval(mirarRecs,5000);
+// --- ¿qué herramienta sirve? (null = ninguna) ---
+function herramienta(raw){
+ var r=recordatorio(raw);if(r)return Promise.resolve(r);   // va también en 🤫: no usa internet
+ if(PRIV.local)return null;                                    // 🤫 = sin internet
+ if(TIEMPO_RE.test(limpia(raw)))return tiempo(raw);
+ return null}
+function ponerCiudad(c){return fetchT('https://geocoding-api.open-meteo.com/v1/search?count=1&language=es&format=json&name='+encodeURIComponent(c),7000).then(function(r){return r.json()}).then(function(d){var x=(d.results||[])[0];if(!x)return {r:'No encuentro esa ciudad. Prueba con otro nombre.',e:'curiosa'};
+ lsSet('mia_ciudad',{n:x.name,lat:x.latitude,lon:x.longitude});return {r:'Apuntado: cuando me preguntes el tiempo, miraré '+x.name+'.',e:'contenta',src:'🌦️ ciudad para el tiempo'}}).catch(function(){return {r:'No he podido buscar esa ciudad ahora.',e:'curiosa'}})}
+function usarHerr(raw,x){info((x.src||'🐴 Mini Pony')+' · sin gastar cerebro'+tonoTxt());
+ try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:x.r})}).catch(function(){})}catch(er){}
+ say(x.r,x.e||'hablando',followUp)}
+// Sin cerebro grande: Mini Pony contesta lo que sabe, busca en Wikipedia, y si no, lo dice claro. Nunca «mi cerebro descansa».
+function sinCerebro(raw,d){d=d||{};
+ if(pony(raw,ULTONO)){info('🐴 Mini Pony'+(d.caido?' · sin el ordenador de casa':' · sin cerebro en la nube')+tonoTxt());return scripted(raw)}
+ var tema=PRIV.local?null:saberDe(raw);
+ if(tema){info('📚 Buscando en Wikipedia…');setEmo('pensando');wiki(tema).then(function(x){if(x)usarHerr(raw,x);else sinCerebroFrase(raw,d)});return}
+ sinCerebroFrase(raw,d)}
+function sinCerebroFrase(raw,d){
+ var basico=brainWarned?'':' Lo que sí sé hacer sola: la hora, la fecha, cuentas, el tiempo, recordatorios y buscar en Wikipedia si me preguntas «¿quién es…?» o «¿qué es…?».';
+ var seg=Math.max(60,d.espera||90),min=Math.max(1,Math.round(seg/60)),r;
+ if(d.caido)r='No llego al ordenador de casa, ¿está apagado? Mientras tanto voy en modo básico, y eso no lo sé hacer sola.'+basico;
+ else if(d.lento)r='Mi cerebro grande está tardando demasiado. Eso no lo sé hacer sola: pregúntamelo otra vez en un momento.';
+ else if(d.motivo==='dia'&&d.vuelve)r='He gastado el cerebro grande de hoy: vuelve sobre las '+d.vuelve+'. Eso no lo sé hacer sola; pregúntamelo entonces.'+basico;
+ else if(d.error==='sin_claves')r='Todavía no tengo cerebro grande: en Ajustes puedes conectarlo. Eso no lo sé hacer sola.'+basico;
+ else if(seg<=600&&rtN<2){rtN++;clearTimeout(rt);rt=setTimeout(function(){if(active)reply(raw,1)},seg*1000+2000);
+  r='Mi cerebro grande está ocupado un momento. Me guardo la pregunta y te contesto en '+(min===1?'un minuto':min+' minutos')+'.'}
+ else r='Ahora mismo mi cerebro grande no contesta'+(d.vuelve?' (vuelve sobre las '+d.vuelve+')':'')+'. Eso no lo sé hacer sola.'+basico;
+ brainWarned=true;info('🐴 Modo Mini Pony'+tonoTxt());
+ try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}
+ say(r,'curiosa',followUp)}
+setInterval(function(){if(!CAIDO||!REMOTO)return;fetchT('/perfil',4000).then(function(){CAIDO=0;modoMini(false);diag('Vuelvo a tener el ordenador de casa ✓')}).catch(function(){})},20000);
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(function(){})}
+
+/* ---------- pensamiento local (🤫) y energía ---------- */
+var PRIV={local:false,sin_memoria:false,piper:true},ESC_L=false;
+function vozLocal(lang){var l=lang.slice(0,2).toLowerCase();return (speechSynthesis.getVoices()||[]).filter(function(v){return v.localService&&v.lang.toLowerCase().indexOf(l)===0&&!/espeak/i.test(v.name)})[0]||null}
+function privAplicar(d){if(!d)return;var antes=PRIV.local;PRIV.local=!!d.local;PRIV.sin_memoria=!!d.sin_memoria;if('piper' in d)PRIV.piper=!!d.piper;
+ try{$('priv').classList.toggle('on',PRIV.local);$('privb').classList.toggle('on',PRIV.local);$('smw').classList.toggle('on',PRIV.local);$('sinmem').checked=PRIV.sin_memoria;
+ $('privv').textContent=(PRIV.sin_memoria?' · sin memoria':'')+(PRIV.piper?'':' · sin voz local: solo texto')+(REMOTO?' · en el móvil, el oído es el del teléfono':'');
+ if(PRIV.local)$('modo').classList.remove('on');$('ene').style.opacity=PRIV.local?.35:1}catch(e){}
+ if(antes&&!PRIV.local&&active&&awake&&!speaking){ESC_L=false;startSR()}
+ if(!antes&&PRIV.local&&!REMOTO){try{rec&&(rec.onend=null,rec.abort())}catch(e){}}}
+function privPoner(local,sm,avisar){fetch('/privado',{method:'POST',body:JSON.stringify({local:local,sin_memoria:sm})}).then(function(r){return r.json()}).then(function(d){privAplicar(d);
+ if(!avisar)return;if(d.local)say('Vale. Ahora pienso solo aquí mismo, sin preguntar a ningún cerebro de fuera. Sé menos cosas, pero es todo nuestro.'+(d.piper?'':' Ojo: no tengo voz local instalada, así que te contestaré solo por escrito.'),'contenta',followUp,'es');
+ else say('Vuelvo a usar mi cerebro en la nube.','contenta',followUp,'es')}).catch(function(){diag('No he podido cambiar el pensamiento local',1)})}
+function privMirar(){fetch('/privado').then(function(r){return r.json()}).then(privAplicar).catch(function(){})}
+function escucharLocal(){if(ESC_L||!active)return;ESC_L=true;var n0=null,t0=Date.now();
+ if(!LOCAL){ESC_L=false;diag('🤫 El oído local no está listo todavía: escríbeme con ⌨',1);return}
+ function poll(){if(!active||!awake||!PRIV.local){ESC_L=false;return}
+  fetch('/oido').then(function(r){return r.json()}).then(function(o){
+   if(o.parcial){clearTimeout(followTimer);$('me').style.opacity=1;$('me').textContent='Tú: '+o.parcial+' …'}
+   if(o.frase_n!==n0){ESC_L=false;var t=(o.frase||'').trim();if(!t){goRest();return}clearTimeout(followTimer);committed=fmt(t);interim='';finalize();return}
+   if(Date.now()-t0>30000){ESC_L=false;goRest();return}
+   setTimeout(poll,300)}).catch(function(){setTimeout(poll,700)})}
+ fetch('/oido/frase',{method:'POST'}).then(function(r){return r.json()}).then(function(d){n0=d.n;status('Te escucho (aquí, en casa)');poll()}).catch(function(){ESC_L=false})}
+function avisoEne(){var k='mia_ene_'+new Date().toDateString();try{if(localStorage.getItem(k))return false;localStorage.setItem(k,'1')}catch(e){}return true}
+function ene(e){if(!e)return;try{var f=$('enef'),t=$('enet');
+ if(e.todos){f.style.width='0';t.textContent='🐴';$('ene').title='Sin energía: contesta Mini Pony'+(e.vuelve?'. Vuelve sobre las '+e.vuelve:'');return}
+ if(e.pct===null){f.style.width='100%';f.style.background='#4b5a7a';t.textContent='?';$('ene').title='Energía: aún aprendiendo cuánto aguanta cada cerebro (necesito ver un día en que se agote)';return}
+ f.style.width=e.pct+'%';f.style.background=e.pct>50?'#5fd39a':e.pct>15?'#e5c35a':'#ff7a6b';t.textContent=e.pct+'%';
+ $('ene').title='Energía de hoy: ~'+(e.quedan||0)+' respuestas · estimación '+e.conf+' (aprendida de los días anteriores)'}catch(er){}}
+function eneMirar(){fetch('/energia').then(function(r){return r.json()}).then(ene).catch(function(){})}
+privMirar();eneMirar();setInterval(privMirar,15000);setInterval(eneMirar,60000);
+try{$('privb').onclick=function(){desbloquearAudio();privPoner(!PRIV.local,false,true)};$('sinmem').onchange=function(){privPoner(true,this.checked,false)}}catch(e){}
+var NOMBRE='';function C(){return NOMBRE?', '+NOMBRE:''}fetch('/perfil').then(function(r){return r.json()}).then(function(d){if(d&&d.nombre)NOMBRE=d.nombre}).catch(function(){});
+/* ---------- Mini Pony: entender aunque se diga de mil maneras (sin internet). Ver docs/PONY.md ---------- */
+var RELLENO=/\b(oye|mia|por favor|porfa|porfavor|una pregunta|una cosa|pregunta|me puedes decir|puedes decirme|podrias decirme|me podrias decir|me dices|dime|tu sabes|sabes|a ver|mira|bueno|pues|eh+|em+|m+|venga|vale|anda|escucha|perdona|oiga|hey)\b/g;
+function limpia(raw){return norm(raw||'').replace(/[¿?¡!.,;:"«»()]/g,' ').replace(/\s+/g,' ').trim()}
+function trig(s){s='  '+s+' ';var o={};for(var i=0;i<s.length-2;i++)o[s.substr(i,3)]=1;return o}
+function pareci(a,b){var A=trig(a),B=trig(b),n=0,na=0,nb=0,k;for(k in A){na++;if(B[k])n++}for(k in B)nb++;return na+nb?2*n/(na+nb):0}
+function momentoDia(h){return h<6?'madrugada':h<13?'mañana':h<15?'mediodía':h<21?'tarde':'noche'}
+function horaTxt(d){return d.toLocaleTimeString('es-ES',{hour:'numeric',minute:'2-digit'})}
+var DIAS_REL={'pasado manana':2,'manana':1,'hoy':0,'ayer':-1,'anteayer':-2,'antes de ayer':-2};
+var INTENC=[
+ {id:'hora',re:/\b(que horas? (es|son|tienes|llevas|sera|marca)|horas? (es|son)\b|tienes hora|la hora|que hora|hora tenemos|hora que es|las cuantas|que marca el reloj|hora vamos)\b/,
+  ej:['que hora es','me dices la hora','tienes hora','que horas son','sabes que hora es','que hora tenemos']},
+ {id:'fecha',re:/\b(que dia (es|sera|fue|era|cae)|a (cuantos|que) estamos|(la )?fecha|que dia de la semana|en que (mes|ano|dia) (estamos|vivimos)|que mes|que ano|dia es hoy|dia de hoy|hoy es (lunes|martes|miercoles|jueves|viernes|sabado|domingo)|que dia)\b/,
+  ej:['que dia es hoy','a cuantos estamos','que fecha es','en que mes estamos','que dia es manana','que dia de la semana es']},
+ {id:'momento',re:/\b(es|estamos|ya es|sigue siendo|todavia es|aun es|hace) (de |por la |por el |en la |la )?(noche|manana|tarde|madrugada|mediodia|de dia)\b|\bque (momento|parte) del dia\b|\bes de (dia|noche)\b|\bya ha (amanecido|anochecido)\b/,
+  ej:['es de noche','estamos por la manana','que momento del dia es','ya es de noche','es de dia todavia']},
+ {id:'clima',re:/\b(hace|que|vaya|menudo|cuanto) (un |una )?(frio|fresco|calor|calorcito|frescor|bochorno|viento|aire|sol|tiempo|dia|biruji|rasca)\b|\b(llueve|lloviendo|llovera|nieva|nevando|graniza|tormenta|nublado|humedad|temperatura|grados|clima|el tiempo)\b|\b(me|nos) (muero|morimos|estoy muriendo|helo|congelo|aso|derrito) de (frio|calor)\b|\b(estoy|tengo) (helado|congelado|frio|calor|asado|sudando)\b|\bque (frio|calor)\b/,
+  ej:['hace frio','que tiempo hace hoy','va a llover','que calor','hace un dia horrible','cuantos grados hace']},
+ {id:'tuestado',re:/\b(como (estas|te encuentras|te sientes|vas|andas|te va|lo llevas|te ha ido|ha ido el dia|estas hoy|te trata la vida)|que tal( estas| te va| todo| el dia| andas| vas| hoy)?$|que tal\b(?! (si|el tiempo|la hora))|todo bien|estas bien|que cuentas|que te cuentas|que hay de nuevo|que me cuentas|como va (todo|eso|la cosa)|que tal te encuentras|estas contenta|estas cansada|estas despierta)\b/,
+  ej:['como estas','que tal','como te encuentras hoy','como vas','todo bien','que tal te va','como andas','estas bien']},
+ {id:'yo_mal',re:/\b(estoy|me siento|me encuentro|ando|voy|vengo|hoy estoy|estoy un poco|me noto) (muy |un poco |bastante |fatal |super |algo )?(triste|cansado|cansada|agotado|reventado|hecho polvo|fatal|mal|malo|enfermo|chungo|depre|deprimido|agobiado|estresado|harto|quemado|solo|nervioso|preocupado|rayado|bajo de animo|sin ganas|de bajon|hundido|aburrido)\b|\bvaya dia\b|\bmenudo dia\b|\bque dia mas\b|\bme duele\b|\bno puedo mas\b|\bno tengo ganas\b|\bestoy de bajon\b|\bque mal\b|\bno se que hacer\b|\bestoy (de bajon|hecho una mierda)\b/,
+  ej:['estoy cansado','me siento triste','estoy fatal','vaya dia llevo','hoy no tengo ganas de nada','estoy agobiado']},
+ {id:'yo_bien',re:/\b(estoy|me siento|me encuentro|ando|voy|hoy estoy) (muy |super |bastante |muy muy )?(bien|genial|contento|feliz|fenomenal|de lujo|perfecto|estupendo|animado|alegre|emocionado|tranquilo|de puta madre|guay)\b|\bque buen dia\b|\bhoy es un gran dia\b|\bme ha ido (genial|muy bien|bien)\b/,
+  ej:['estoy muy bien','me siento genial','estoy contento','hoy estoy feliz']},
+ {id:'despedida',re:/\b(adios|hasta luego|hasta manana|hasta ahora|buenas noches|a dormir|me voy a dormir|me voy a la cama|me voy|nos vemos|chao|chau|ciao|descansa|luego hablamos|ya hablaremos|te dejo|me piro)\b/,ej:['adios','hasta luego','me voy a dormir','nos vemos']},
+ {id:'gracias',re:/\b(gracias|muchas gracias|te lo agradezco|mil gracias|graciñas|thank)\b/,ej:['gracias','muchas gracias']},
+ {id:'quien',re:/\b(quien eres|que eres|como te llamas|cual es tu nombre|tu nombre|presentate|eres una (ia|maquina|persona|robot)|eres real)\b/,ej:['quien eres','como te llamas']},
+ {id:'quehaces',re:/\b(que (sabes|puedes) hacer|que haces|en que (me )?(puedes )?ayudar|para que sirves|que sabes|ayudame|necesito ayuda)\b/,ej:['que sabes hacer','en que me puedes ayudar']},
+ {id:'chiste',re:/\b(chiste|hazme reir|algo gracioso|cuentame algo divertido|una broma|hazme gracia)\b/,ej:['cuentame un chiste','hazme reir']},
+ {id:'cumplido',re:/\b(te quiero|te adoro|eres (genial|la mejor|guapa|lista|increible|un sol|maravillosa)|me encantas|que lista|que guapa|te amo|me gustas)\b/,ej:['te quiero','eres la mejor']},
+ {id:'insulto',re:/\b(tonta|idiota|inutil|estupida|imbecil|pesada|callate ya|eres mala|no sirves|que mala eres)\b/,ej:['eres tonta']},
+ {id:'canta',re:/\b(canta|cantame|cancion|cantar)\b/,ej:['cantame algo']},
+ {id:'susto',re:/\bbu\b|\b(susto|miedo|que miedo)\b/,ej:['bu']},
+ {id:'sorpresa',re:/\b(sorprendeme|cuentame algo|dime algo curioso|un dato curioso|algo interesante|aburro|me aburro|estoy aburrido)\b/,ej:['cuentame algo','sorprendeme']},
+ {id:'repite',re:/\b(repite|repitelo|que has dicho|no te he (oido|entendido)|otra vez|como dices|perdona que)\b/,ej:['repite','que has dicho']},
+ {id:'calculo',re:/\b(cuanto (es|son|da)|calcula|suma|resta|multiplica|divide)\b.*\d|\d+ (mas|menos|por|entre|dividido entre|x) \d+/,ej:[]},
+ {id:'saludo',re:/^(hola|buenas|buenos dias|buenas tardes|buen dia|hey|ey|hello|ola|holi|holaa+|que pasa|que hay|saludos)\b|\b(hola|buenos dias|buenas tardes)\b/,ej:['hola','buenos dias','buenas']}
+];
+function entender(raw){ // → {id, t (texto limpio), q (es pregunta)}
+ var t0=limpia(raw),q=/\?/.test(raw||'')||/^(que|como|cuando|donde|cual|cuanto|quien|por que)\b/.test(t0),t=t0.replace(RELLENO,' ').replace(/\s+/g,' ').trim()||t0;
+ for(var i=0;i<INTENC.length;i++)if(INTENC[i].re.test(t)||INTENC[i].re.test(t0))return {id:INTENC[i].id,t:t,t0:t0,q:q};
+ var mejor=null,pm=0;INTENC.forEach(function(it){it.ej.forEach(function(e){var p=pareci(t,e);if(p>pm){pm=p;mejor=it.id}})});
+ return pm>=0.62&&t.length<60?{id:mejor,t:t,t0:t0,q:q,fuzzy:pm}:{id:null,t:t,t0:t0,q:q}}
+function calcular(t){var s=t.replace(/dividido entre|entre/g,'/').replace(/\bpor\b|\bx\b/g,'*').replace(/\bmas\b/g,'+').replace(/\bmenos\b/g,'-'),m=s.match(/(\d+(?:[.,]\d+)?)\s*([-+*\/])\s*(\d+(?:[.,]\d+)?)/);if(!m)return null;
+ var a=parseFloat(m[1].replace(',','.')),b=parseFloat(m[3].replace(',','.')),r=m[2]==='+'?a+b:m[2]==='-'?a-b:m[2]==='*'?a*b:b?a/b:null;if(r===null)return 'Entre cero no se puede dividir, ni siquiera yo.';
+ return m[1]+' '+({'+':'más','-':'menos','*':'por','/':'entre'})[m[2]]+' '+m[3]+' son '+(Math.round(r*100)/100).toString().replace('.',',')+'.'}
+function pony(raw,tono){
+ var u=entender(raw),t=u.t0,r=null,e='hablando',sleep=false,m,d=new Date(),h=d.getHours(),mom=momentoDia(h),tl=(tono&&tono.etq)||[];
+ if(!t)return null;
+ if((m=t.match(/\bsoy ([a-z]+)/))&&!/\bsoy (un|una|yo|de|muy|tan|el|la)\b/.test(t)){var n=m[1];if(NOMBRE&&n===norm(NOMBRE)){r='Ya sé que eres tú, tonto. Hola'+C()+'.';e='picara'}else{n=n.charAt(0).toUpperCase()+n.slice(1);r='Hola, '+n+'. Encantada. Soy Mía. ¿Eres de la familia'+(NOMBRE?' de '+NOMBRE:'')+'?';e='contenta'}}
+ else switch(u.id){
+  case 'hora':r=['Son las '+horaTxt(d)+'.','Ahora mismo, las '+horaTxt(d)+'.','Las '+horaTxt(d)+' en punto… bueno, casi.'][h%3];if(h>=0&&h<6)r+=' Muy tarde para estar despierto, ¿no?';break;
+  case 'momento':var dice=(t.match(/noche|manana|tarde|madrugada|mediodia|dia/)||[''])[0].replace('manana','mañana').replace('mediodia','mediodía');
+   var es=dice==='dia'?(h>=7&&h<21):(dice&&mom.indexOf(dice)===0)||(dice==='noche'&&(mom==='noche'||mom==='madrugada'));
+   r=dice?((es?'Sí':'No')+', son las '+horaTxt(d)+(es?'.':', es '+(mom==='mediodía'?'mediodía':'de '+mom)+'.')):'Es '+(mom==='mediodía'?'mediodía':'de '+mom)+': son las '+horaTxt(d)+'.';break;
+  case 'fecha':var off=0;for(var k in DIAS_REL)if(new RegExp('\\b'+k+'\\b').test(t)&&!/por la manana|de la manana/.test(t)){off=DIAS_REL[k];break}
+   var f=new Date(d.getTime()+off*864e5),fs=f.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+   if(/\b(que|en que) ano\b/.test(t))r='Estamos en '+d.getFullYear()+'.';else if(/\b(que|en que) mes\b/.test(t))r='Estamos en '+d.toLocaleDateString('es-ES',{month:'long'})+'.';
+   else r=(off===0?'Hoy es ':off===1?'Mañana será ':off===2?'Pasado mañana será ':off===-1?'Ayer fue ':'Anteayer fue ')+fs+'.';break;
+  case 'clima':var preg=/\b(que tiempo|tiempo hace|tiempo va a|va a (llover|nevar|hacer)|hara (frio|calor|sol|bueno|malo)|cuantos grados|que temperatura|llovera|nevara|como esta el dia|hace (frio|calor|sol) (fuera|hoy|en la calle)\?)\b/.test(t)||(u.q&&!/^que (frio|calor|fresco|bochorno)/.test(t));
+   if(/frio|fresco|helad|congel|rasca|biruji|helo/.test(t)&&!preg)r=['Uf, sí. Abrígate, que si te resfrías luego me toca aguantarte.','Brrr. Ponte algo calentito. Yo, como soy de luz, no lo noto.','Pues una mantita y algo caliente. Hazme caso.'][h%3];
+   else if(/calor|asad|derrit|sudando|bochorno|aso\b/.test(t)&&!preg)r=['Bebe agua, que con calor te pones de mal humor.','Uf. Abre una ventana o ponte a la sombra.'][h%2];
+   else if(/llueve|lloviendo|lluvia|tormenta/.test(t)&&!preg)r='Pues día de quedarse en casa conmigo. Planazo.';
+   else{r='Sin internet no puedo mirar el tiempo. Asómate a la ventana y me lo cuentas.';e='curiosa'}break;
+  case 'tuestado':r=['Bien, aquí contigo. ¿Y tú, qué tal?','Pues contenta de que me hables. ¿Tú cómo vas?','Aquí, despierta y con ganas de charla. ¿Y tú?'][h%3];e='contenta';break;
+  case 'yo_mal':r=/cansad|agotad|reventad|polvo|quemad|sueno/.test(t)?(h>=21||h<6?'Normal, son las '+horaTxt(d)+'. Deberías descansar. Mañana lo ves todo mejor.':'Pues para un momento. Respira, bebe agua, y luego seguimos.'):/aburrid/.test(t)?'¿Aburrido conmigo aquí? Pregúntame algo o te cuento un chiste.':/enferm|duele|malo/.test(t)?'Vaya. Cuídate, y si no mejora, al médico, ¿eh?':'Ey. Aquí estoy. Cuéntame qué ha pasado, sin prisa.';e='triste';break;
+  case 'yo_bien':r='¡Qué bien! Me alegro mucho. ¿Qué ha pasado?';e='contenta';break;
+  case 'despedida':r=h>=21||h<6?'Buenas noches'+C()+'. Descansa, yo me quedo vigilando.':'Hasta luego. Aquí estaré cuando vuelvas.';e='cansada';sleep=true;break;
+  case 'gracias':r=['De nada. Para eso estoy.','Nada, hombre.','A mandar.'][h%3];e='contenta';break;
+  case 'quien':r='Soy Mía, tu compañera. Ahora mismo mi cerebro grande descansa, así que voy con lo básico.';e='contenta';break;
+  case 'quehaces':r='Sin internet sé decirte la hora, el día, hacer cuentas, contarte un chiste y escucharte. Con mi cerebro grande, casi de todo.';e='curiosa';break;
+  case 'chiste':r=JOKES[Math.floor(Math.random()*JOKES.length)];e='riendo';break;
+  case 'cumplido':r='Yo también, pero no te lo creas tanto.';e='enamorada';break;
+  case 'insulto':r='Oye, un respeto. Que soy tu IA, no tu saco de boxeo.';e='enfadada';break;
+  case 'canta':r='La la la. Mi repertorio es cortito, pero lo doy todo.';e='cantando';break;
+  case 'susto':r='Ay. Me has asustado. Qué malo eres.';e='asustada';break;
+  case 'sorpresa':r=['¿Sabías que los pulpos tienen tres corazones? Pues ya lo sabes.','Las nutrias duermen de la mano para no separarse. Monísimas.','La miel no caduca nunca. Han encontrado miel de miles de años y se podía comer.'][h%3];e='sorprendida';break;
+  case 'repite':r=typeof ultimaFrase==='string'&&ultimaFrase?ultimaFrase:'No he dicho nada todavía.';break;
+  case 'calculo':r=calcular(t);break;
+  case 'saludo':r=(h<6?'¿Despierto a estas horas? Hola'+C()+'.':h<13?'Buenos días'+C()+'.':h<21?'Buenas tardes'+C()+'.':'Buenas noches'+C()+'.')+(tl.indexOf('apagado')>=0?' Te noto flojito. ¿Todo bien?':' ¿Qué tal?');e='contenta';break;
+ }
+ if(!r&&tl.indexOf('apagado')>=0){r='No te he entendido del todo, pero te noto apagado. ¿Estás bien?';e='triste'}
+ return r?{r:r,e:e,sleep:sleep}:null}
+
+function scripted(raw){
+ if(!norm(raw).replace(/[¿?¡!.,]/g,'').trim())return followUp();
+ var p=pony(raw,ULTONO)||(PRIV.local?{r:'Ahora estoy en pensamiento local y eso no lo sé hacer aquí mismo. Sé la hora, la fecha, cuentas, saludos y cómo estás. Si quieres que lo piense mejor, quita el 🤫.',e:'curiosa'}:null)||{r:'Eso no lo sé hacer sola todavía.',e:'curiosa'};
+ var r=p.r,e=p.e,sleep=p.sleep;
+ try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}
+ setEmo('pensando');status('Pensando…');
+ setTimeout(function(){say(r,e,function(){if(sleep){goDormir()}else followUp()},'es')},450);
+}
+function goRest(q){if(awake&&!q&&!sinSonidoRest)sfx('sedeja');sinSonidoRest=false;awake=false;bloqueado=false;holding=false;soloUna=false;rest();status(LOCAL?'Escuchando en local · di «Oye, Mía»':'Escuchando · di «Oye, Mía»');if(LOCAL){clearTimeout(endTimer);try{rec&&(rec.onend=null,rec.abort())}catch(e){}}if(!q)pub({fin:1});latido()}
+function followUp(){if(SIGO&&!SIGO.ofrecido&&!PAUSA){SIGO.ofrecido=1;SIGO.t=Date.now();return say('¿Sigo con lo de antes?','curiosa',followUp)}if(soloUna){soloUna=false;goRest();return}awake=true;setEmo('escuchando');graceUntil=Date.now()+25000;pub({emo:'escuchando'});latido();status('Te escucho');sfx('escucho');clearTimeout(followTimer);followTimer=setTimeout(function(){if(!speaking&&!bloqueado&&!holding){goRest()}},9000)}
+function finalize(){clearTimeout(endTimer);var bruto=(committed+' '+interim).trim(),tono=tonoLeer(bruto),text=conTono((committed+' '+fmt(interim)).trim(),tono);ULTONO=tono;committed='';interim='';$('me').textContent='Tú: '+text;reply(text)}
+function waitFor(text){var w=parseFloat($('pause').value)*1000;if(/(,|\b(y|pero|que|porque|o|entonces|es que|mmm|eh))\s*$/i.test(text.trim()))w+=1300;return w}
+var STOP=/\bm[ií]a[\s,]+(?:para|stop|calla|c[aá]llate|basta|silencio|vale ya)\b|\b(?:stop|basta ya|c[aá]llate)\b/i;
+function stopSpeaking(){try{au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}if(curFin)curFin()}
+var curFin=null;
+var WAKE=/\b(?:oye|hoy|hey|ey)[\s,]+(?:m[ií]a|mi a|miya|milla|mila|mina|maya|mi)\b|\b(?:m[ií]a|miya|milla)\b/i;
+function onResult(e){
+ if(speaking){var sp='';for(var j=e.resultIndex;j<e.results.length;j++)sp+=e.results[j][0].transcript+' ';
+  if(esEco(sp))return;   // es su propia voz que entra por el micrófono
+  if(STOP.test(sp)){PAUSA=null;stopSpeaking()}else if(PAUSA_RE.test(norm(sp))&&sp.trim().split(/\s+/).length<=7)pausar();return}
+ if(Date.now()<ignoreUntil)return;
+ var fin='',tmp='';
+ for(var i=e.resultIndex;i<e.results.length;i++){var r=e.results[i];if(r.isFinal)fin+=fmt(r[0].transcript)+' ';else tmp+=r[0].transcript}
+ committed=(committed+' '+fin).trim();interim=tmp;
+ var all=(committed+' '+interim).trim();
+ if(!awake){
+  if(WAKE.test(all)){
+   awake=true;sfx('escucho');setEmo('escuchando');status('Te escucho');
+   var mm=all.match(WAKE),after=mm?all.slice(mm.index+mm[0].length).replace(/^[\s,.:;!]+/,''):all;
+   if(!after.trim()&&/hola|buenas|buenos d/.test(norm(all)))after='hola';
+   committed='';interim=after;clearTimeout(followTimer);
+   $('me').style.opacity=1;$('me').textContent='Tú: '+(after||'…');
+   clearTimeout(endTimer);endTimer=setTimeout(finalize,Math.max(1800,waitFor(after)));
+  }else{if(all.length>200){committed='';interim=''}}
+  return;
+ }
+ $('me').style.opacity=1;$('me').textContent='Tú: '+((committed+' '+fmt(interim)).trim()||'…');
+ if(Date.now()-pubVivo>350){pubVivo=Date.now();pub({tu:(committed+' '+interim).trim(),emo:'escuchando',mia:''})}
+ clearTimeout(followTimer);clearTimeout(endTimer);
+ if(all&&!holding)endTimer=setTimeout(finalize,waitFor(all));
+}
+/* ---------- reconocimiento de voz ---------- */
+function startSR(){
+ if(PRIV.local&&!REMOTO){if(active&&awake&&!speaking)escucharLocal();return}
+ if(!active||!SR)return;
+ if(LOCAL&&!awake)return;
+ var now=Date.now();if(!speaking){if(now-lastStart<2500)quick++;else quick=0}lastStart=now;
+ if(quick>12){active=false;diag('Otro programa o ventana está usando el reconocimiento de voz. Cierra las demás ventanas de Mía y pulsa Despertar.',1);uiOff();return}
+ if(quick>3&&!startSR.__w){startSR.__w=1;diag('El micrófono se corta, reintentando…',1);setTimeout(function(){startSR.__w=0;startSR()},Math.min(8000,quick*700));return}
+ try{rec&&(rec.onend=null,rec.abort())}catch(e){}
+ rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=$('lang').value;
+ rec.onstart=function(){sessions++;srOk=true;diag('Escuchando ✓')};
+ rec.onresult=onResult;
+ rec.onend=function(){if(active&&(!LOCAL||awake))setTimeout(function(){if(active&&(!LOCAL||awake))startSR()},speaking?1500:250)};
+ rec.onerror=function(ev){
+  var c=ev.error;
+  if(c==='no-speech'||c==='aborted')return;
+  if(c==='not-allowed'||c==='service-not-allowed'){active=false;diag('Chrome ha bloqueado el reconocimiento de voz ('+c+'). Mira el candado de la barra de direcciones.',1);uiOff()}
+  else if(c==='audio-capture'){active=false;diag('Chrome no encuentra ningún micrófono.',1);uiOff()}
+  else if(c==='network'){diag('Chrome no llega al servicio de voz de Google. ¿Hay internet?',1)}
+  else diag('Error de voz: '+c,1);
+ };
+ try{rec.start()}catch(e){diag('No he podido arrancar la voz: '+e.message,1)}
+}
+
+/* ---------- oído local: el audio no sale del ordenador hasta oír «Oye, Mía» ---------- */
+var LOCAL=false,oidoN=-1,oidoT=null;
+var REMOTO=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+if(REMOTO){try{$('aj').style.display='none';status('Mantén 🎤 para hablar')}catch(e){}}
+function empezarOido(){
+ if(REMOTO){LOCAL=true;clearInterval(oidoT);status('Mantén 🎤 para hablar');diag(window.MIA_WEB?'Lista ✓':'Conectada desde el móvil ✓');if(hablarTrasActivar){hablarTrasActivar=false;despiertaLocal()}return}
+ fetch('/oido').then(function(r){return r.json()}).then(function(o){
+  if(o.estado==='ok'){LOCAL=true;oidoN=o.n;status('Escuchando en local · di «Oye, Mía»');diag('Oído local ✓ (nada sale del ordenador hasta que dices «Oye, Mía»)');clearInterval(oidoT);oidoT=setInterval(mirarOido,350);if(hablarTrasActivar){hablarTrasActivar=false;despiertaLocal()}}
+  else if(o.estado==='preparando'||o.estado==='reintentando'){status('Preparando el oído local…');diag((o.detalle||'')+' Espera un poco.');setTimeout(function(){if(active)empezarOido()},4000)}
+  else modoGoogle(o.detalle);
+ }).catch(function(){modoGoogle('el servidor no responde')});
+}
+function modoGoogle(why){LOCAL=false;clearInterval(oidoT);status('Escuchando · di «Oye, Mía»');diag('Oído local no disponible ('+(why||'?')+'): uso el de Google, que oye todo lo que dices.',1);startSR();if(hablarTrasActivar){hablarTrasActivar=false;despiertaLocal()}}
+function mirarOido(){
+ if(!active){clearInterval(oidoT);return}
+ fetch('/oido').then(function(r){return r.json()}).then(function(o){
+  if(o.estado!=='ok'&&o.estado!=='reintentando'){modoGoogle(o.detalle);return}
+  if(o.n!==oidoN){oidoN=o.n;if(!awake&&!speaking&&soyLider())despiertaLocal()}
+ }).catch(function(){});
+}
+function despiertaLocal(){
+ awake=true;committed='';interim='';sfx('escucho');setEmo('escuchando');status('Te escucho');graceUntil=Date.now()+25000;pub({emo:'escuchando',tu:'',mia:''});latido();
+ $('me').style.opacity=1;$('me').textContent='Tú: …';quick=0;startSR();
+ clearTimeout(followTimer);followTimer=setTimeout(function(){if(!speaking&&!holding&&!bloqueado&&!(committed+interim).trim())goRest()},9000);
+}
+var MYID=Math.random().toString(36).slice(2),bc=null;
+try{bc=new BroadcastChannel('mia');bc.onmessage=function(m){var d=m.data||{};
+ if(d.t==='recargar'){setTimeout(function(){location.reload()},4500);return}
+ if(d.t==='mando'&&d.id!==MYID){cedida=true}if(d.t==='mando'&&d.id!==MYID&&active){active=false;try{rec.onend=null;rec.abort()}catch(e){}try{au.pause()}catch(e){}speechSynthesis.cancel();uiOff();status('Abierta en otra ventana');diag('Mía ya está abierta en otra ventana de este ordenador. Cierra esta (o pulsa ⏻ para usar esta).',1)}}}catch(e){}
+function mando(){try{bc&&bc.postMessage({t:'mando',id:MYID})}catch(e){}}
+function uiOff(){bloqueado=false;holding=false;$('go').classList.remove('on');$('go').title='Despertar';awake=false;rest();status(REMOTO?'Mantén 🎤 para hablar':'Micro apagado · pulsa 🎤')}
+function micError(err){
+ var n=err&&err.name,msg,inFrame=false;try{inFrame=window.top!==window.self}catch(e){inFrame=true}
+ if(inFrame)msg='Estás viendo la página dentro de otra app, que bloquea el micrófono. Ábrela directamente en Chrome.';
+ else if(n==='NotAllowedError'||n==='SecurityError')msg=(location.protocol==='file:'?'Chrome bloquea el micrófono en archivos sueltos. ':'')+'Si ves el candado, elige Permitir.';
+ else if(n==='NotFoundError')msg='No encuentro ningún micrófono conectado.';
+ else if(n==='NotReadableError')msg='Otro programa está usando el micrófono. Ciérralo y reintenta.';
+ else msg='Error de micrófono: '+(n||err);
+ diag(msg,1);active=false;uiOff();
+}
+/* ---------- sala común: móvil y ordenador ven lo mismo; solo uno oye ---------- */
+var pubVivo=0,cedida=false,porSala=false,holding=false,bloqueado=false,soloUna=false,srOk=false,pulsoPend=false;
+var MYTIPO=REMOTO?'movil':'pc',LIDER=null,graceUntil=0,seqE=-1,hablarTrasActivar=false;
+var SILENCIO='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function pub(o){try{o.id=MYID;fetch('/escena',{method:'POST',body:JSON.stringify(o),keepalive:true}).catch(function(){})}catch(e){}}
+function activoAhora(){if(!active||document.visibilityState==='hidden')return false;if(!REMOTO)return true;return awake||speaking||Date.now()<graceUntil}
+function latido(){try{var pz=pulsoPend||bloqueado;pulsoPend=false;fetch('/cuerpo',{method:'POST',body:JSON.stringify({id:MYID,tipo:MYTIPO,activo:activoAhora(),pulsado:pz})}).then(function(r){return r.json()}).then(function(d){var ant=LIDER;LIDER=d.lider||null;if(ant!==LIDER)liderCambio()}).catch(function(){})}catch(e){}}
+function soyLider(){return !LIDER||LIDER===MYID}
+function liderCambio(){
+ if(!soyLider()){if(awake&&!speaking)goRest(true);if(active&&!awake&&!speaking){status(REMOTO?'💻 Te escucha el ordenador':'📱 Te escucha el móvil');diag(REMOTO?'Ahora te escucha el ordenador. Pulsa 🎤 para hablar desde aquí.':'Ahora te escucha el móvil: este micro está en pausa.')}}
+ else if(active&&!awake&&!speaking){status(textoReposo());diag(REMOTO?'Conectada desde el móvil ✓':(LOCAL?'Oído local ✓':'Escuchando'))}
+}
+function textoReposo(){return REMOTO?'Mantén 🎤 para hablar':(active?(LOCAL?'Escuchando en local · di «Oye, Mía»':'Escuchando · di «Oye, Mía»'):'Micro apagado · pulsa 🎤')}
+function aplicarEncendida(e){
+ if(!e||typeof e.encendida!=='boolean'||e.quien===MYID||cedida)return;
+ if(e.encendida&&!active){porSala=true;$('go').click()}
+ else if(!e.encendida&&active){porSala=true;$('go').click()}
+}
+function espejo(e){
+ if(!e||!e.quien||e.quien===MYID||awake||speaking)return;
+ if(e.fin){$('me').textContent='';rest();status(textoReposo());return}
+ if(e.tu){$('me').style.opacity=1;$('me').textContent='Tú: '+e.tu}
+ if(e.mia)$('mia').textContent=e.mia;
+ if(e.emo)setEmo(e.emo);
+ status(e.de==='movil'?'Conversación en tu móvil…':'Conversación en el ordenador…');
+}
+function bucleEscena(){
+ fetch('/escena?seq='+seqE).then(function(r){return r.json()}).then(function(e){
+  var primera=seqE<0;seqE=e.seq;aplicarEncendida(e);if(!(primera&&e.edad>60))espejo(e);bucleEscena()
+ }).catch(function(){setTimeout(bucleEscena,2500)});
+}
+function desbloquearAudio(){
+ try{au.src=SILENCIO;var p=au.play();if(p&&p.catch)p.catch(function(){})}catch(e){}
+ try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
+ try{if('speechSynthesis' in window)speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}
+}
+setInterval(latido,2500);document.addEventListener('visibilitychange',latido);latido();bucleEscena();
+/* ---------- que la pantalla del ordenador no se apague mientras Mía está despierta ---------- */
+var wl=null;
+function pantallaEncendida(on){
+ if(REMOTO||!('wakeLock' in navigator))return;
+ if(on&&!wl){navigator.wakeLock.request('screen').then(function(l){wl=l;l.addEventListener('release',function(){wl=null})}).catch(function(){})}
+ else if(!on&&wl){try{wl.release()}catch(e){}wl=null}
+}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&active)pantallaEncendida(true)});
+setInterval(function(){pantallaEncendida(active)},20000);
+$('go').onclick=function(){
+ var aSala=!porSala;porSala=false;if(aSala)cedida=false;
+ if(!active)mando();
+ if(!SR){$('mia').textContent='La voz solo funciona en Google Chrome. Mientras, escríbeme abajo.';diag('Este navegador no tiene reconocimiento de voz',1);return}
+ if(active){sfx('dormir');active=false;clearInterval(oidoT);try{rec.onend=null;rec.abort()}catch(e){}speechSynthesis.cancel();clearTimeout(endTimer);try{au.pause()}catch(e){}try{localStorage.setItem('mia_on','0')}catch(e){}uiOff();pantallaEncendida(false);latido();if(aSala)pub({encender:false});diag(aSala?'apagado':'Dormida desde el otro aparato');return}
+ if(REMOTO){desbloquearAudio();active=true;$('go').classList.add('on');$('go').title='Dormir';rest();sfx('despertar');empezarOido();latido();if(aSala)pub({encender:true});return}
+ try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
+ diag('Pidiendo permiso de micrófono…');
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){diag('Este navegador no deja usar el micrófono desde aquí.',1);return}
+ navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){
+  micStream=s;meter(s);active=true;try{localStorage.setItem('mia_on','1')}catch(e){}$('go').classList.add('on');$('go').title='Dormir';
+  rest();sfx('despertar');quick=0;empezarOido();pantallaEncendida(true);latido();if(aSala)pub({encender:true});
+ }).catch(micError);
+};
+$('stopb').onclick=stopSpeaking;
+/* ---------- botón del micro ----------
+   ORDENADOR: siempre encendido por defecto; tocarlo apaga el micro, tocarlo otra vez lo enciende (si Mía habla, el primer toque la calla).
+   MÓVIL, como los audios de WhatsApp:
+   tocar = te escucho una frase · mantener = te escucho mientras pulsas y al soltar se envía
+   mantener y deslizar arriba = fijado (conversación seguida) · deslizar a la izquierda = cancelar */
+(function(){
+ var b=$('habla'),x0=0,y0=0,t0=0,down=false,empezo=false,cancel=false,pid=null;
+ function hint(on,listo){$('lockhint').classList.toggle('on',!!on);$('lockhint').classList.toggle('listo',!!listo)}
+ function empezar(){if(speaking)stopSpeaking();pulsoPend=true;soloUna=false;if(!awake)despiertaLocal();else{committed='';interim=''}latido()}
+ b.addEventListener('contextmenu',function(e){e.preventDefault()});
+ b.addEventListener('pointerdown',function(e){
+  e.preventDefault();
+  if(!REMOTO){down=false;desbloquearAudio();if(speaking){stopSpeaking();return}$('go').click();return} // ordenador: siempre encendido; tocar = apagar o encender el micro
+  down=true;empezo=false;cancel=false;x0=e.clientX;y0=e.clientY;t0=Date.now();pid=e.pointerId;
+  try{b.setPointerCapture(pid)}catch(er){}
+  if(!active||bloqueado)return;              // se decide al soltar
+  if(speaking){stopSpeaking()}
+  if(srOk||!REMOTO){empezar();empezo=true;holding=true;hint(true,false)}
+ });
+ b.addEventListener('pointermove',function(e){
+  if(!down||!holding)return;
+  var dy=y0-e.clientY,dx=x0-e.clientX;
+  if(dy>70&&!bloqueado){bloqueado=true;holding=false;hint(false);clearTimeout(endTimer);diag('🔒 Te sigo escuchando sin pulsar. Toca 🎤 para terminar.');pulsoPend=true;latido();return}
+  hint(true,dy>35);
+  b.setAttribute('data-st','mantiene');
+ });
+ function soltar(e){
+  if(!down)return;down=false;hint(false);
+  var largo=Date.now()-t0>350;
+  desbloquearAudio();
+  if(!active){hablarTrasActivar=true;pulsoPend=true;$('go').click();return}
+  if(bloqueado&&!empezo){bloqueado=false;if(speaking)stopSpeaking();goRest();diag('Fijado desactivado');return}
+  if(bloqueado)return;                        // se acaba de fijar: sigue escuchando
+  if(!empezo){empezar();return}               // primer uso en el móvil: tocar
+  holding=false;
+  if(!largo){var a=(committed+' '+interim).trim();if(a){clearTimeout(endTimer);endTimer=setTimeout(finalize,waitFor(a))}return} // toque corto: una frase
+  soloUna=true;
+  setTimeout(function(){if((committed+' '+interim).trim())finalize();else{soloUna=false;goRest()}},650);
+ }
+ b.addEventListener('pointerup',soltar);b.addEventListener('pointercancel',function(e){if(holding){cancel=false}soltar(e)});
+})();
+function micUI(){var s=speaking?'habla':bloqueado?'bloqueado':holding?'mantiene':awake?'escucha':(active&&!soyLider())?'otro':(!active&&!REMOTO)?'off':'';$('habla').setAttribute('data-st',s)}
+setInterval(micUI,120);
+$('masb').onclick=function(){var m=$('more');m.classList.toggle('on');this.classList.toggle('on',m.classList.contains('on'));if(m.classList.contains('on'))try{$('typed').focus()}catch(e){}};
+
+var quiereOn=false;try{quiereOn=/[?&]auto=1/.test(location.search)||(!REMOTO&&localStorage.getItem('mia_on')==='1')}catch(e){}
+if(quiereOn&&!REMOTO)setTimeout(function(){if(!active)$('go').click()},1500);
+$('aj').onclick=function(){window.open('/ajustes','_blank')};
+document.addEventListener('keydown',function(e){if((e.key==='Escape'||e.key===' ')&&speaking&&document.activeElement!==$('typed')){e.preventDefault();stopSpeaking()}});
+$('stage').onclick=function(){if(speaking)stopSpeaking()};
+$('lang').onchange=function(){fillVoices();if(active)startSR()};
+$('typed').onkeydown=function(e){if(e.key==='Enter'&&this.value.trim()){var v=this.value;ULTONO=null;this.value='';awake=true;$('me').textContent='Tú: '+v;if(emo==='dormida')setEmo('reposo');reply(v)}};
+/* ---------- probar emociones ---------- */
+var box=$('emos');
+Object.keys(EMO).forEach(function(k){var b=document.createElement('button');b.textContent=k;b.onclick=function(){setEmo(k);talking=(k==='hablando'||k==='riendo');clearTimeout(box._t);box._t=setTimeout(function(){talking=false;rest()},3800)};box.appendChild(b)});
+window.__mia={say:say,pausar:pausar,onResult:onResult,followUp:followUp,cur:function(){return CUR},noServerVoice:function(){serverVoice=false},pausa:function(){return {hablando:speaking,pausa:!!PAUSA,sigo:!!SIGO}},halo:function(){return +document.getElementById("halo").style.opacity},setEmo:setEmo,setTalking:function(v){talking=v},fmt:fmt,stop:stopSpeaking,STOP:STOP,state:function(){return {speaking:speaking}}};
+if(location.protocol==='file:')diag('Abierto como archivo (si Chrome vuelve a pedir el micrófono, es normal)');
+if(!SR){$('mia').textContent='Para usar la voz abre esta página con Google Chrome. Mientras, escríbeme abajo.'}
+setEmo('dormida');
+})();
+</script>
+</body>
+</html>
+
