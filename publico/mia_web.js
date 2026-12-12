@@ -41,6 +41,7 @@
     try { window.__mia && window.__mia.noServerVoice(); } catch (e) {}
     var aj = document.getElementById('aj');
     if (aj) { aj.style.display = ''; aj.onclick = function () { location.href = 'ajustes.html'; }; }
+    var vz = document.getElementById('voice'); if (vz) { vz.style.display = ''; vz.title = 'Voz de M.I.A. en este aparato (✓ = la que usa ahora)'; }   // en la app, la voz es la del aparato: se puede elegir
     var ver = document.getElementById('ver'); if (ver) ver.title = 'M.I.A.: tu memoria está en tu cuenta y en este aparato';
     setTimeout(function () {
       try {

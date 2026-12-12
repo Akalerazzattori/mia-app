@@ -109,7 +109,7 @@ html{background:#050305}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v75</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v76</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -127,7 +127,7 @@ html{background:#050305}
   </g>
  </svg>
  </div>
- <div id="priv" title="Pensamiento local: oye, piensa y habla aquí, en casa. No sale nada.">🤫 Pensamiento local<span id="privv"></span></div>
+ <div id="priv" title="Modo privado: contesta solo Mini Pony, sin cerebros de fuera, y no se sube a tu cuenta.">🔒 Modo privado<span id="privv"></span></div>
  <div id="modo" title="Sin cerebro en la nube: contesta Mini Pony, que sabe lo básico">🐴 Modo Mini Pony<span id="modov"></span></div>
  <div id="subs"><div id="me"></div><div id="mia"></div><div id="info"></div></div>
  <div id="diag"><span>Micrófono:</span><div id="bar"><div id="barf"></div></div><span id="dtxt">sin activar</span></div>
@@ -135,7 +135,7 @@ html{background:#050305}
   <div id="lockhint"><div class="pill"><span>🔒</span><span>⌃</span></div><span>Desliza ⬆ y suelta:<br>te sigo escuchando</span></div>
   <button id="go" class="rb" title="Despertar / dormir" aria-label="Despertar">⏻</button>
   <button id="habla" aria-label="Hablar" data-st=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/></svg></button>
-  <button id="privb" class="rb" title="Pensamiento local: todo aquí, en casa (como la navegación privada)" aria-label="Pensamiento local">🤫</button>
+  <button id="privb" class="rb" title="Modo privado: solo Mini Pony, nada a cerebros de fuera ni a tu cuenta (como la navegación privada)" aria-label="Modo privado">🔒</button>
   <button id="masb" class="rb" title="Escribir y más opciones" aria-label="Más">⌨</button>
   <button id="stopb" class="rb" style="display:none" title="Parar" aria-label="Parar">✋</button>
   <button id="pausab" class="rb" style="display:none" title="Pausa (o di «espera, Mía»)" aria-label="Pausa">⏸</button>
@@ -146,7 +146,7 @@ html{background:#050305}
   <select id="lang" style="display:none"><option value="es-ES">Español</option><option value="ca-ES">Català</option><option value="en-US">English</option></select>
   <select id="voice" style="display:none"></select>
   <label title="Cuánto silencio espera Mía para saber que has terminado de hablar">Espera al callarte <input id="pause" type="range" min="1" max="4" step=".5" value="2" style="width:90px;padding:0"> <span id="pv">2 s</span></label>
-  <label id="smw" title="En pensamiento local, que no guarde nada de lo que habláis"><input type="checkbox" id="sinmem" style="width:auto"> 🤫 Sin memoria: no guardo lo que hablamos</label>
+  <label id="smw" title="En modo privado, que no guarde nada de lo que habláis"><input type="checkbox" id="sinmem" style="width:auto"> 🔒 Sin memoria: no guardo lo que hablamos</label>
   <details><summary>Probar todas las emociones</summary><div id="emos"></div></details>
  </div>
 </div>
@@ -387,11 +387,13 @@ $('perfil').onchange=function(){var v=this.value;$('lang').value=v;try{localStor
  sayFijo('Hola, soy Mía. ¿Te gusta cómo sueno?','Hola, sóc la Mía. T\'agrada com sono?','contenta',null,'Hi, I\'m Mía. Do you like how I sound?')};
 /* ---------- voces ---------- */
 function fillVoices(){
- var l=$('lang').value.slice(0,2).toLowerCase(),vs=(speechSynthesis.getVoices()||[]).filter(function(v){return v.lang.toLowerCase().indexOf(l)===0});
- function score(v){var n=v.name.toLowerCase(),s=0;if(/natural|neural|online/.test(n))s+=5;if(/google/.test(n))s+=3;if(!v.localService)s+=1;return s}
- vs.sort(function(a,b){return score(b)-score(a)});
- var sel=$('voice');sel.innerHTML='';vs.forEach(function(v,i){var o=document.createElement('option');o.value=v.name;o.textContent=v.name;sel.appendChild(o)});
+ var l=$('lang').value.slice(0,2).toLowerCase(),vs=(speechSynthesis.getVoices()||[]).filter(function(v){return v.lang.toLowerCase().replace('_','-').indexOf(l)===0&&!/espeak/i.test(v.name)});
+ var mej=mejorVoz(l),sel=$('voice');sel.innerHTML='';
+ vs.sort(function(a,b){return (b===mej)-(a===mej)||a.name.localeCompare(b.name)});
+ vs.forEach(function(v){var o=document.createElement('option');o.value=v.name;o.textContent=v.name+(v===mej?' ✓':'');sel.appendChild(o)});
+ if(mej)sel.value=mej.name;
  if(!vs.length){var o=document.createElement('option');o.textContent='(voz del sistema)';sel.appendChild(o)}
+ sel.onchange=function(){try{localStorage.setItem('mia_voz_'+l,this.value)}catch(e){}fillVoices();sayFijo('Así sueno ahora.','Ara sono així.','contenta',null,'This is how I sound now.')}
 }
 if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=fillVoices;fillVoices()}
 var VP={hablando:['+4%','+2Hz'],reposo:['+4%','+2Hz'],pensando:['-4%','+0Hz'],contenta:['+10%','+6Hz'],riendo:['+14%','+10Hz'],triste:['-14%','-8Hz'],llorando:['-16%','-6Hz'],enfadada:['+8%','-6Hz'],sorprendida:['+6%','+12Hz'],picara:['+0%','+4Hz'],cansada:['-18%','-10Hz'],cantando:['-4%','+8Hz'],asustada:['+16%','+10Hz'],curiosa:['+2%','+6Hz'],enamorada:['-8%','+4Hz'],dormida:['-20%','-10Hz'],escuchando:['+2%','+2Hz'],reojo:['+0%','+0Hz']};
@@ -404,8 +406,14 @@ function hookAmp(){
 }
 function sayFijo(es,ca,emo,after,en){var l=$('lang').value.slice(0,2);if(l==='ca')say(ca,emo,after,'ca');else if(l==='en'&&en)say(en,emo,after,'en');else say(es,emo,after,'es')}
 // La mejor voz del navegador para un idioma (nunca eSpeak, que suena a hombre robótico)
-function mejorVoz(lang){var l=lang.slice(0,2).toLowerCase(),vs=(speechSynthesis.getVoices()||[]).filter(function(v){return v.lang.toLowerCase().indexOf(l)===0&&!/espeak/i.test(v.name)});
- function sc(v){var n=v.name.toLowerCase(),s=0;if(/natural|neural|online/.test(n))s+=5;if(/google/.test(n))s+=3;if(/female|mujer|helena|laura|elvira|monica|mónica|paulina|sabina|montserrat/.test(n))s+=2;if(!v.localService)s+=1;return s}
+// La voz de M.I.A. es de mujer: primero la que elijas tú en la lista; si no, la mejor voz femenina del aparato.
+var VOZ_MUJER=/female|mujer|femenina|dona|woman|helena|laura|elvira|monica|mónica|paulina|sabina|montserrat|marisol|lucia|lucía|elena|ximena|dalia|abril|irene|alba|isabela|carmen|sofia|joana|nuria|núria|samantha|karen|moira|tessa|serena|victoria|fiona|kate|susan|zira|aria|jenny|sonia|libby|emma|ava|allison|google español|google us english|google uk english female/;
+var VOZ_HOMBRE=/\bmale\b|hombre|home\b|\bman\b|jorge|diego|juan|carlos|pablo|enrique|alvaro|álvaro|raul|raúl|jordi|pau|david|mark|daniel|alex|fred|tom\b|guy|george|arthur|oliver|james|ryan|thomas|rishi|aaron|google uk english male|espeak|festival|mbrola/;
+function mejorVoz(lang){var l=lang.slice(0,2).toLowerCase(),todas=speechSynthesis.getVoices()||[],vs=todas.filter(function(v){return v.lang.toLowerCase().replace('_','-').indexOf(l)===0&&!/espeak/i.test(v.name)});
+ var elegida='';try{elegida=localStorage.getItem('mia_voz_'+l)||''}catch(e){}
+ if(elegida){var x=vs.filter(function(v){return v.name===elegida})[0];if(x)return x}
+ function sc(v){var n=v.name.toLowerCase(),s=0;if(VOZ_MUJER.test(n))s+=8;if(VOZ_HOMBRE.test(n))s-=10;if(/natural|neural|online|premium|enhanced|mejorada/.test(n))s+=5;if(/google/.test(n))s+=3;if(!v.localService)s+=1;
+  if(l==='es'&&/es-es/i.test(v.lang))s+=1;return s}
  vs.sort(function(a,b){return sc(b)-sc(a)});return vs[0]||null}
 var SAYN=0;
 var ultimaFrase='';
@@ -426,7 +434,7 @@ function say(text,emotion,after,forzar,reanudar){ultimaFrase=text;
   if(my!==SAYN){done=true;return}
   setEmo(emo2);try{au.pause()}catch(e){}speechSynthesis.cancel();
   var u=new SpeechSynthesisUtterance(text);u.lang=forzar?({ca:'ca-ES',en:'en-US'}[forzar]||'es-ES'):$('lang').value;
-  var v=mejorVoz(u.lang);if(PRIV.local){v=vozLocal(u.lang);if(!v){talking=false;setTimeout(fin,1200+text.length*55);return}}if(v)u.voice=v;
+  var v=mejorVoz(u.lang);if(PRIV.local&&!window.MIA_WEB){v=vozLocal(u.lang);if(!v){talking=false;setTimeout(fin,1200+text.length*55);return}}if(v)u.voice=v;
   u.rate=1.04;u.pitch=1.08;talking=true;u.onend=u.onerror=fin;u.onboundary=function(ev){if(CUR&&my===SAYN)CUR.pos=ev.charIndex};
   setTimeout(function(){if(!done&&!speechSynthesis.speaking)fin()},800+text.length*140);
   speechSynthesis.speak(u);
@@ -444,7 +452,13 @@ function say(text,emotion,after,forzar,reanudar){ultimaFrase=text;
  }).catch(function(){if(my===SAYN&&!done&&!tomado){clearTimeout(guard);tomado=true;viaBrowser()}});
 }
 /* ---------- respuestas ---------- */
-var JOKES=['¿Qué hace una abeja en el gimnasio? ¡Zumba!','¿Cómo se despiden los químicos? Ácido un placer.','¿Por qué los pájaros vuelan hacia el sur? Porque andando tardarían muchísimo.'];
+// Mini Pony habla el idioma elegido en la pantalla: L('castellano','català','English')
+function LG(){var l=(($('lang')||{}).value||'es').slice(0,2);return l==='ca'||l==='en'?l:'es'}
+function L(es,ca,en){var l=LG();return l==='ca'&&ca?ca:l==='en'&&en?en:es}
+function LOC(){return {ca:'ca-ES',en:'en-GB'}[LG()]||'es-ES'}
+var JOKES={es:['¿Qué hace una abeja en el gimnasio? ¡Zumba!','¿Cómo se despiden los químicos? Ácido un placer.','¿Por qué los pájaros vuelan hacia el sur? Porque andando tardarían muchísimo.','¿Qué le dice un techo a otro? Techo de menos.','¿Cuál es el café más peligroso del mundo? El ex-preso.','¿Qué hace un perro con un taladro? Taladrando.','—Doctor, doctor, tengo complejo de feo. —¿Y eso? Siéntese, que se lo miro. Uy… no es complejo, es sencillo.','¿Por qué el libro de mates está triste? Porque tiene muchos problemas.'],
+ ca:['Què fa una abella al gimnàs? Zumba!','Per què el llibre de mates està trist? Perquè té molts problemes.','Què li diu un semàfor a un altre? No em miris, que m\'estic canviant!','Saps quin és el colmo d\'un electricista? Que la seva dona es digui Llum i els fills li surtin espavilats.','Com es diu un gos sense potes? És igual, no vindrà.'],
+ en:['Why don\'t skeletons fight each other? They don\'t have the guts.','What do you call a fake noodle? An impasta.','Why did the scarecrow win an award? Because he was outstanding in his field.','I told my computer I needed a break, and it said: no problem, I\'ll go to sleep.','Why don\'t eggs tell jokes? They\'d crack each other up.']};
 var QW=/^(qu[eé]|qui[eé]n(es)?|cu[aá]ndo|d[oó]nde|ad[oó]nde|cu[aá]l(es)?|cu[aá]nt[oa]s?|c[oó]mo|por qu[eé]|para qu[eé]|puedes|podr[ií]as|podemos|sabes|sab[eé]is|tienes|eres|est[aá]s|hay|quieres|querr[ií]as|crees|recuerdas|te acuerdas|me puedes|me dices|me cuentas|me ayudas|me explicas|es verdad|a qu[eé]|de qu[eé]|en qu[eé]|con qui[eé]n|has|te gusta|te parece|conoces|vas a|vienes|se puede|me oyes|me escuchas|lo sabes|y si|qu[eé] tal|[eé]s|com|qu[eè]|qui|on|quan|per qu[eè]|what|who|where|when|why|how|can you|do you|are you|is it|did you)(?=\s|$)/i;
 var LEAD=/^((?:oye|mira|vale|bueno|pues|y|pero|entonces|o sea|a ver|m[ií]a|perdona|escucha|eh|hey)(?:[,\s]+|$))+/i;
 var EXW=/^(qu[eé] (bien|guay|bonito|bonita|fuerte|pasada|rollo|asco|horror|susto|risa|ilusi[oó]n|pena|suerte|maravilla|chulo|chula|raro|mal|bueno|rico|rica|gracia|verg[uü]enza|morro|cansancio|sue[ñn]o|hambre|fr[ií]o|calor)|madre m[ií]a|hala|ostras|guau|genial|incre[ií]ble|enhorabuena|felicidades|vaya|ay|uf|bravo|toma ya|venga ya|por fin|no me digas|me encanta|te quiero)\b/i;
@@ -490,7 +504,7 @@ function reply(raw,reint){
  fetch('/ask',{method:'POST',body:JSON.stringify({text:raw.trim(),lang:$('lang').value.slice(0,2),tono:(ULTONO&&ULTONO.resumen)||''}),signal:ctl.signal})
  .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){clearTimeout(to);
   if(d.energia)ene(d.energia);
-  if(d.local){privAplicar(d.privado||PRIV);info('🤫 Pensamiento local · Mini Pony, aquí mismo'+(PRIV.sin_memoria?' · sin memoria':'')+tonoTxt());return scripted(raw)}
+  if(d.local){privAplicar(d.privado||PRIV);info('🔒 Modo privado · Mini Pony, aquí mismo'+(PRIV.sin_memoria?' · sin memoria':'')+tonoTxt());return scripted(raw)}
   if(d.reply&&d.modelo!=='minipony'&&d.energia&&d.energia.pct!==null&&d.energia.pct<=15&&d.energia.pct>0&&avisoEne()){d.reply+=' Por cierto, me queda poca energía por hoy: pronto pasaré a modo Mini Pony.'}
   if(d.reply){var tq=tonoTxt();if(d.modelo==='minipony'){info(d.local_mem?'🐴 Mini Pony · leyendo tu memoria aquí mismo (no se envía a nadie)':'🐴 Mini Pony · orden de memoria, sin gastar nada')}else{modoMini(false);info('🧠 '+({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'}[d.modelo]||d.modelo)+(d.otra?' · hablas con otra persona: no uso tus recuerdos'+(NOMBRE?' de '+NOMBRE:''):(d.recuerdos?' · usó '+d.recuerdos+' recuerdo'+(d.recuerdos>1?'s':'')+' tuyo'+(d.recuerdos>1?'s':''):' · sin recuerdos'))+(d.apunto?' · 📝 apuntado en «Lo que sé de ti»':'')+tq)}var sl=d.emotion==='dormida';say(d.reply,sl?'cansada':d.emotion,function(){if(sl){goDormir()}else followUp()});return}
   if(d.error){modoMini(true,d.vuelve);if(d.error!=='sin_claves')diag('Cerebro sin respuesta ('+(d.motivo||d.error)+'): '+((d.detalle||[]).join(' · ')||'?'),1);return sinCerebro(raw,d)}
@@ -540,25 +554,30 @@ function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function hhmm(d){return d.getHours()+':'+('0'+d.getMinutes()).slice(-2)}
 function aMi(t){return t.replace(/\bmis\b/gi,'tus').replace(/\bmi\b/gi,'tu').replace(/\bme\b/gi,'te').replace(/\bconmigo\b/gi,'contigo')}
 // --- el tiempo (Open-Meteo: gratis, sin clave; solo se envía el nombre de la ciudad) ---
-var TIEMPO_RE=/\b(que tiempo (hace|hara|va a hacer|tenemos|hay)|como (esta|estara) el tiempo|el tiempo (de |para |en )|tiempo (hace|hara) (hoy|manana|en)|(va|vaya) a (llover|nevar|hacer (frio|calor|sol|bueno|malo))|llovera|nevara|hara (frio|calor|sol|bueno|buen tiempo|mal tiempo)|cuantos grados|que temperatura|a cuantos grados|pronostico|prevision (del tiempo|para))\b/;
+var TIEMPO_RE=/\b(que tiempo (hace|hara|va a hacer|tenemos|hay)|como (esta|estara) el tiempo|el tiempo (de |para |en )|tiempo (hace|hara) (hoy|manana|en)|(va|vaya) a (llover|nevar|hacer (frio|calor|sol|bueno|malo))|llovera|nevara|hara (frio|calor|sol|bueno|buen tiempo|mal tiempo)|cuantos grados|que temperatura|a cuantos grados|pronostico|prevision (del tiempo|para)|quin temps (fa|fara)|el temps (a|de|per) |ploura|quants graus|what'?s the weather|weather (in|for|today|tomorrow|like)|will it rain|how (hot|cold) is it|temperature in|forecast)\b/;
 var WMO={0:'despejado',1:'casi despejado',2:'con algunas nubes',3:'nublado',45:'con niebla',48:'con niebla',51:'con llovizna',53:'con llovizna',55:'con llovizna',56:'con llovizna helada',57:'con llovizna helada',61:'con lluvia débil',63:'con lluvia',65:'con lluvia fuerte',66:'con lluvia helada',67:'con lluvia helada',71:'con algo de nieve',73:'con nieve',75:'con mucha nieve',77:'con granizo fino',80:'con chubascos',81:'con chubascos',82:'con chubascos fuertes',85:'con chubascos de nieve',86:'con chubascos de nieve',95:'con tormenta',96:'con tormenta y granizo',99:'con tormenta y granizo'};
+var WMO_X={ca:{0:'serè',1:'gairebé serè',2:'amb alguns núvols',3:'ennuvolat',45:'amb boira',48:'amb boira',51:'amb plugim',53:'amb plugim',55:'amb plugim',61:'amb pluja feble',63:'amb pluja',65:'amb pluja forta',71:'amb una mica de neu',73:'amb neu',75:'amb molta neu',80:'amb ruixats',81:'amb ruixats',82:'amb ruixats forts',95:'amb tempesta',96:'amb tempesta i calamarsa',99:'amb tempesta i calamarsa'},
+ en:{0:'clear',1:'mostly clear',2:'partly cloudy',3:'cloudy',45:'foggy',48:'foggy',51:'drizzly',53:'drizzly',55:'drizzly',61:'with light rain',63:'rainy',65:'with heavy rain',71:'with a little snow',73:'snowy',75:'with heavy snow',80:'with showers',81:'with showers',82:'with heavy showers',95:'stormy',96:'stormy with hail',99:'stormy with hail'}};
+function wmo(c){var X=WMO_X[LG()];return (X&&X[c])||(LG()==='es'?WMO[c]:'')||''}
 var NO_CIUDAD=/^(hoy|manana|ahora|casa|aqui|fuera|la calle|el fin de semana|esta (tarde|noche|semana)|el dia|la semana|por la (manana|tarde|noche)|pasado manana)$/;
-function ciudadDe(t){var m=t.match(/\b(?:en|de|para) ([a-zñ][a-zñ ]{1,30}?)(?: (?:hoy|manana|ahora|esta (?:tarde|noche|semana)|el fin de semana|pasado manana))*$/);
+function ciudadDe(t){var m=LG()==='es'?t.match(/\b(?:en|de|para) ([a-zñ][a-zñ ]{1,30}?)(?: (?:hoy|manana|ahora|esta (?:tarde|noche|semana)|el fin de semana|pasado manana))*$/)
+  :t.match(/\b(?:a|de|per|in|for|at) ([a-zñ][a-zñ ]{1,30}?)(?: (?:avui|dema|ara|aquesta (?:tarda|nit|setmana)|today|tomorrow|now|tonight|this (?:afternoon|evening|week)))*$/);
  if(!m)return null;var c=m[1].replace(/^(la|el|los|las) (?=\w)/,'').trim();return NO_CIUDAD.test(c)||/^(hoy|manana)/.test(c)?null:c}
-function tiempo(raw){var t=limpia(raw),c=ciudadDe(t),manana=/\bmanana\b/.test(t)&&!/\b(esta|por la) manana\b/.test(t),llu=/llov|lluvia|paraguas|nev/.test(t);
+function tiempo(raw){var t=limpia(raw),c=ciudadDe(t),manana=(/\bmanana\b/.test(t)&&!/\b(esta|por la) manana\b/.test(t))||/\b(dema|tomorrow)\b/.test(t),llu=/llov|lluvia|paraguas|nev|plou|pluja|ploura|rain|umbrella|snow/.test(t);
  var guard=lsGet('mia_ciudad',null),p;
  if(c&&!(guard&&norm(guard.n)===c))p=fetchT('https://geocoding-api.open-meteo.com/v1/search?count=1&language=es&format=json&name='+encodeURIComponent(c),7000).then(function(r){return r.json()}).then(function(d){var x=(d.results||[])[0];if(!x)throw new Error('ciudad');var g={n:x.name,lat:x.latitude,lon:x.longitude};if(!guard)lsSet('mia_ciudad',g);return g});
  else if(guard)p=Promise.resolve(guard);
- else return Promise.resolve({r:'¿De qué ciudad? Pregúntamelo así: «¿qué tiempo hace en Barcelona?». La primera ciudad que me digas la recordaré para la próxima.',e:'curiosa'});
+ else return Promise.resolve({r:L('¿De qué ciudad? Pregúntamelo así: «¿qué tiempo hace en Barcelona?». La primera ciudad que me digas la recordaré para la próxima.','De quina ciutat? Pregunta-m\'ho així: «quin temps fa a Barcelona?». La primera ciutat que em diguis la recordaré per a la propera vegada.','Which city? Ask me like this: «what\'s the weather in Barcelona?». I\'ll remember the first city you tell me.'),e:'curiosa'});
  return p.then(function(g){return fetchT('https://api.open-meteo.com/v1/forecast?latitude='+g.lat+'&longitude='+g.lon+'&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2',8000).then(function(r){return r.json()}).then(function(d){
   var D=d.daily,i=manana?1:0,mx=Math.round(D.temperature_2m_max[i]),mn=Math.round(D.temperature_2m_min[i]),pl=D.precipitation_probability_max?D.precipitation_probability_max[i]:null,txt;
-  if(manana)txt='Mañana en '+g.n+': '+(WMO[D.weather_code[1]]||'')+', entre '+mn+' y '+mx+' grados.';
-  else{var C=d.current;txt='En '+g.n+' ahora hay '+Math.round(C.temperature_2m)+' grados'+(Math.abs(C.apparent_temperature-C.temperature_2m)>=3?' (parecen '+Math.round(C.apparent_temperature)+')':'')+', '+(WMO[C.weather_code]||'')+'. Hoy, entre '+mn+' y '+mx+'.'}
-  if(pl!==null&&(llu||pl>=30))txt+=' Probabilidad de lluvia: '+pl+' %.'+(pl>=60&&llu?' Mejor coge paraguas.':'');
+  if(manana)txt=L('Mañana en ','Demà a ','Tomorrow in ')+g.n+': '+wmo(D.weather_code[1])+L(', entre ',', entre ',', between ')+mn+L(' y ',' i ',' and ')+mx+L(' grados.',' graus.',' degrees.');
+  else{var C=d.current,ap=Math.abs(C.apparent_temperature-C.temperature_2m)>=3?L(' (parecen ',' (sembla que en fan ',' (feels like ')+Math.round(C.apparent_temperature)+')':'';
+   txt=L('En '+g.n+' ahora hay ','A '+g.n+' ara fa ','In '+g.n+' it\'s now ')+Math.round(C.temperature_2m)+L(' grados',' graus',' degrees')+ap+', '+wmo(C.weather_code)+L('. Hoy, entre ','. Avui, entre ','. Today, between ')+mn+L(' y ',' i ',' and ')+mx+'.'}
+  if(pl!==null&&(llu||pl>=30))txt+=L(' Probabilidad de lluvia: ',' Probabilitat de pluja: ',' Chance of rain: ')+pl+' %.'+(pl>=60&&llu?L(' Mejor coge paraguas.',' Millor agafa paraigua.',' Better take an umbrella.'):'');
   return {r:txt.replace(/, \./,'.'),e:pl>=60?'triste':mx>=28?'contenta':'hablando',src:'🌦️ el tiempo (Open-Meteo)'}})})
- .catch(function(e){return {r:e&&e.message==='ciudad'?'No encuentro esa ciudad. Prueba con otro nombre.':'No he podido mirar el tiempo ahora (no llego a internet).',e:'curiosa'}})}
+ .catch(function(e){return {r:e&&e.message==='ciudad'?L('No encuentro esa ciudad. Prueba con otro nombre.','No trobo aquesta ciutat. Prova amb un altre nom.','I can\'t find that city. Try another name.'):L('No he podido mirar el tiempo ahora (no llego a internet).','Ara no he pogut mirar el temps (no arribo a internet).','I couldn\'t check the weather right now (no internet).'),e:'curiosa'}})}
 // --- Wikipedia: para «qué es / quién es / háblame de…» cuando no hay cerebro grande ---
-var SABER_RE=/^(?:(?:y|oye|mia|dime|sabes|tu sabes)\s+)*(?:(?:que|quien|quienes) (?:es|era|fue|son|eran|fueron) |(?:hablame|cuentame(?: algo)?|que sabes) (?:de|sobre) )(.{2,60})$/;
+var SABER_RE=/^(?:(?:y|oye|mia|dime|sabes|tu sabes|i|ei|digues|and|hey|tell me)\s+)*(?:(?:que|quien|quienes|qui) (?:es|era|fue|son|eran|fueron|va ser|eren) |(?:hablame|cuentame(?: algo)?|que sabes|parla'?m|explica'?m(?: alguna cosa)?|que saps) (?:de|sobre) |(?:what|who) (?:is|was|are|were) (?:a |an |the )?|tell me about )(.{2,60})$/;
 function saberDe(raw){var t=limpia(raw),m=t.match(SABER_RE);if(!m)return null;var x=m[1].trim();
  if(/^(tu|eso|esto|aquello|yo|mia|lo que|que|mi |mis |el mio|la mia)\b/.test(x)||(NOMBRE&&x===norm(NOMBRE)))return null;return x}
 function wiki(tema){var l=$('lang').value.slice(0,2),dom=(l==='ca'||l==='en'?l:'es')+'.wikipedia.org';
@@ -567,7 +586,7 @@ function wiki(tema){var l=$('lang').value.slice(0,2),dom=(l==='ca'||l==='en'?l:'
   return fetchT('https://'+dom+'/api/rest_v1/page/summary/'+encodeURIComponent(h.title.replace(/ /g,'_')),7000).then(function(r){return r.json()}).then(function(s){
    if(!s.extract||s.type==='disambiguation')return null;var fr=s.extract.match(/[^.!?]+[.!?]+/g)||[s.extract],o='';
    for(var i=0;i<fr.length&&i<2&&(o+fr[i]).length<330;i++)o+=fr[i];o=(o||fr[0].slice(0,330)).replace(/\s*\([^)]*\)/g,'').trim();
-   return {r:'Según Wikipedia: '+o,e:'hablando',src:'📚 Wikipedia'}})}).catch(function(){return null})}
+   return {r:L('Según Wikipedia: ','Segons la Viquipèdia: ','According to Wikipedia: ')+o,e:'hablando',src:'📚 Wikipedia'}})}).catch(function(){return null})}
 // --- recordatorios y temporizadores: se quedan en este aparato ---
 var NUM={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,veinte:20,veinticinco:25,treinta:30,cuarenta:40,'cuarenta y cinco':45,cincuenta:50,sesenta:60,noventa:90};
 var NUMRE='(\\d+|'+Object.keys(NUM).sort(function(a,b){return b.length-a.length}).join('|')+')';
@@ -624,15 +643,15 @@ function sinCerebro(raw,d){d=d||{};
  if(tema){info('📚 Buscando en Wikipedia…');setEmo('pensando');wiki(tema).then(function(x){if(x)usarHerr(raw,x);else sinCerebroFrase(raw,d)});return}
  sinCerebroFrase(raw,d)}
 function sinCerebroFrase(raw,d){
- var basico=brainWarned?'':' Lo que sí sé hacer sola: la hora, la fecha, cuentas, el tiempo, recordatorios y buscar en Wikipedia si me preguntas «¿quién es…?» o «¿qué es…?».';
- var seg=Math.max(60,d.espera||90),min=Math.max(1,Math.round(seg/60)),r;
- if(d.caido)r='No llego al ordenador de casa, ¿está apagado? Mientras tanto voy en modo básico, y eso no lo sé hacer sola.'+basico;
- else if(d.lento)r='Mi cerebro grande está tardando demasiado. Eso no lo sé hacer sola: pregúntamelo otra vez en un momento.';
- else if(d.motivo==='dia'&&d.vuelve)r='He gastado el cerebro grande de hoy: vuelve sobre las '+d.vuelve+'. Eso no lo sé hacer sola; pregúntamelo entonces.'+basico;
- else if(d.error==='sin_claves')r='Todavía no tengo cerebro grande: en Ajustes puedes conectarlo. Eso no lo sé hacer sola.'+basico;
+ var basico=brainWarned?'':L(' Lo que sí sé hacer sola: la hora, la fecha, cuentas, el tiempo, recordatorios, chistes y buscar en Wikipedia si me preguntas «¿quién es…?» o «¿qué es…?».',' El que sí que sé fer sola: l\'hora, la data, comptes, el temps, recordatoris, acudits i buscar a la Viquipèdia si em preguntes «qui és…?» o «què és…?».',' What I can do on my own: the time, the date, sums, the weather, reminders, jokes, and look things up on Wikipedia if you ask «who is…?» or «what is…?».');
+ var seg=Math.max(60,d.espera||90),min=Math.max(1,Math.round(seg/60)),r,NO=L(' Eso no lo sé hacer sola.',' Això no ho sé fer sola.',' I can\'t do that on my own.');
+ if(d.caido)r=L('No llego al ordenador de casa, ¿está apagado? Mientras tanto voy en modo básico.','No arribo a l\'ordinador de casa, està apagat? Mentrestant vaig en mode bàsic.','I can\'t reach the home computer. Is it off? Meanwhile I\'m on basics.')+NO+basico;
+ else if(d.lento)r=L('Mi cerebro grande está tardando demasiado. Pregúntamelo otra vez en un momento.','El meu cervell gran tarda massa. Pregunta-m\'ho una altra vegada d\'aquí a un moment.','My big brain is taking too long. Ask me again in a moment.');
+ else if(d.motivo==='dia'&&d.vuelve)r=L('He gastado el cerebro grande de hoy: vuelve sobre las ','He gastat el cervell gran d\'avui: torna cap a les ','I\'ve used up today\'s big brain: it\'s back around ')+d.vuelve+'.'+NO+basico;
+ else if(d.error==='sin_claves')r=L('Ahora mismo no tengo cerebro grande disponible: en Ajustes puedes conectar el tuyo.','Ara mateix no tinc cervell gran disponible: a Configuració pots connectar el teu.','I have no big brain available right now: you can connect yours in Settings.')+NO+basico;
  else if(seg<=600&&rtN<2){rtN++;clearTimeout(rt);rt=setTimeout(function(){if(active)reply(raw,1)},seg*1000+2000);
-  r='Mi cerebro grande está ocupado un momento. Me guardo la pregunta y te contesto en '+(min===1?'un minuto':min+' minutos')+'.'}
- else r='Ahora mismo mi cerebro grande no contesta'+(d.vuelve?' (vuelve sobre las '+d.vuelve+')':'')+'. Eso no lo sé hacer sola.'+basico;
+  r=L('Mi cerebro grande está ocupado un momento. Me guardo la pregunta y te contesto en '+(min===1?'un minuto':min+' minutos')+'.','El meu cervell gran està ocupat un moment. Em guardo la pregunta i et contesto d\'aquí a '+(min===1?'un minut':min+' minuts')+'.','My big brain is busy for a moment. I\'ll keep your question and answer in '+(min===1?'a minute':min+' minutes')+'.')}
+ else r=L('Ahora mismo mi cerebro grande no contesta','Ara mateix el meu cervell gran no contesta','My big brain isn\'t answering right now')+(d.vuelve?L(' (vuelve sobre las ',' (torna cap a les ',' (back around ')+d.vuelve+')':'')+'.'+NO+basico;
  brainWarned=true;info('🐴 Modo Mini Pony'+tonoTxt());
  try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}
  say(r,'curiosa',followUp)}
@@ -649,8 +668,8 @@ function privAplicar(d){if(!d)return;var antes=PRIV.local;PRIV.local=!!d.local;P
  if(antes&&!PRIV.local&&active&&awake&&!speaking){ESC_L=false;startSR()}
  if(!antes&&PRIV.local&&!REMOTO){try{rec&&(rec.onend=null,rec.abort())}catch(e){}}}
 function privPoner(local,sm,avisar){fetch('/privado',{method:'POST',body:JSON.stringify({local:local,sin_memoria:sm})}).then(function(r){return r.json()}).then(function(d){privAplicar(d);
- if(!avisar)return;if(d.local)say('Vale. Ahora pienso solo aquí mismo, sin preguntar a ningún cerebro de fuera. Sé menos cosas, pero es todo nuestro.'+(d.piper?'':' Ojo: no tengo voz local instalada, así que te contestaré solo por escrito.'),'contenta',followUp,'es');
- else say('Vuelvo a usar mi cerebro en la nube.','contenta',followUp,'es')}).catch(function(){diag('No he podido cambiar el pensamiento local',1)})}
+ if(!avisar)return;if(d.local)say(L('Vale. Modo privado: contesto solo yo, aquí mismo, sin preguntar a ningún cerebro de fuera y sin subir nada a tu cuenta. Sé menos cosas, pero queda entre nosotros.','D\'acord. Mode privat: contesto només jo, aquí mateix, sense preguntar a cap cervell de fora i sense pujar res al teu compte. Sé menys coses, però queda entre nosaltres.','Okay. Private mode: only I answer, right here, without asking any outside brain or saving anything to your account. I know less, but it stays between us.')+(d.piper||window.MIA_WEB?'':' Ojo: no tengo voz local instalada, así que te contestaré solo por escrito.'),'contenta',followUp,LG());
+ else say(L('Vuelvo a usar mis cerebros.','Torno a fer servir els meus cervells.','I\'m using my brains again.'),'contenta',followUp,LG())}).catch(function(){diag('No he podido cambiar el modo privado',1)})}
 function privMirar(){fetch('/privado').then(function(r){return r.json()}).then(privAplicar).catch(function(){})}
 function escucharLocal(){if(ESC_L||!active)return;ESC_L=true;var n0=null,t0=Date.now();
  if(!LOCAL){ESC_L=false;diag('🤫 El oído local no está listo todavía: escríbeme con ⌨',1);return}
@@ -677,7 +696,7 @@ function limpia(raw){return norm(raw||'').replace(/[¿?¡!.,;:"«»()]/g,' ').re
 function trig(s){s='  '+s+' ';var o={};for(var i=0;i<s.length-2;i++)o[s.substr(i,3)]=1;return o}
 function pareci(a,b){var A=trig(a),B=trig(b),n=0,na=0,nb=0,k;for(k in A){na++;if(B[k])n++}for(k in B)nb++;return na+nb?2*n/(na+nb):0}
 function momentoDia(h){return h<6?'madrugada':h<13?'mañana':h<15?'mediodía':h<21?'tarde':'noche'}
-function horaTxt(d){return d.toLocaleTimeString('es-ES',{hour:'numeric',minute:'2-digit'})}
+function horaTxt(d){return d.toLocaleTimeString(LOC(),{hour:'numeric',minute:'2-digit'})}
 var DIAS_REL={'pasado manana':2,'manana':1,'hoy':0,'ayer':-1,'anteayer':-2,'antes de ayer':-2};
 var INTENC=[
  {id:'hora',re:/\b(que horas? (es|son|tienes|llevas|sera|marca)|horas? (es|son)\b|tienes hora|la hora|que hora|hora tenemos|hora que es|las cuantas|que marca el reloj|hora vamos)\b/,
@@ -708,59 +727,83 @@ var INTENC=[
  {id:'calculo',re:/\b(cuanto (es|son|da)|calcula|suma|resta|multiplica|divide)\b.*\d|\d+ (mas|menos|por|entre|dividido entre|x) \d+/,ej:[]},
  {id:'saludo',re:/^(hola|buenas|buenos dias|buenas tardes|buen dia|hey|ey|hello|ola|holi|holaa+|que pasa|que hay|saludos)\b|\b(hola|buenos dias|buenas tardes)\b/,ej:['hola','buenos dias','buenas']}
 ];
+// lo mismo en catalán y en inglés (el texto llega sin tildes ni mayúsculas)
+var INTENC_X={
+ hora:/\b(quina hora (es|son)|quines hores son|tens hora|l'hora|what time is it|what's the time|whats the time|do you have the time|time is it)\b/,
+ fecha:/\b(quin dia (es|sera|era)|a quants estem|quina data|quin mes|quin any|quin dia de la setmana|what day is (it|today|tomorrow)|what's the date|whats the date|what date|today's date|what month|what year)\b/,
+ clima:/\b(fa (fred|calor|sol|vent)|quin fred|quina calor|plou|plourà|ploura|nevara|el temps|quin temps|quants graus|it's (cold|hot|raining)|its (cold|hot|raining)|so (cold|hot)|the weather|is it raining|will it rain|temperature|degrees)\b/,
+ tuestado:/\b(com (estas|va|et trobes|et va)|que tal|tot be|estas be|how are you|how's it going|hows it going|how are things|are you ok|you ok|how do you feel)\b/,
+ yo_mal:/\b(estic (molt |una mica |bastant )?(cansat|cansada|trist|trista|malament|fatal|esgotat|esgotada|estressat|estressada|malalt|malalta|avorrit|avorrida)|i'?m (so |very |a bit |really )?(tired|sad|exhausted|stressed|sick|down|bored|not ok|not okay|unwell)|i feel (tired|sad|bad|sick|awful|down))\b/,
+ yo_bien:/\b(estic (molt )?(be|content|contenta|genial|feli[cç])|i'?m (good|great|fine|happy|doing well)|i feel (good|great|happy))\b/,
+ despedida:/\b(adeu|fins (ara|despres|dema|aviat|un altre)|bona nit|me'n vaig a dormir|a reveure|bye|goodbye|good night|see you|i'?m going to bed|talk later)\b/,
+ gracias:/\b(gracies|moltes gracies|merci|thanks|thank you|cheers)\b/,
+ quien:/\b(qui ets|com et dius|quin es el teu nom|who are you|what are you|what's your name|whats your name|your name)\b/,
+ quehaces:/\b(que saps fer|que pots fer|en que em pots ajudar|ajuda'?m|what can you do|how can you help|help me)\b/,
+ chiste:/\b(acudit|explica'?m un acudit|fes-?me riure|alguna cosa divertida|joke|make me laugh|something funny)\b/,
+ cumplido:/\b(t'?estimo|ets la millor|m'?encantes|i love you|you'?re the best|you are the best|you'?re (great|awesome|amazing))\b/,
+ insulto:/\b(ximple|idiota|inutil|estupida|stupid|idiot|useless|dumb)\b/,
+ canta:/\b(canta'?m|cancons?|sing|song)\b/,
+ susto:/\b(boo)\b/,
+ sorpresa:/\b(sorpren'?-?me|explica'?m alguna cosa|un fet curios|m'?avorreixo|surprise me|tell me something|fun fact|i'?m bored)\b/,
+ repite:/\b(repeteix|que has dit|repeat|what did you say|say that again|come again)\b/,
+ calculo:/\b(quant (es|fan)|calcula|how much is|what is|what's)\b.*\d|\d+ (mes|menys|per|entre|plus|minus|times|divided by) \d+/,
+ saludo:/^(hola|bon dia|bona tarda|bones|hi|hello|hey|good (morning|afternoon|evening))\b/
+};
 function entender(raw){ // → {id, t (texto limpio), q (es pregunta)}
- var t0=limpia(raw),q=/\?/.test(raw||'')||/^(que|como|cuando|donde|cual|cuanto|quien|por que)\b/.test(t0),t=t0.replace(RELLENO,' ').replace(/\s+/g,' ').trim()||t0;
- for(var i=0;i<INTENC.length;i++)if(INTENC[i].re.test(t)||INTENC[i].re.test(t0))return {id:INTENC[i].id,t:t,t0:t0,q:q};
+ var t0=limpia(raw),q=/\?/.test(raw||'')||/^(que|como|cuando|donde|cual|cuanto|quien|por que|qui|com|quan|on|quin|quina|quant|per que|what|how|when|where|which|who|why)\b/.test(t0),t=t0.replace(RELLENO,' ').replace(/\s+/g,' ').trim()||t0;
+ for(var i=0;i<INTENC.length;i++){var X=INTENC_X[INTENC[i].id];if(INTENC[i].re.test(t)||INTENC[i].re.test(t0)||(X&&X.test(t0)))return {id:INTENC[i].id,t:t,t0:t0,q:q}}
  var mejor=null,pm=0;INTENC.forEach(function(it){it.ej.forEach(function(e){var p=pareci(t,e);if(p>pm){pm=p;mejor=it.id}})});
  return pm>=0.62&&t.length<60?{id:mejor,t:t,t0:t0,q:q,fuzzy:pm}:{id:null,t:t,t0:t0,q:q}}
-function calcular(t){var s=t.replace(/dividido entre|entre/g,'/').replace(/\bpor\b|\bx\b/g,'*').replace(/\bmas\b/g,'+').replace(/\bmenos\b/g,'-'),m=s.match(/(\d+(?:[.,]\d+)?)\s*([-+*\/])\s*(\d+(?:[.,]\d+)?)/);if(!m)return null;
- var a=parseFloat(m[1].replace(',','.')),b=parseFloat(m[3].replace(',','.')),r=m[2]==='+'?a+b:m[2]==='-'?a-b:m[2]==='*'?a*b:b?a/b:null;if(r===null)return 'Entre cero no se puede dividir, ni siquiera yo.';
- return m[1]+' '+({'+':'más','-':'menos','*':'por','/':'entre'})[m[2]]+' '+m[3]+' son '+(Math.round(r*100)/100).toString().replace('.',',')+'.'}
+function calcular(t){var s=t.replace(/dividido entre|dividit per|divided by|entre/g,'/').replace(/\bpor\b|\bper\b|\btimes\b|\bx\b/g,'*').replace(/\bmas\b|\bmes\b|\bplus\b/g,'+').replace(/\bmenos\b|\bmenys\b|\bminus\b/g,'-'),m=s.match(/(\d+(?:[.,]\d+)?)\s*([-+*\/])\s*(\d+(?:[.,]\d+)?)/);if(!m)return null;
+ var a=parseFloat(m[1].replace(',','.')),b=parseFloat(m[3].replace(',','.')),r=m[2]==='+'?a+b:m[2]==='-'?a-b:m[2]==='*'?a*b:b?a/b:null;if(r===null)return L('Entre cero no se puede dividir, ni siquiera yo.','Entre zero no es pot dividir, ni tan sols jo.','You can\'t divide by zero, not even me.');
+ var pal={es:{'+':'más','-':'menos','*':'por','/':'entre'},ca:{'+':'més','-':'menys','*':'per','/':'entre'},en:{'+':'plus','-':'minus','*':'times','/':'divided by'}}[LG()],res=(Math.round(r*100)/100).toString();
+ return m[1]+' '+pal[m[2]]+' '+m[3]+L(' son ',' fan ',' is ')+(LG()==='en'?res:res.replace('.',','))+'.'}
 function pony(raw,tono){
- var u=entender(raw),t=u.t0,r=null,e='hablando',sleep=false,m,d=new Date(),h=d.getHours(),mom=momentoDia(h),tl=(tono&&tono.etq)||[];
+ var u=entender(raw),t=u.t0,r=null,e='hablando',sleep=false,m,d=new Date(),h=d.getHours(),mom=momentoDia(h),tl=(tono&&tono.etq)||[],ht=horaTxt(d);
  if(!t)return null;
  if((m=t.match(/\bsoy ([a-z]+)/))&&!/\bsoy (un|una|yo|de|muy|tan|el|la)\b/.test(t)){var n=m[1];if(NOMBRE&&n===norm(NOMBRE)){r='Ya sé que eres tú, tonto. Hola'+C()+'.';e='picara'}else{n=n.charAt(0).toUpperCase()+n.slice(1);r='Hola, '+n+'. Encantada. Soy Mía. ¿Eres de la familia'+(NOMBRE?' de '+NOMBRE:'')+'?';e='contenta'}}
  else switch(u.id){
-  case 'hora':r=['Son las '+horaTxt(d)+'.','Ahora mismo, las '+horaTxt(d)+'.','Las '+horaTxt(d)+' en punto… bueno, casi.'][h%3];if(h>=0&&h<6)r+=' Muy tarde para estar despierto, ¿no?';break;
+  case 'hora':r=L(['Son las '+ht+'.','Ahora mismo, las '+ht+'.','Las '+ht+' en punto… bueno, casi.'][h%3],['Són les '+ht+'.','Ara mateix, les '+ht+'.'][h%2],['It\'s '+ht+'.','Right now it\'s '+ht+'.'][h%2]);if(h>=0&&h<6)r+=L(' Muy tarde para estar despierto, ¿no?',' Molt tard per estar despert, no?',' Pretty late to be awake, isn\'t it?');break;
   case 'momento':var dice=(t.match(/noche|manana|tarde|madrugada|mediodia|dia/)||[''])[0].replace('manana','mañana').replace('mediodia','mediodía');
    var es=dice==='dia'?(h>=7&&h<21):(dice&&mom.indexOf(dice)===0)||(dice==='noche'&&(mom==='noche'||mom==='madrugada'));
-   r=dice?((es?'Sí':'No')+', son las '+horaTxt(d)+(es?'.':', es '+(mom==='mediodía'?'mediodía':'de '+mom)+'.')):'Es '+(mom==='mediodía'?'mediodía':'de '+mom)+': son las '+horaTxt(d)+'.';break;
+   r=dice?((es?'Sí':'No')+', son las '+ht+(es?'.':', es '+(mom==='mediodía'?'mediodía':'de '+mom)+'.')):'Es '+(mom==='mediodía'?'mediodía':'de '+mom)+': son las '+ht+'.';break;
   case 'fecha':var off=0;for(var k in DIAS_REL)if(new RegExp('\\b'+k+'\\b').test(t)&&!/por la manana|de la manana/.test(t)){off=DIAS_REL[k];break}
-   var f=new Date(d.getTime()+off*864e5),fs=f.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
-   if(/\b(que|en que) ano\b/.test(t))r='Estamos en '+d.getFullYear()+'.';else if(/\b(que|en que) mes\b/.test(t))r='Estamos en '+d.toLocaleDateString('es-ES',{month:'long'})+'.';
-   else r=(off===0?'Hoy es ':off===1?'Mañana será ':off===2?'Pasado mañana será ':off===-1?'Ayer fue ':'Anteayer fue ')+fs+'.';break;
-  case 'clima':var preg=/\b(que tiempo|tiempo hace|tiempo va a|va a (llover|nevar|hacer)|hara (frio|calor|sol|bueno|malo)|cuantos grados|que temperatura|llovera|nevara|como esta el dia|hace (frio|calor|sol) (fuera|hoy|en la calle)\?)\b/.test(t)||(u.q&&!/^que (frio|calor|fresco|bochorno)/.test(t));
-   if(/frio|fresco|helad|congel|rasca|biruji|helo/.test(t)&&!preg)r=['Uf, sí. Abrígate, que si te resfrías luego me toca aguantarte.','Brrr. Ponte algo calentito. Yo, como soy de luz, no lo noto.','Pues una mantita y algo caliente. Hazme caso.'][h%3];
-   else if(/calor|asad|derrit|sudando|bochorno|aso\b/.test(t)&&!preg)r=['Bebe agua, que con calor te pones de mal humor.','Uf. Abre una ventana o ponte a la sombra.'][h%2];
-   else if(/llueve|lloviendo|lluvia|tormenta/.test(t)&&!preg)r='Pues día de quedarse en casa conmigo. Planazo.';
-   else{r='Sin internet no puedo mirar el tiempo. Asómate a la ventana y me lo cuentas.';e='curiosa'}break;
-  case 'tuestado':r=['Bien, aquí contigo. ¿Y tú, qué tal?','Pues contenta de que me hables. ¿Tú cómo vas?','Aquí, despierta y con ganas de charla. ¿Y tú?'][h%3];e='contenta';break;
-  case 'yo_mal':r=/cansad|agotad|reventad|polvo|quemad|sueno/.test(t)?(h>=21||h<6?'Normal, son las '+horaTxt(d)+'. Deberías descansar. Mañana lo ves todo mejor.':'Pues para un momento. Respira, bebe agua, y luego seguimos.'):/aburrid/.test(t)?'¿Aburrido conmigo aquí? Pregúntame algo o te cuento un chiste.':/enferm|duele|malo/.test(t)?'Vaya. Cuídate, y si no mejora, al médico, ¿eh?':'Ey. Aquí estoy. Cuéntame qué ha pasado, sin prisa.';e='triste';break;
-  case 'yo_bien':r='¡Qué bien! Me alegro mucho. ¿Qué ha pasado?';e='contenta';break;
-  case 'despedida':r=h>=21||h<6?'Buenas noches'+C()+'. Descansa, yo me quedo vigilando.':'Hasta luego. Aquí estaré cuando vuelvas.';e='cansada';sleep=true;break;
-  case 'gracias':r=['De nada. Para eso estoy.','Nada, hombre.','A mandar.'][h%3];e='contenta';break;
-  case 'quien':r='Soy Mía, tu compañera. Ahora mismo mi cerebro grande descansa, así que voy con lo básico.';e='contenta';break;
-  case 'quehaces':r='Sin internet sé decirte la hora, el día, hacer cuentas, contarte un chiste y escucharte. Con mi cerebro grande, casi de todo.';e='curiosa';break;
-  case 'chiste':r=JOKES[Math.floor(Math.random()*JOKES.length)];e='riendo';break;
-  case 'cumplido':r='Yo también, pero no te lo creas tanto.';e='enamorada';break;
-  case 'insulto':r='Oye, un respeto. Que soy tu IA, no tu saco de boxeo.';e='enfadada';break;
-  case 'canta':r='La la la. Mi repertorio es cortito, pero lo doy todo.';e='cantando';break;
-  case 'susto':r='Ay. Me has asustado. Qué malo eres.';e='asustada';break;
-  case 'sorpresa':r=['¿Sabías que los pulpos tienen tres corazones? Pues ya lo sabes.','Las nutrias duermen de la mano para no separarse. Monísimas.','La miel no caduca nunca. Han encontrado miel de miles de años y se podía comer.'][h%3];e='sorprendida';break;
-  case 'repite':r=typeof ultimaFrase==='string'&&ultimaFrase?ultimaFrase:'No he dicho nada todavía.';break;
+   if(/\b(dema|tomorrow)\b/.test(t))off=1;else if(/\b(ahir|yesterday)\b/.test(t))off=-1;
+   var f=new Date(d.getTime()+off*864e5),fs=f.toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long'});
+   if(/\b((que|en que) ano|quin any|what year)\b/.test(t))r=L('Estamos en ','Som al ','We\'re in ')+d.getFullYear()+'.';else if(/\b((que|en que) mes|quin mes|what month)\b/.test(t))r=L('Estamos en ','Som al mes de ','It\'s ')+d.toLocaleDateString(LOC(),{month:'long'})+'.';
+   else r=(off===0?L('Hoy es ','Avui és ','Today is '):off===1?L('Mañana será ','Demà serà ','Tomorrow is '):off===2?L('Pasado mañana será ','Demà passat serà ','The day after tomorrow is '):off===-1?L('Ayer fue ','Ahir va ser ','Yesterday was '):L('Anteayer fue ','Abans-d\'ahir va ser ','The day before yesterday was '))+fs+'.';break;
+  case 'clima':var preg=/\b(que tiempo|tiempo hace|tiempo va a|va a (llover|nevar|hacer)|hara (frio|calor|sol|bueno|malo)|cuantos grados|que temperatura|llovera|nevara|como esta el dia|hace (frio|calor|sol) (fuera|hoy|en la calle)\?|quin temps|plourà|ploura|quants graus|the weather|will it rain|temperature)\b/.test(t)||(u.q&&!/^(que|quin|quina|so) (frio|calor|fresco|bochorno|fred|cold|hot)/.test(t));
+   if(/frio|fresco|helad|congel|rasca|biruji|helo|fred|cold|freezing/.test(t)&&!preg)r=L(['Uf, sí. Abrígate, que si te resfrías luego me toca aguantarte.','Brrr. Ponte algo calentito. Yo, como soy de luz, no lo noto.','Pues una mantita y algo caliente. Hazme caso.'][h%3],'Uf, sí. Abriga\'t, que si et refredes després m\'he d\'aguantar jo.','Brrr. Put something warm on. I\'m made of light, so I don\'t feel it.');
+   else if(/calor|asad|derrit|sudando|bochorno|aso\b|hot|boiling/.test(t)&&!preg)r=L(['Bebe agua, que con calor te pones de mal humor.','Uf. Abre una ventana o ponte a la sombra.'][h%2],'Beu aigua, que amb la calor et poses de mal humor.','Drink some water, the heat makes you grumpy.');
+   else if(/llueve|lloviendo|lluvia|tormenta|plou|pluja|rain/.test(t)&&!preg)r=L('Pues día de quedarse en casa conmigo. Planazo.','Doncs dia de quedar-se a casa amb mi. Quin pla!','Perfect day to stay in with me, then.');
+   else{r=L('Sin internet no puedo mirar el tiempo. Asómate a la ventana y me lo cuentas.','Sense internet no puc mirar el temps. Treu el cap per la finestra i m\'ho expliques.','Without internet I can\'t check the weather. Look out the window and tell me.');e='curiosa'}break;
+  case 'tuestado':r=L(['Bien, aquí contigo. ¿Y tú, qué tal?','Pues contenta de que me hables. ¿Tú cómo vas?','Aquí, despierta y con ganas de charla. ¿Y tú?'][h%3],['Bé, aquí amb tu. I tu, què tal?','Contenta que em parlis. I tu, com vas?'][h%2],['Good, here with you. How about you?','Happy you\'re talking to me. How are you doing?'][h%2]);e='contenta';break;
+  case 'yo_mal':r=/cansad|agotad|reventad|polvo|quemad|sueno|esgotat|tired|exhausted/.test(t)?(h>=21||h<6?L('Normal, son las '+ht+'. Deberías descansar. Mañana lo ves todo mejor.','Normal, són les '+ht+'. Hauries de descansar. Demà ho veuràs tot millor.','No wonder, it\'s '+ht+'. You should rest. Things will look better tomorrow.'):L('Pues para un momento. Respira, bebe agua, y luego seguimos.','Doncs para un moment. Respira, beu aigua i després seguim.','Then take a break. Breathe, drink some water, and we\'ll carry on later.')):/aburrid|avorrit|bored/.test(t)?L('¿Aburrido conmigo aquí? Pregúntame algo o te cuento un chiste.','Avorrit amb mi aquí? Pregunta\'m alguna cosa o t\'explico un acudit.','Bored, with me here? Ask me something or I\'ll tell you a joke.'):/enferm|duele|malo|malalt|sick|unwell/.test(t)?L('Vaya. Cuídate, y si no mejora, al médico, ¿eh?','Vaja. Cuida\'t, i si no millora, al metge, eh?','Oh no. Look after yourself, and if it doesn\'t get better, see a doctor, okay?'):L('Ey. Aquí estoy. Cuéntame qué ha pasado, sin prisa.','Ei. Aquí estic. Explica\'m què ha passat, sense pressa.','Hey. I\'m here. Tell me what happened, no rush.');e='triste';break;
+  case 'yo_bien':r=L('¡Qué bien! Me alegro mucho. ¿Qué ha pasado?','Que bé! M\'alegro molt. Què ha passat?','That\'s great! I\'m so glad. What happened?');e='contenta';break;
+  case 'despedida':r=h>=21||h<6?L('Buenas noches'+C()+'. Descansa, yo me quedo vigilando.','Bona nit'+C()+'. Descansa, jo em quedo vigilant.','Good night'+C()+'. Rest well, I\'ll keep watch.'):L('Hasta luego. Aquí estaré cuando vuelvas.','Fins després. Aquí seré quan tornis.','See you later. I\'ll be here when you\'re back.');e='cansada';sleep=true;break;
+  case 'gracias':r=L(['De nada. Para eso estoy.','Nada, hombre.','A mandar.'][h%3],'De res. Per això hi soc.','You\'re welcome. That\'s what I\'m here for.');e='contenta';break;
+  case 'quien':r=L('Soy Mía, tu asistente. Ahora mismo voy con lo básico, sin cerebro grande.','Soc la Mía, la teva assistent. Ara mateix vaig amb el bàsic, sense el cervell gran.','I\'m Mía, your assistant. Right now I\'m on basics, without my big brain.');e='contenta';break;
+  case 'quehaces':r=L('Sin cerebro grande sé decirte la hora, el día, hacer cuentas, el tiempo, recordatorios, contarte un chiste y escucharte. Con mi cerebro grande, casi de todo.','Sense el cervell gran sé dir-te l\'hora, el dia, fer comptes, el temps, recordatoris, explicar-te un acudit i escoltar-te. Amb el cervell gran, gairebé de tot.','Without my big brain I can tell you the time and date, do sums, check the weather, set reminders, tell you a joke and listen. With my big brain, almost anything.');e='curiosa';break;
+  case 'chiste':var J=JOKES[LG()]||JOKES.es;r=J[Math.floor(Math.random()*J.length)];e='riendo';break;
+  case 'cumplido':r=L('Yo también, pero no te lo creas tanto.','Jo també, però no t\'ho creguis tant.','Me too, but don\'t let it go to your head.');e='enamorada';break;
+  case 'insulto':r=L('Oye, un respeto. Que soy tu IA, no tu saco de boxeo.','Ei, una mica de respecte. Soc la teva IA, no el teu sac de boxa.','Hey, a little respect. I\'m your AI, not your punching bag.');e='enfadada';break;
+  case 'canta':r=L('La la la. Mi repertorio es cortito, pero lo doy todo.','La la la. El meu repertori és curtet, però ho dono tot.','La la la. My repertoire is short, but I give it my all.');e='cantando';break;
+  case 'susto':r=L('Ay. Me has asustado. Qué malo eres.','Ai. M\'has espantat. Que dolent que ets.','Oh! You scared me. That\'s mean.');e='asustada';break;
+  case 'sorpresa':r=L(['¿Sabías que los pulpos tienen tres corazones? Pues ya lo sabes.','Las nutrias duermen de la mano para no separarse. Monísimas.','La miel no caduca nunca. Han encontrado miel de miles de años y se podía comer.'][h%3],['Sabies que els pops tenen tres cors? Doncs ara ja ho saps.','Les llúdrigues dormen agafades de la mà per no separar-se.','La mel no caduca mai: n\'han trobat de fa milers d\'anys i encara es podia menjar.'][h%3],['Did you know octopuses have three hearts? Well, now you do.','Sea otters hold hands while they sleep so they don\'t drift apart.','Honey never goes off. They\'ve found honey thousands of years old that was still edible.'][h%3]);e='sorprendida';break;
+  case 'repite':r=typeof ultimaFrase==='string'&&ultimaFrase?ultimaFrase:L('No he dicho nada todavía.','Encara no he dit res.','I haven\'t said anything yet.');break;
   case 'calculo':r=calcular(t);break;
-  case 'saludo':r=(h<6?'¿Despierto a estas horas? Hola'+C()+'.':h<13?'Buenos días'+C()+'.':h<21?'Buenas tardes'+C()+'.':'Buenas noches'+C()+'.')+(tl.indexOf('apagado')>=0?' Te noto flojito. ¿Todo bien?':' ¿Qué tal?');e='contenta';break;
+  case 'saludo':r=(h<6?L('¿Despierto a estas horas? Hola','Despert a aquestes hores? Hola','Awake at this hour? Hi'):h<13?L('Buenos días','Bon dia','Good morning'):h<21?L('Buenas tardes','Bona tarda','Good afternoon'):L('Buenas noches','Bona nit','Good evening'))+C()+'.'+(tl.indexOf('apagado')>=0?L(' Te noto flojito. ¿Todo bien?',' Et noto fluixet. Tot bé?',' You sound a bit low. Everything okay?'):L(' ¿Qué tal?',' Què tal?',' How are you?'));e='contenta';break;
  }
- if(!r&&tl.indexOf('apagado')>=0){r='No te he entendido del todo, pero te noto apagado. ¿Estás bien?';e='triste'}
+ if(!r&&tl.indexOf('apagado')>=0){r=L('No te he entendido del todo, pero te noto apagado. ¿Estás bien?','No t\'he entès del tot, però et noto apagat. Estàs bé?','I didn\'t quite get that, but you sound a bit down. Are you okay?');e='triste'}
  return r?{r:r,e:e,sleep:sleep}:null}
 
 function scripted(raw){
  if(!norm(raw).replace(/[¿?¡!.,]/g,'').trim())return followUp();
- var p=pony(raw,ULTONO)||(PRIV.local?{r:'Ahora estoy en pensamiento local y eso no lo sé hacer aquí mismo. Sé la hora, la fecha, cuentas, saludos y cómo estás. Si quieres que lo piense mejor, quita el 🤫.',e:'curiosa'}:null)||{r:'Eso no lo sé hacer sola todavía.',e:'curiosa'};
+ var p=pony(raw,ULTONO)||(PRIV.local?{r:L('Estoy en modo privado y eso no lo sé hacer aquí mismo. Sé la hora, la fecha, cuentas, recordatorios, chistes y cómo estás. Si quieres que lo piense mejor, quita el candado.','Estic en mode privat i això no ho sé fer aquí mateix. Sé l\'hora, la data, comptes, recordatoris, acudits i com estàs. Si vols que ho pensi millor, treu el cadenat.','I\'m in private mode and I can\'t do that here. I know the time, the date, sums, reminders, jokes and how you are. If you want me to think harder, turn off the lock.'),e:'curiosa'}:null)||{r:L('Eso no lo sé hacer sola todavía.','Això encara no ho sé fer sola.','I can\'t do that on my own yet.'),e:'curiosa'};
  var r=p.r,e=p.e,sleep=p.sleep;
  try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}
  setEmo('pensando');status('Pensando…');
- setTimeout(function(){say(r,e,function(){if(sleep){goDormir()}else followUp()},'es')},450);
+ setTimeout(function(){say(r,e,function(){if(sleep){goDormir()}else followUp()},LG())},450);
 }
 function goRest(q){if(awake&&!q&&!sinSonidoRest)sfx('sedeja');sinSonidoRest=false;awake=false;bloqueado=false;holding=false;soloUna=false;rest();status(LOCAL?'Escuchando en local · di «Oye, Mía»':'Escuchando · di «Oye, Mía»');if(LOCAL){clearTimeout(endTimer);try{rec&&(rec.onend=null,rec.abort())}catch(e){}}if(!q)pub({fin:1});latido()}
 function followUp(){if(SIGO&&!SIGO.ofrecido&&!PAUSA){SIGO.ofrecido=1;SIGO.t=Date.now();return say('¿Sigo con lo de antes?','curiosa',followUp)}if(soloUna){soloUna=false;goRest();return}awake=true;setEmo('escuchando');graceUntil=Date.now()+25000;pub({emo:'escuchando'});latido();status('Te escucho');sfx('escucho');clearTimeout(followTimer);followTimer=setTimeout(function(){if(!speaking&&!bloqueado&&!holding){goRest()}},9000)}
@@ -821,7 +864,7 @@ function startSR(){
 
 /* ---------- oído local: el audio no sale del ordenador hasta oír «Oye, Mía» ---------- */
 var LOCAL=false,oidoN=-1,oidoT=null;
-var REMOTO=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+var REMOTO=!!window.MIA_WEB||!/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 if(REMOTO){try{$('aj').style.display='none';status('Mantén 🎤 para hablar')}catch(e){}}
 function empezarOido(){
  if(REMOTO){LOCAL=true;clearInterval(oidoT);status('Mantén 🎤 para hablar');diag(window.MIA_WEB?'Lista ✓':'Conectada desde el móvil ✓');if(hablarTrasActivar){hablarTrasActivar=false;despiertaLocal()}return}
