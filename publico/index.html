@@ -104,6 +104,14 @@ html{background:#050305}
 #more label{color:#8d97c4;font-size:13px}
 #more details{flex:1 1 100%;color:#8d97c4;font-size:13px;text-align:center}
 #emos button{background:#1a1418;color:#d8cfd4;border:1px solid #3a2c34;border-radius:10px;padding:5px 9px;margin:3px;font-size:13px}
+/* v87: encabezado que cabe en el móvil; un solo botón (el micro) */
+#top{position:relative;gap:8px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+#ver{position:absolute;left:max(16px,env(safe-area-inset-left));top:39px;font-size:9px;opacity:.35;letter-spacing:.06em;pointer-events:none}
+#topr{min-width:0;flex-shrink:1;gap:8px}
+#status{max-width:44vw;min-width:0}
+#aj{flex-shrink:0}
+#modo,#priv{top:calc(env(safe-area-inset-top) + 60px)}
+#go,#lockhint{display:none!important}
 </style>
 <meta name="referrer" content="no-referrer">
 <script src="memoria.js"></script>
@@ -118,7 +126,7 @@ html{background:#050305}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v86</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v87</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -274,6 +282,26 @@ function modoMini(on,vuelve){try{if(on&&PRIV.local)on=false;$('modo').classList.
 function info(t){try{$('info').textContent=t||''}catch(e){}}
 function diag(t,bad){$('dtxt').textContent=t;$('dtxt').style.color=bad?'#ff8a8a':'#7c86b3'}
 function status(t){$('status').textContent=t}
+var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+var DORMIR_MS=120000,SALUDO_PEND='',AUDIO_OK=false,PRIMER_TOQUE=0,SORDA=false,DESPERTADAS=0;
+// Un solo texto de estado, según cómo está Mía (dormida / despierta / esperando el primer toque / sin oído)
+function textoEstado(){
+ if(typeof LOCAL!=='undefined'&&LOCAL&&active&&!awake)return 'Escuchando en local · di «Oye, Mía»';
+ if(!active)return L('Dormida · toca 🎤','Adormida · toca 🎤','Asleep · tap 🎤');
+ if(SALUDO_PEND)return L('Toca la pantalla para empezar','Toca la pantalla per començar','Tap the screen to start');
+ if(SORDA)return L('Escríbeme con ⌨','Escriu-me amb ⌨','Type to me with ⌨');
+ return L('Te escucho','T\'escolto','Listening');
+}
+function saludoTxt(){var h=new Date().getHours(),n=NOMBRE?', '+NOMBRE:'';
+ if(DESPERTADAS>1)return L('Dime'+n+'.','Digues'+n+'.','Yes'+n+'?');
+ return h<6||h>=21?L('Buenas noches'+n+'. ¿En qué te ayudo?','Bona nit'+n+'. En què et puc ajudar?','Good evening'+n+'. How can I help?'):
+  h<13?L('Buenos días'+n+'. ¿En qué te ayudo?','Bon dia'+n+'. En què et puc ajudar?','Good morning'+n+'. How can I help?'):
+  L('Buenas tardes'+n+'. ¿En qué te ayudo?','Bona tarda'+n+'. En què et puc ajudar?','Good afternoon'+n+'. How can I help?');}
+// si no le hablas en un rato, se duerme sola (y suelta el micro)
+function vigilar(){clearTimeout(followTimer);if(active&&!LOCAL)followTimer=setTimeout(function(){if(active&&!speaking&&!(committed+interim).trim())dormir()},DORMIR_MS)}
+function dormir(){if(active)$('go').click()}
+// saludar en voz alta en cuanto haya un toque (el móvil y Chrome no dejan hablar antes)
+function saludarYa(){if(!SALUDO_PEND||!active)return;var t=SALUDO_PEND;SALUDO_PEND='';status(textoEstado());say(t,'contenta',followUp)}
 function norm(s){return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}
 function clock(){$('clock').textContent=new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}
 setInterval(clock,10000);clock();
@@ -335,7 +363,7 @@ function reaccion(t,to){
  if(l.indexOf('risa')>=0)return 'riendo';if(l.indexOf('apagado')>=0)return 'triste';if(l.indexOf('alterado')>=0)return 'sorprendida';if(l.indexOf('animado')>=0)return 'contenta';if(l.indexOf('dudas')>=0)return 'curiosa';
  return 'pensando';
 }
-function goDormir(){sfx('dormir');sinSonidoRest=true;goRest()}
+function goDormir(){if(!LOCAL){dormir();return}sfx('dormir');sinSonidoRest=true;goRest()}
 var sinSonidoRest=false;
 function meter(stream){
  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();
@@ -459,7 +487,7 @@ function say(text,emotion,after,forzar,reanudar){ultimaFrase=text;
  var emo2=emotion||'hablando';
  CUR={text:text,emo:emo2,after:after,lang:forzar,pos:0,audio:false};pausaUI(false,true);
  if(emo2!==ultRx&&!reanudar)sfx(emo2);ultRx='';
- speaking=true;status('Hablando…');
+ speaking=true;status(L('Hablando…','Parlant…','Speaking…'));if(IOS){try{rec&&(rec.onend=null,rec.abort())}catch(e){}}if(OIDO_G)OIDO_G.parar();
  clearTimeout(endTimer);$('stopb').style.display='';
  var done=false;
  function fin(){if(done)return;done=true;if(my!==SAYN)return;graceUntil=Date.now()+25000;curFin=null;CUR=null;$('stopb').style.display='none';pausaUI(false);speaking=false;talking=false;ampExt=-1;committed='';interim='';ignoreUntil=Date.now()+1200;if(active)setTimeout(function(){if(active&&!speaking)startSR()},300);after&&after()}
@@ -705,7 +733,9 @@ function sinCerebroFrase(raw,d){
  try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}
  say(r,'curiosa',followUp)}
 setInterval(function(){if(!CAIDO||!REMOTO)return;fetchT('/perfil',4000).then(function(){CAIDO=0;modoMini(false);diag('Vuelvo a tener el ordenador de casa ✓')}).catch(function(){})},20000);
-if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(function(){})}
+if('serviceWorker' in navigator&&location.protocol==='https:'){var swHabia=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(function(){});
+ // la app abre al momento con la copia guardada; si al abrir llega una versión nueva, se recarga una vez (solo si aún no estás hablando con ella)
+ navigator.serviceWorker.addEventListener('controllerchange',function(){if(swHabia&&performance.now()<30000&&!speaking&&!(committed+interim).trim()&&!$('typed').value)location.reload()})}
 
 /* ---------- pensamiento local (🤫) y energía ---------- */
 var PRIV={local:false,sin_memoria:false,piper:true},ESC_L=false;
@@ -854,8 +884,9 @@ function scripted(raw){
  setEmo('pensando');status('Pensando…');
  setTimeout(function(){say(r,e,function(){if(sleep){goDormir()}else followUp()},LG())},450);
 }
-function goRest(q){if(awake&&!q&&!sinSonidoRest)sfx('sedeja');sinSonidoRest=false;awake=false;bloqueado=false;holding=false;soloUna=false;rest();status(LOCAL?'Escuchando en local · di «Oye, Mía»':'Escuchando · di «Oye, Mía»');if(LOCAL){clearTimeout(endTimer);try{rec&&(rec.onend=null,rec.abort())}catch(e){}}if(!q)pub({fin:1});latido()}
-function followUp(){if(SIGO&&!SIGO.ofrecido&&!PAUSA){SIGO.ofrecido=1;SIGO.t=Date.now();return say('¿Sigo con lo de antes?','curiosa',followUp)}if(soloUna){soloUna=false;goRest();return}awake=true;setEmo('escuchando');graceUntil=Date.now()+25000;pub({emo:'escuchando'});latido();status('Te escucho');sfx('escucho');clearTimeout(followTimer);followTimer=setTimeout(function(){if(!speaking&&!bloqueado&&!holding){goRest()}},9000)}
+function goRest(q){if(!LOCAL){sinSonidoRest=false;bloqueado=false;holding=false;soloUna=false;awake=!!active;rest();status(textoEstado());vigilar();if(!q)pub({fin:1});latido();return}
+ if(awake&&!q&&!sinSonidoRest)sfx('sedeja');sinSonidoRest=false;awake=false;bloqueado=false;holding=false;soloUna=false;rest();status(LOCAL?'Escuchando en local · di «Oye, Mía»':'Escuchando · di «Oye, Mía»');if(LOCAL){clearTimeout(endTimer);try{rec&&(rec.onend=null,rec.abort())}catch(e){}}if(!q)pub({fin:1});latido()}
+function followUp(){if(SIGO&&!SIGO.ofrecido&&!PAUSA){SIGO.ofrecido=1;SIGO.t=Date.now();return say('¿Sigo con lo de antes?','curiosa',followUp)}if(soloUna){soloUna=false;goRest();return}awake=true;setEmo('escuchando');graceUntil=Date.now()+25000;pub({emo:'escuchando'});latido();status(textoEstado());if(!LOCAL&&!SR&&OIDO_G)OIDO_G.empezar();if(LOCAL){clearTimeout(followTimer);followTimer=setTimeout(function(){if(!speaking&&!bloqueado&&!holding){goRest()}},9000)}else vigilar()}
 function finalize(){clearTimeout(endTimer);var bruto=(committed+' '+interim).trim(),tono=tonoLeer(bruto),text=conTono((committed+' '+fmt(interim)).trim(),tono);ULTONO=tono;committed='';interim='';$('me').textContent='Tú: '+text;reply(text)}
 function waitFor(text){var w=parseFloat($('pause').value)*1000;if(/(,|\b(y|pero|que|porque|o|entonces|es que|mmm|eh))\s*$/i.test(text.trim()))w+=1300;return w}
 var STOP=/\bm[ií]a[\s,]+(?:para|stop|calla|c[aá]llate|basta|silencio|vale ya)\b|\b(?:stop|basta ya|c[aá]llate)\b/i;
@@ -890,19 +921,22 @@ function onResult(e){
 /* ---------- reconocimiento de voz ---------- */
 function startSR(){
  if(PRIV.local&&!REMOTO){if(active&&awake&&!speaking)escucharLocal();return}
- if(!active||!SR)return;
+ if(!active)return;
+ if(!SR){if(OIDO_G&&!speaking)OIDO_G.empezar();return}
+ if(IOS&&speaking)return;
  if(LOCAL&&!awake)return;
  var now=Date.now();if(!speaking){if(now-lastStart<2500)quick++;else quick=0}lastStart=now;
  if(quick>12){active=false;diag('Otro programa o ventana está usando el reconocimiento de voz. Cierra las demás ventanas de Mía y pulsa Despertar.',1);uiOff();return}
  if(quick>3&&!startSR.__w){startSR.__w=1;diag('El micrófono se corta, reintentando…',1);setTimeout(function(){startSR.__w=0;startSR()},Math.min(8000,quick*700));return}
  try{rec&&(rec.onend=null,rec.abort())}catch(e){}
- rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=$('lang').value;
+ rec=new SR();rec.continuous=!IOS;rec.interimResults=true;rec.lang=$('lang').value;
  rec.onstart=function(){sessions++;srOk=true;diag('Escuchando ✓')};
  rec.onresult=onResult;
- rec.onend=function(){if(active&&(!LOCAL||awake))setTimeout(function(){if(active&&(!LOCAL||awake))startSR()},speaking?1500:250)};
+ rec.onend=function(){if(active&&(!LOCAL||awake)&&!(IOS&&speaking))setTimeout(function(){if(active&&(!LOCAL||awake))startSR()},speaking?1500:250)};
  rec.onerror=function(ev){
   var c=ev.error;
   if(c==='no-speech'||c==='aborted')return;
+  if((c==='not-allowed'||c==='service-not-allowed')&&!AUDIO_OK){SALUDO_PEND=SALUDO_PEND||saludoTxt();status(textoEstado());return}
   if(c==='not-allowed'||c==='service-not-allowed'){active=false;diag('Chrome ha bloqueado el reconocimiento de voz ('+c+'). Mira el candado de la barra de direcciones.',1);uiOff()}
   else if(c==='audio-capture'){active=false;diag('Chrome no encuentra ningún micrófono.',1);uiOff()}
   else if(c==='network'){diag('Chrome no llega al servicio de voz de Google. ¿Hay internet?',1)}
@@ -911,12 +945,38 @@ function startSR(){
  try{rec.start()}catch(e){diag('No he podido arrancar la voz: '+e.message,1)}
 }
 
+/* ---------- oído de reserva: si el aparato no tiene reconocimiento de voz (p. ej. la app instalada en algunos iPhone),
+   Mía graba cada frase (empieza cuando oye voz, termina tras un silencio) y la pasa a texto en el servidor (Whisper). ---------- */
+var OIDO_G=(!SR&&window.MIA_WEB&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)?(function(){
+ var st=null,an=null,ac=null,mr=null,trozos=[],oye=false,silDesde=0,ini=0,vivo=false,tm=0;
+ function nivel(){var a=new Uint8Array(an.fftSize);an.getByteTimeDomainData(a);var m=0;for(var i=0;i<a.length;i++){var v=Math.abs(a[i]-128);if(v>m)m=v}return m/128}
+ function bucle(){if(!vivo)return;var lv=nivel(),t=Date.now();
+  if(lv>0.09){if(!oye){oye=true;ini=t;trozos=[];try{mr.start()}catch(e){}$('me').style.opacity=1;$('me').textContent=L('Tú','Tu','You')+': …';clearTimeout(followTimer)}silDesde=0}
+  else if(oye){if(!silDesde)silDesde=t;if(t-silDesde>1300||t-ini>15000){oye=false;vivo=false;try{mr.stop()}catch(e){}return}}
+  tm=setTimeout(bucle,60)}
+ function enviar(b){if(b.size<1500){O.empezar();return}status(L('Pensando…','Pensant…','Thinking…'));setEmo('pensando');
+  fetch('/api/oir?lg='+LG(),{method:'POST',body:b,headers:{'Content-Type':b.type||'audio/mp4'},credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){
+   if(d.texto){$('me').textContent=L('Tú','Tu','You')+': '+d.texto;ULTONO=null;reply(fmt(d.texto));return}
+   if(d.error)diag(d.error==='cupo_usuario'||d.error==='cupo_global'?L('Hoy ya no puedo oírte más por aquí: escríbeme con ⌨','Avui ja no et puc sentir més: escriu-me amb ⌨','I can\'t listen any more today: type to me'):L('No te he entendido bien','No t\'he entès bé','I didn\'t catch that'),1);
+   rest();status(textoEstado());O.empezar()}).catch(function(){diag(L('Sin internet: no te puedo oír','Sense internet: no et puc sentir','No internet: I can\'t hear you'),1);rest();O.empezar()})}
+ var O={empezar:function(){if(vivo||!active||speaking)return;vivo=true;
+   (st?Promise.resolve(st):navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})).then(function(s){
+    if(!vivo){return}st=s;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+    if(!an){an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(s).connect(an);try{meter(s)}catch(e){}}
+    mr=new MediaRecorder(s);mr.ondataavailable=function(e){if(e.data&&e.data.size)trozos.push(e.data)};
+    mr.onstop=function(){var b=new Blob(trozos,{type:mr.mimeType||'audio/mp4'});trozos=[];enviar(b)};
+    srOk=true;diag(L('Escuchando ✓','Escoltant ✓','Listening ✓'));bucle()}).catch(function(e){vivo=false;micError(e)})},
+  parar:function(){vivo=false;clearTimeout(tm);if(oye){oye=false;trozos=[];try{mr.onstop=null;mr.stop()}catch(e){}}},
+  apagar:function(){O.parar();try{st&&st.getTracks().forEach(function(t){t.stop()})}catch(e){}st=null;an=null}};
+ return O;
+})():null;
 /* ---------- oído local: el audio no sale del ordenador hasta oír «Oye, Mía» ---------- */
 var LOCAL=false,oidoN=-1,oidoT=null;
 var REMOTO=!!window.MIA_WEB||!/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-if(REMOTO){try{$('aj').style.display='none';status('Mantén 🎤 para hablar')}catch(e){}}
+if(REMOTO){try{$('aj').style.display='none'}catch(e){}}
 function empezarOido(){
- if(REMOTO){LOCAL=true;clearInterval(oidoT);status('Mantén 🎤 para hablar');diag(window.MIA_WEB?'Lista ✓':'Conectada desde el móvil ✓');if(hablarTrasActivar){hablarTrasActivar=false;despiertaLocal()}return}
+ if(REMOTO){LOCAL=false;clearInterval(oidoT);hablarTrasActivar=false;DESPERTADAS++;diag(SORDA?L('En este aparato no puedo oírte: escríbeme con ⌨','En aquest aparell no et puc sentir: escriu-me amb ⌨','I can\'t hear you on this device: type to me'):L('Lista ✓','Llesta ✓','Ready ✓'),SORDA);despiertaLocal();
+  var sal=saludoTxt();if(!AUDIO_OK){SALUDO_PEND=sal;$('mia').textContent=sal;status(textoEstado())}else say(sal,'contenta',followUp);return}
  fetch('/oido').then(function(r){return r.json()}).then(function(o){
   if(o.estado==='ok'){LOCAL=true;oidoN=o.n;status('Escuchando en local · di «Oye, Mía»');diag('Oído local ✓ (nada sale del ordenador hasta que dices «Oye, Mía»)');clearInterval(oidoT);oidoT=setInterval(mirarOido,350);if(hablarTrasActivar){hablarTrasActivar=false;despiertaLocal()}}
   else if(o.estado==='preparando'||o.estado==='reintentando'){status('Preparando el oído local…');diag((o.detalle||'')+' Espera un poco.');setTimeout(function(){if(active)empezarOido()},4000)}
@@ -932,16 +992,16 @@ function mirarOido(){
  }).catch(function(){});
 }
 function despiertaLocal(){
- awake=true;committed='';interim='';sfx('escucho');setEmo('escuchando');status('Te escucho');graceUntil=Date.now()+25000;pub({emo:'escuchando',tu:'',mia:''});latido();
+ awake=true;committed='';interim='';setEmo('escuchando');status(textoEstado());graceUntil=Date.now()+25000;pub({emo:'escuchando',tu:'',mia:''});latido();
  $('me').style.opacity=1;$('me').textContent='Tú: …';quick=0;startSR();
- clearTimeout(followTimer);followTimer=setTimeout(function(){if(!speaking&&!holding&&!bloqueado&&!(committed+interim).trim())goRest()},9000);
+ if(LOCAL){clearTimeout(followTimer);followTimer=setTimeout(function(){if(!speaking&&!holding&&!bloqueado&&!(committed+interim).trim())goRest()},9000)}else vigilar();
 }
 var MYID=Math.random().toString(36).slice(2),bc=null;
 try{bc=new BroadcastChannel('mia');bc.onmessage=function(m){var d=m.data||{};
  if(d.t==='recargar'){setTimeout(function(){location.reload()},4500);return}
  if(d.t==='mando'&&d.id!==MYID){cedida=true}if(d.t==='mando'&&d.id!==MYID&&active){active=false;try{rec.onend=null;rec.abort()}catch(e){}try{au.pause()}catch(e){}speechSynthesis.cancel();uiOff();status('Abierta en otra ventana');diag('Mía ya está abierta en otra ventana de este ordenador. Cierra esta (o pulsa ⏻ para usar esta).',1)}}}catch(e){}
 function mando(){try{bc&&bc.postMessage({t:'mando',id:MYID})}catch(e){}}
-function uiOff(){bloqueado=false;holding=false;$('go').classList.remove('on');$('go').title='Despertar';awake=false;rest();status(REMOTO?'Mantén 🎤 para hablar':'Micro apagado · pulsa 🎤')}
+function uiOff(){bloqueado=false;holding=false;$('go').classList.remove('on');$('go').title='Despertar';awake=false;SALUDO_PEND='';clearTimeout(followTimer);if(OIDO_G)OIDO_G.apagar();rest();status(textoEstado())}
 function micError(err){
  var n=err&&err.name,msg,inFrame=false;try{inFrame=window.top!==window.self}catch(e){inFrame=true}
  if(inFrame)msg='Estás viendo la página dentro de otra app, que bloquea el micrófono. Ábrela directamente en Chrome.';
@@ -963,7 +1023,7 @@ function liderCambio(){
  if(!soyLider()){if(awake&&!speaking)goRest(true);if(active&&!awake&&!speaking){status(REMOTO?'💻 Te escucha el ordenador':'📱 Te escucha el móvil');diag(REMOTO?'Ahora te escucha el ordenador. Pulsa 🎤 para hablar desde aquí.':'Ahora te escucha el móvil: este micro está en pausa.')}}
  else if(active&&!awake&&!speaking){status(textoReposo());diag(REMOTO?'Conectada desde el móvil ✓':(LOCAL?'Oído local ✓':'Escuchando'))}
 }
-function textoReposo(){return REMOTO?'Mantén 🎤 para hablar':(active?(LOCAL?'Escuchando en local · di «Oye, Mía»':'Escuchando · di «Oye, Mía»'):'Micro apagado · pulsa 🎤')}
+function textoReposo(){return textoEstado()}
 function aplicarEncendida(e){
  if(!e||typeof e.encendida!=='boolean'||e.quien===MYID||cedida)return;
  if(e.encendida&&!active){porSala=true;$('go').click()}
@@ -983,6 +1043,7 @@ function bucleEscena(){
  }).catch(function(){setTimeout(bucleEscena,2500)});
 }
 function desbloquearAudio(){
+ AUDIO_OK=true;
  try{au.src=SILENCIO;var p=au.play();if(p&&p.catch)p.catch(function(){})}catch(e){}
  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
  try{if('speechSynthesis' in window)speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}
@@ -1000,9 +1061,9 @@ setInterval(function(){pantallaEncendida(active)},20000);
 $('go').onclick=function(){
  var aSala=!porSala;porSala=false;if(aSala)cedida=false;
  if(!active)mando();
- if(!SR){$('mia').textContent='La voz solo funciona en Google Chrome. Mientras, escríbeme abajo.';diag('Este navegador no tiene reconocimiento de voz',1);return}
+ if(!SR&&!OIDO_G&&!active){SORDA=true;if(!REMOTO){$('mia').textContent='La voz solo funciona en Google Chrome. Mientras, escríbeme abajo.';diag('Este navegador no tiene reconocimiento de voz',1);return}}
  if(active){sfx('dormir');active=false;clearInterval(oidoT);try{rec.onend=null;rec.abort()}catch(e){}speechSynthesis.cancel();clearTimeout(endTimer);try{au.pause()}catch(e){}try{localStorage.setItem('mia_on','0')}catch(e){}uiOff();pantallaEncendida(false);latido();if(aSala)pub({encender:false});diag(aSala?'apagado':'Dormida desde el otro aparato');return}
- if(REMOTO){desbloquearAudio();active=true;$('go').classList.add('on');$('go').title='Dormir';rest();sfx('despertar');empezarOido();latido();if(aSala)pub({encender:true});return}
+ if(REMOTO){if(AUDIO_OK)desbloquearAudio();active=true;try{localStorage.setItem('mia_on','1')}catch(e){}$('go').classList.add('on');$('go').title='Dormir';rest();sfx('despertar');empezarOido();latido();if(aSala)pub({encender:true});return}
  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
  diag('Pidiendo permiso de micrófono…');
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){diag('Este navegador no deja usar el micrófono desde aquí.',1);return}
@@ -1012,53 +1073,29 @@ $('go').onclick=function(){
  }).catch(micError);
 };
 $('stopb').onclick=stopSpeaking;
-/* ---------- botón del micro ----------
-   ORDENADOR: siempre encendido por defecto; tocarlo apaga el micro, tocarlo otra vez lo enciende (si Mía habla, el primer toque la calla).
-   MÓVIL, como los audios de WhatsApp:
-   tocar = te escucho una frase · mantener = te escucho mientras pulsas y al soltar se envía
-   mantener y deslizar arriba = fijado (conversación seguida) · deslizar a la izquierda = cancelar */
+/* ---------- el micro es el único botón: tocar = despertar / dormir. Si está hablando, tocar la calla y te escucha.
+   Despierta, escucha sola: hablas, haces una pausa y contesta. Sin hablarle 2 minutos, se duerme. ---------- */
 (function(){
- var b=$('habla'),x0=0,y0=0,t0=0,down=false,empezo=false,cancel=false,pid=null;
- function hint(on,listo){$('lockhint').classList.toggle('on',!!on);$('lockhint').classList.toggle('listo',!!listo)}
- function empezar(){if(speaking)stopSpeaking();pulsoPend=true;soloUna=false;if(!awake)despiertaLocal();else{committed='';interim=''}latido()}
+ var b=$('habla');
  b.addEventListener('contextmenu',function(e){e.preventDefault()});
- b.addEventListener('pointerdown',function(e){
+ b.addEventListener('click',function(e){
   e.preventDefault();
-  if(!REMOTO){down=false;desbloquearAudio();if(speaking){stopSpeaking();return}$('go').click();return} // ordenador: siempre encendido; tocar = apagar o encender el micro
-  down=true;empezo=false;cancel=false;x0=e.clientX;y0=e.clientY;t0=Date.now();pid=e.pointerId;
-  try{b.setPointerCapture(pid)}catch(er){}
-  if(!active||bloqueado)return;              // se decide al soltar
-  if(speaking){stopSpeaking()}
-  if(srOk||!REMOTO){empezar();empezo=true;holding=true;hint(true,false)}
+  var primero=PRIMER_TOQUE&&Date.now()-PRIMER_TOQUE<1500;
+  if(!active){desbloquearAudio();$('go').click();return}
+  if(primero||SALUDO_PEND){saludarYa();if(!speaking)startSR();return}
+  if(speaking){stopSpeaking();return}
+  $('go').click();
  });
- b.addEventListener('pointermove',function(e){
-  if(!down||!holding)return;
-  var dy=y0-e.clientY,dx=x0-e.clientX;
-  if(dy>70&&!bloqueado){bloqueado=true;holding=false;hint(false);clearTimeout(endTimer);diag('🔒 Te sigo escuchando sin pulsar. Toca 🎤 para terminar.');pulsoPend=true;latido();return}
-  hint(true,dy>35);
-  b.setAttribute('data-st','mantiene');
- });
- function soltar(e){
-  if(!down)return;down=false;hint(false);
-  var largo=Date.now()-t0>350;
-  desbloquearAudio();
-  if(!active){hablarTrasActivar=true;pulsoPend=true;$('go').click();return}
-  if(bloqueado&&!empezo){bloqueado=false;if(speaking)stopSpeaking();goRest();diag('Fijado desactivado');return}
-  if(bloqueado)return;                        // se acaba de fijar: sigue escuchando
-  if(!empezo){empezar();return}               // primer uso en el móvil: tocar
-  holding=false;
-  if(!largo){var a=(committed+' '+interim).trim();if(a){clearTimeout(endTimer);endTimer=setTimeout(finalize,waitFor(a))}return} // toque corto: una frase
-  soloUna=true;
-  setTimeout(function(){if((committed+' '+interim).trim())finalize();else{soloUna=false;goRest()}},650);
- }
- b.addEventListener('pointerup',soltar);b.addEventListener('pointercancel',function(e){if(holding){cancel=false}soltar(e)});
 })();
-function micUI(){var s=speaking?'habla':bloqueado?'bloqueado':holding?'mantiene':awake?'escucha':(active&&!soyLider())?'otro':(!active&&!REMOTO)?'off':'';$('habla').setAttribute('data-st',s)}
+// el primer toque en cualquier sitio desbloquea el sonido y el micro, y Mía dice su saludo
+document.addEventListener('click',function(){setTimeout(function(){PRIMER_TOQUE=0},0)},true);
+document.addEventListener('pointerdown',function(){if(!AUDIO_OK){desbloquearAudio();PRIMER_TOQUE=Date.now();setTimeout(function(){if(SALUDO_PEND){saludarYa()}else if(active&&!speaking)startSR()},0)}},true);
+function micUI(){var s=!active?'off':speaking?'habla':(awake&&!SORDA)?'escucha':(!soyLider())?'otro':'';$('habla').setAttribute('data-st',s)}
 setInterval(micUI,120);
 $('masb').onclick=function(){var m=$('more');m.classList.toggle('on');this.classList.toggle('on',m.classList.contains('on'));if(m.classList.contains('on'))try{$('typed').focus()}catch(e){}};
 
-var quiereOn=false;try{quiereOn=/[?&]auto=1/.test(location.search)||(!REMOTO&&localStorage.getItem('mia_on')==='1')}catch(e){}
-if(quiereOn&&!REMOTO)setTimeout(function(){if(!active)$('go').click()},1500);
+var quiereOn=false;try{quiereOn=REMOTO?!/[?&]auto=0/.test(location.search):(/[?&]auto=1/.test(location.search)||localStorage.getItem('mia_on')==='1')}catch(e){}
+if(quiereOn)setTimeout(function(){if(!active)$('go').click()},REMOTO?300:1500);
 $('aj').onclick=function(){window.open('/ajustes','_blank')};
 document.addEventListener('keydown',function(e){if((e.key==='Escape'||e.key===' ')&&speaking&&document.activeElement!==$('typed')){e.preventDefault();stopSpeaking()}});
 $('stage').onclick=function(){if(speaking)stopSpeaking()};
@@ -1067,7 +1104,7 @@ $('typed').onkeydown=function(e){if(e.key==='Enter'&&this.value.trim()){var v=th
 /* ---------- probar emociones ---------- */
 var box=$('emos');
 Object.keys(EMO).forEach(function(k){var b=document.createElement('button');b.textContent=k;b.onclick=function(){setEmo(k);talking=(k==='hablando'||k==='riendo');clearTimeout(box._t);box._t=setTimeout(function(){talking=false;rest()},3800)};box.appendChild(b)});
-window.__mia={say:say,pausar:pausar,onResult:onResult,followUp:followUp,cur:function(){return CUR},noServerVoice:function(){serverVoice=false},pausa:function(){return {hablando:speaking,pausa:!!PAUSA,sigo:!!SIGO}},halo:function(){return +document.getElementById("halo").style.opacity},setEmo:setEmo,setTalking:function(v){talking=v},fmt:fmt,stop:stopSpeaking,STOP:STOP,state:function(){return {speaking:speaking}}};
+window.__mia={estado:function(){return {active:active,awake:awake,speaking:speaking,saludo:SALUDO_PEND,oidoReserva:!!OIDO_G,sorda:SORDA,audio:AUDIO_OK}},dormirEn:function(ms){DORMIR_MS=ms;vigilar()},say:say,pausar:pausar,onResult:onResult,followUp:followUp,cur:function(){return CUR},noServerVoice:function(){serverVoice=false},pausa:function(){return {hablando:speaking,pausa:!!PAUSA,sigo:!!SIGO}},halo:function(){return +document.getElementById("halo").style.opacity},setEmo:setEmo,setTalking:function(v){talking=v},fmt:fmt,stop:stopSpeaking,STOP:STOP,state:function(){return {speaking:speaking}}};
 if(location.protocol==='file:')diag('Abierto como archivo (si Chrome vuelve a pedir el micrófono, es normal)');
 if(!SR){$('mia').textContent='Para usar la voz abre esta página con Google Chrome. Mientras, escríbeme abajo.'}
 setEmo('dormida');

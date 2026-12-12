@@ -1,11 +1,15 @@
-// M.I.A.: guarda la app en este aparato (abre sin internet). Versión v86. Nunca guarda /api ni /admin.
-const C='mia-web-680784b991',F=["./", "index.html", "manifest.webmanifest", "icono.png", "version.txt", "ajustes.html", "entrar.html", "terminos.html", "privacidad.html", "memoria.js", "conexiones.js", "pony.js", "importar.js", "cuenta.js", "acceso.js", "conectores.js", "voz_piper.js", "mia_web.js"];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)));self.skipWaiting()});
+// M.I.A.: guarda la app en este aparato (abre sin internet). Versión v87. Nunca guarda /api ni /admin.
+const C='mia-web-277d1901f1',F=["./", "index.html", "manifest.webmanifest", "icono.png", "version.txt", "ajustes.html", "entrar.html", "terminos.html", "privacidad.html", "memoria.js", "conexiones.js", "pony.js", "importar.js", "cuenta.js", "acceso.js", "conectores.js", "voz_piper.js", "mia_web.js"];
+// se guarda una copia limpia (sin redirecciones: Cloudflare quita el «.html» y Safari no acepta respuestas redirigidas)
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(f=>fetch(f,{cache:'reload'}).then(r=>{if(!r.ok)throw new Error(f);
+ return (r.redirected?r.blob().then(b=>new Response(b,{status:200,headers:{'Content-Type':r.headers.get('Content-Type')||'text/html'}})):Promise.resolve(r)).then(x=>c.put(f,x))})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);
  if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/api/')||u.pathname.startsWith('/admin'))return;
- // primero la red (versión nueva) con 4 s de margen; si no hay, la guardada
- e.respondWith(new Promise(res=>{let hecho=false;
-  const t=setTimeout(()=>{caches.match(e.request,{ignoreSearch:true}).then(r=>{if(r&&!hecho){hecho=true;res(r)}})},4000);
-  fetch(e.request).then(r=>{if(r.ok&&!u.search){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp))}if(!hecho){hecho=true;clearTimeout(t);res(r)}})
-  .catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>{if(!hecho){hecho=true;clearTimeout(t);res(r||new Response('Sin conexión',{status:503}))}}))}))});
+ const p=u.pathname.replace(/^\//,'')||'./',propio=p!=='version.txt'&&(F.includes(p)||F.includes(p+'.html')||e.request.mode==='navigate');
+ // los archivos de la app: al momento desde el aparato (abre rápido). La versión nueva la trae el propio sw.js al cambiar.
+ if(propio){e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match(p+'.html').then(r2=>r2||(e.request.mode==='navigate'?caches.match('index.html'):null)))
+  .then(r=>r||fetch(e.request)).catch(()=>new Response('Sin conexión',{status:503})));return}
+ // lo demás (voces…): primero la red; si no hay, lo guardado
+ e.respondWith(fetch(e.request).then(r=>{if(r.ok&&!u.search){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp))}return r})
+  .catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||new Response('Sin conexión',{status:503}))))});

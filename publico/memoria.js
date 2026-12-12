@@ -36,7 +36,7 @@ var MEM = (function () {
   function abrir() {
     return new Promise(function (res0) {
       var dado = false, res = function (v) { if (!dado) { dado = true; clearTimeout(tope); res0(v); } };
-      var tope = setTimeout(function () { try { console.warn('M.I.A.: la memoria del aparato no contesta; sigo con la ligera'); } catch (e) {} res(false); }, 6000);
+      var tope = setTimeout(function () { try { console.warn('M.I.A.: la memoria del aparato no contesta; sigo con la ligera'); } catch (e) {} res(false); }, 3000);
       if (!window.indexedDB) return res(false);
       despertarIDB().then(function () { try {
         var r = indexedDB.open(DBN, 2);
@@ -65,7 +65,7 @@ var MEM = (function () {
     return new Promise(function (res) {
       try {
         var c = db.transaction('kv').objectStore('kv').openCursor();
-        setTimeout(res, 6000);
+        setTimeout(res, 3000);
         c.onsuccess = function () { var cur = c.result; if (cur) { KV[cur.key] = cur.value; cur.continue(); } else res(); };
         c.onerror = function () { res(); };
       } catch (e) { res(); }

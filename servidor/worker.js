@@ -372,6 +372,36 @@ async function pensar(env, req, u) {
   return json({ reply: String(txt), quedan: Math.max(0, tope - mio - 1), tope });
 }
 
+/* ---------- oído de reserva: pasar a texto una frase grabada (Whisper en Workers AI) ----------
+   Solo se usa en aparatos sin reconocimiento de voz propio (p. ej. la app instalada en algunos iPhone).
+   El audio no se guarda: se transcribe y se olvida. Tope por persona y día, y tope global. */
+const OIDO_MODELO = '@cf/openai/whisper-large-v3-turbo';
+async function oir(env, req, u, url) {
+  const largo = Number(req.headers.get('Content-Length') || 0);
+  if (largo > 1_600_000) return json({ error: 'demasiado largo' }, 413);
+  const dia = hoy(), k = 'oir:' + u.id;
+  const usos = (await env.DB.prepare("SELECT uid, n FROM uso WHERE dia = ? AND uid IN (?, 'oir:*')").bind(dia, k).all()).results;
+  const mio = usos.find((x) => x.uid === k)?.n || 0, todos = usos.find((x) => x.uid === 'oir:*')?.n || 0;
+  if (mio >= 300) return json({ error: 'cupo_usuario' }, 429);
+  if (todos >= 4000) return json({ error: 'cupo_global' }, 429);
+  const buf = new Uint8Array(await req.arrayBuffer());
+  if (buf.length < 800) return json({ texto: '' });
+  if (buf.length > 1_600_000) return json({ error: 'demasiado largo' }, 413);
+  await env.DB.batch([k, 'oir:*'].map((x) => env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, 1) ON CONFLICT(uid, dia) DO UPDATE SET n = n + 1').bind(x, dia)));
+  const lg = ({ es: 'es', ca: 'ca', en: 'en' })[url.searchParams.get('lg')] || 'es';
+  if (!env.AI) { if (env.PRUEBAS === '1') return json({ texto: 'qué hora es' }); return json({ error: 'sin oído' }, 503); }
+  let b64 = ''; for (let i = 0; i < buf.length; i += 0x8000) b64 += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  try {
+    const r = await env.AI.run(OIDO_MODELO, { audio: btoa(b64), language: lg, task: 'transcribe', vad_filter: true });
+    return json({ texto: String(r?.text || '').trim().slice(0, 1000) });
+  } catch (e) {
+    const m = String(e && e.message || e);
+    if (/4006|daily free allocation|neurons/i.test(m)) return json({ error: 'cupo_global' }, 429);
+    try { const r2 = await env.AI.run('@cf/openai/whisper', { audio: [...buf] }); return json({ texto: String(r2?.text || '').trim().slice(0, 1000) }); }
+    catch (e2) { return json({ error: 'oído', detalle: m.slice(0, 160) }, 502); }
+  }
+}
+
 // Solo para las pruebas en local (sin el enlace AI no hay cerebro): nunca se usa en Cloudflare, donde AI siempre existe
 async function falsoCerebro(env, entrada) {
   if (env.PRUEBAS !== '1') throw new Error('sin cerebro');
@@ -501,6 +531,7 @@ export default {
       if (p === '/api/noticias' && m === 'GET') return await noticias(env, url);
       if (p === '/api/sync' && m === 'POST') return await subir(env, req, u);
       if (p === '/api/pensar' && m === 'POST') return await pensar(env, req, u);
+      if (p === '/api/oir' && m === 'POST') return await oir(env, req, u, url);
       if (p === '/api/borrar-memoria' && m === 'POST') return await borrarMemoria(env, u);
       if (p === '/api/borrar-cuenta' && m === 'POST') return await borrarCuenta(env, req, u);
       if (p === '/api/nombre' && m === 'POST') { const d = await leerJSON(req, 2000); await env.DB.prepare('UPDATE usuarios SET nombre = ? WHERE id = ?').bind(String(d.nombre || '').replace(/[<>"]/g, '').trim().slice(0, 40), u.id).run(); return json({ ok: 1 }); }
