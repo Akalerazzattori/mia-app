@@ -22,10 +22,23 @@ var MEM = (function () {
   function tapar(t) { return String(t || '').replace(SECRETO, '[oculto]'); }
 
   /* ---------- abrir ---------- */
+  // Safari (iPhone) a veces deja indexedDB.open colgado para siempre, sobre todo en la app instalada recién abierta.
+  // Remedio conocido: «despertar» IndexedDB preguntando por sus bases antes de abrir; y si aun así no contesta
+  // en 6 s, seguimos con la memoria ligera (localStorage) para que Mía nunca se quede muda.
+  function despertarIDB() {
+    if (!indexedDB.databases) return Promise.resolve();
+    return new Promise(function (ok) {
+      var n = 0, hecho = false, fin = function () { if (!hecho) { hecho = true; clearInterval(t); ok(); } };
+      var t = setInterval(function () { if (++n > 20) return fin(); try { indexedDB.databases().then(fin, fin); } catch (e) { fin(); } }, 100);
+      try { indexedDB.databases().then(fin, fin); } catch (e) { fin(); }
+    });
+  }
   function abrir() {
-    return new Promise(function (res) {
-      try {
-        if (!window.indexedDB) return res(false);
+    return new Promise(function (res0) {
+      var dado = false, res = function (v) { if (!dado) { dado = true; clearTimeout(tope); res0(v); } };
+      var tope = setTimeout(function () { try { console.warn('M.I.A.: la memoria del aparato no contesta; sigo con la ligera'); } catch (e) {} res(false); }, 6000);
+      if (!window.indexedDB) return res(false);
+      despertarIDB().then(function () { try {
         var r = indexedDB.open(DBN, 2);
         r.onupgradeneeded = function (ev) {
           var d = r.result, tx = r.transaction, s;
@@ -37,9 +50,9 @@ var MEM = (function () {
             if (ev.oldVersion >= 1) { var c = s.openCursor(); c.onsuccess = function () { var cur = c.result; if (cur) { var v = cur.value; if (!v.r) { v.r = raices(v.texto); cur.update(v); } cur.continue(); } }; }
           }
         };
-        r.onsuccess = function () { db = r.result; res(true); };
+        r.onsuccess = function () { if (dado) { try { r.result.close(); } catch (e) {} return; } db = r.result; res(true); };
         r.onerror = r.onblocked = function () { res(false); };
-      } catch (e) { res(false); }
+      } catch (e) { res(false); } });
     });
   }
   var listo = abrir().then(function (ok) {
@@ -52,6 +65,7 @@ var MEM = (function () {
     return new Promise(function (res) {
       try {
         var c = db.transaction('kv').objectStore('kv').openCursor();
+        setTimeout(res, 6000);
         c.onsuccess = function () { var cur = c.result; if (cur) { KV[cur.key] = cur.value; cur.continue(); } else res(); };
         c.onerror = function () { res(); };
       } catch (e) { res(); }

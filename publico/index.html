@@ -12,6 +12,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>M.I.A.</title>
+<script>/* chivato: si algo falla, se ve en pantalla (para arreglarlo sin ordenador). No envía nada a ningún sitio. */
+(function(){var n=0;function ver(t){if(++n>3)return;var d=document.getElementById('chivato');if(!d){d=document.createElement('div');d.id='chivato';
+d.style.cssText='position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 40px);z-index:99999;background:#3a1418;color:#ffd0d0;border:1px solid #ff8a8a;border-radius:10px;padding:8px 10px;font:12px/1.35 system-ui,sans-serif;pointer-events:auto';
+d.onclick=function(){d.remove()};(document.body||document.documentElement).appendChild(d)}d.textContent=(d.textContent?d.textContent+' · ':'⚠ Error (haz captura y pásasela a Claude; toca para cerrar): ')+t}
+window.addEventListener('error',function(e){if(e&&e.message)ver(e.message+' ['+String(e.filename||'').split('/').pop()+':'+(e.lineno||0)+']')});
+window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;if(r&&/NotAllowed|AbortError|play\(\)|interrupted/i.test((r.name||'')+' '+(r.message||'')))return;ver('promesa: '+((r&&r.message)||r))});})();</script>
 <style>
 :root{--c:#5eebff;--c2:#c8fbff;--level:0;--level:0}
 *{box-sizing:border-box}
@@ -112,7 +118,7 @@ html{background:#050305}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v84</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v85</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
