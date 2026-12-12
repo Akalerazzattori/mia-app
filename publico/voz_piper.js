@@ -1,0 +1,119 @@
+// Voces Piper dentro del navegador (Rocío y las que vengan).
+// El texto NUNCA sale del aparato: la voz se guarda en este aparato (IndexedDB) y se calcula aquí mismo.
+// Los motores (onnxruntime-web y el fonetizador de Piper/espeak-ng) van en la propia app: motores/ (ver LEEME.txt).
+(function () {
+  var BASE = new URL('motores/', document.baseURI).href, ORT = BASE, PH = BASE;
+  // Ajustes de lectura elegidos por Marc (menos tembleque): docs/VOCES.md
+  var AJUSTES = { rocio: { noise_scale: 0.45, noise_w: 0.5 } };
+  var S = {};   // voces preparadas: S[id] = {prom, ses, cfg}
+
+  function script(u) {
+    return new Promise(function (ok, ko) {
+      if (document.querySelector('script[data-u="' + u + '"]')) return ok();
+      var s = document.createElement('script'); s.src = u; s.dataset.u = u;
+      s.onload = function () { ok(); }; s.onerror = function () { ko(new Error('no se ha podido cargar ' + u)); };
+      document.head.appendChild(s);
+    });
+  }
+  function db() {
+    return new Promise(function (ok, ko) {
+      var r = indexedDB.open('mia_voces', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('voces'); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ko(r.error); };
+    });
+  }
+  function op(modo, f) {
+    return db().then(function (d) {
+      return new Promise(function (ok, ko) {
+        var t = d.transaction('voces', modo), q = f(t.objectStore('voces'));
+        t.oncomplete = function () { ok(q && q.result); }; t.onerror = function () { ko(t.error); };
+      });
+    });
+  }
+  function leer(id) { return op('readonly', function (s) { return s.get(id); }); }
+
+  // Instala una voz con los dos archivos que elige la persona (x.onnx y x.onnx.json)
+  function instalar(id, files) {
+    var fs = Array.prototype.slice.call(files || []);
+    var onnx = fs.filter(function (f) { return /\.onnx$/i.test(f.name); })[0];
+    var js = fs.filter(function (f) { return /\.json$/i.test(f.name); })[0];
+    if (!onnx || !js) return Promise.reject(new Error('Elige los DOS archivos a la vez: el .onnx y el .onnx.json'));
+    if (onnx.size < 1e6) return Promise.reject(new Error('El archivo .onnx parece incompleto'));
+    return js.text().then(function (t) {
+      var c = JSON.parse(t);
+      if (!c.phoneme_id_map || !c.espeak || !c.audio) throw new Error('El .json no es de una voz Piper');
+      return op('readwrite', function (s) { return s.put({ onnx: onnx, cfg: t, nombre: onnx.name, fecha: Date.now() }, id); });
+    }).then(function () { delete S[id]; return preparar(id); });
+  }
+  function borrar(id) { delete S[id]; return op('readwrite', function (s) { return s.delete(id); }); }
+  function hay(id) { return leer(id).then(function (v) { return !!v; }).catch(function () { return false; }); }
+
+  function preparar(id) {
+    if (S[id]) return S[id].prom;
+    var st = S[id] = {};
+    st.prom = Promise.all([script(ORT + 'ort.wasm.min.js'), script(PH + 'piper_phonemize.js'), leer(id)]).then(function (r) {
+      if (!r[2]) throw new Error('sin_voz');
+      ort.env.wasm.wasmPaths = ORT; ort.env.wasm.numThreads = 1;
+      st.cfg = JSON.parse(r[2].cfg);
+      st.cfg.inference = Object.assign({}, st.cfg.inference || {}, AJUSTES[id] || {});
+      return r[2].onnx.arrayBuffer();
+    }).then(function (buf) {
+      return ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
+    }).then(function (ses) { st.ses = ses; return true; });
+    st.prom.catch(function () { if (S[id] === st) delete S[id]; });
+    return st.prom;
+  }
+  function lista(id) { return !!(S[id] && S[id].ses); }
+
+  function fonemas(cfg, text) {
+    var ids = [];
+    return createPiperPhonemize({
+      print: function (d) { try { ids = ids.concat(JSON.parse(d).phoneme_ids); } catch (e) {} },
+      printErr: function () {},
+      locateFile: function (u) { return PH + u.split('/').pop(); }
+    }).then(function (m) {
+      m.callMain(['-l', cfg.espeak.voice, '--input', JSON.stringify([{ text: text }]), '--espeak_data', '/espeak-ng-data']);
+      if (!ids.length) throw new Error('sin fonemas');
+      return ids;
+    });
+  }
+  function wav(pcm, sr) {
+    var n = pcm.length, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    function w(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) { var x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+    return new Blob([b], { type: 'audio/wav' });
+  }
+  // Una frase -> audio WAV. rate: '+10%' (como edge-tts) para seguir la emoción
+  function trozo(id, text, rate) {
+    return preparar(id).then(function () {
+      var st = S[id], c = st.cfg.inference, pct = parseInt(String(rate || '0').replace('%', ''), 10) || 0;
+      var largo = Math.min(1.5, Math.max(0.7, (c.length_scale || 1) / (1 + pct / 100)));
+      return fonemas(st.cfg, text).then(function (ids) {
+        var feeds = {
+          input: new ort.Tensor('int64', BigInt64Array.from(ids.map(function (x) { return BigInt(x); })), [1, ids.length]),
+          input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(ids.length)]), [1]),
+          scales: new ort.Tensor('float32', Float32Array.from([c.noise_scale != null ? c.noise_scale : 0.667, largo, c.noise_w != null ? c.noise_w : 0.8]), [3])
+        };
+        if ((st.cfg.num_speakers || 1) > 1) feeds.sid = new ort.Tensor('int64', BigInt64Array.from([0n]), [1]);
+        return st.ses.run(feeds);
+      }).then(function (o) { return wav(o.output.data, st.cfg.audio.sample_rate); });
+    });
+  }
+  // Parte la respuesta en frases para que empiece a hablar antes (las muy cortas se juntan)
+  function frases(text) {
+    var t = String(text || '').trim(), out = [], pos = [], cur = '', ini = 0, at = 0;
+    var ps = t.match(/[^.!?…\n]+[.!?…]*\s*/g) || [t];
+    ps.forEach(function (p) {
+      if (!cur) ini = at;
+      cur += p; at += p.length;
+      if (cur.trim().length >= 25) { out.push(cur.trim()); pos.push(ini); cur = ''; }
+    });
+    if (cur.trim()) { if (out.length && cur.trim().length < 12) out[out.length - 1] += ' ' + cur.trim(); else { out.push(cur.trim()); pos.push(ini); } }
+    return { textos: out, pos: pos };
+  }
+
+  window.VozPiper = { instalar: instalar, borrar: borrar, hay: hay, preparar: preparar, lista: lista, trozo: trozo, frases: frases };
+})();

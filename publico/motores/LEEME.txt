@@ -1,0 +1,9 @@
+Motores de la voz Piper dentro del navegador (los usa src/web/voz_piper.js).
+Se sirven desde la propia app: no dependen de terceros y funcionan sin internet.
+
+- ort.wasm.min.js, ort-wasm-simd.wasm: ONNX Runtime Web 1.18.0 (Microsoft), licencia MIT.
+  https://github.com/microsoft/onnxruntime
+- piper_phonemize.js/.wasm/.data: @diffusionstudio/piper-wasm 1.0.0 (MIT), que incluye
+  piper-phonemize (MIT) y espeak-ng con sus datos (GPL-3.0-or-later).
+  https://github.com/rhasspy/piper-phonemize · https://github.com/espeak-ng/espeak-ng
+  Código fuente de espeak-ng disponible en ese enlace, como pide la GPL.
