@@ -1,5 +1,6 @@
-/* Mía web · capa MEMORIA (docs/PLAN_mia_para_todos.md §4)
-   Todo vive SOLO en este aparato (IndexedDB del navegador). Nunca pasa por ningún servidor de Mía.
+/* M.I.A. · capa MEMORIA
+   Cada aparato guarda una copia en su navegador (IndexedDB): así va rápido y Mini Pony funciona sin internet.
+   cuenta.js la sincroniza con la cuenta de la persona (servidor de M.I.A.) para que el móvil y el ordenador tengan lo mismo.
    Si IndexedDB falla, se usa localStorage (sin conversaciones largas) y Mía sigue hablando sin recuerdos. */
 var MEM = (function () {
   'use strict';
@@ -64,9 +65,13 @@ var MEM = (function () {
   var canal = null; try { canal = new BroadcastChannel('mia-mem'); canal.onmessage = function (m) { var d = m.data || {};
     if (d.todo) { KV = {}; DF = null; return; } if (d.borrar) delete KV[d.k]; else KV[d.k] = d.v; if (d.k === 'df') DF = null; }; } catch (e) {}
   function avisar(o) { try { canal && canal.postMessage(o); } catch (e) {} }
+  // quien quiera enterarse de los cambios (cuenta.js, para sincronizar): fn('kv', clave) o fn('conv', conversación)
+  var oyentes = [];
+  function alCambiar(fn) { oyentes.push(fn); }
+  function contar_(tipo, k) { oyentes.forEach(function (fn) { try { fn(tipo, k); } catch (e) {} }); }
   function get(k, d) { var v = KV[k]; return v === undefined ? d : v; }
-  function set(k, v) {
-    KV[k] = v; avisar({ k: k, v: v });
+  function set(k, v, silencio) {
+    KV[k] = v; avisar({ k: k, v: v }); if (!silencio) contar_('kv', k);
     if (MODO !== 'idb') { try { localStorage.setItem('mia_kv_' + k, JSON.stringify(v)); } catch (e) {} return Promise.resolve(); }
     return new Promise(function (res) {
       try { var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = tx.onerror = tx.onabort = function () { res(); }; } catch (e) { res(); }
@@ -87,21 +92,21 @@ var MEM = (function () {
   window.addEventListener('pagehide', function () { dfGuardar(); });
 
   // guarda una lista de mensajes {fuente, conv, rol, texto, ts, idx}; devuelve cuántos eran nuevos
-  function guardarVarios(lista) {
+  function guardarVarios(lista, silencio) {
     lista = (lista || []).filter(function (m) { return m && String(m.texto || '').trim(); });
     if (!lista.length || MODO !== 'idb') return Promise.resolve(0);
     return new Promise(function (res) {
       var nuevos = 0;
       try {
-        var tx = db.transaction('msg', 'readwrite'), st = tx.objectStore('msg');
+        var tx = db.transaction('msg', 'readwrite'), st = tx.objectStore('msg'), cambiadas = {};
         lista.forEach(function (m) {
           var texto = String(m.texto).trim(), ts = m.ts || Date.now() / 1000;
-          var reg = { k: m.fuente + '|' + m.conv + '|' + (m.idx !== undefined && m.idx !== null ? m.idx : ts) + '|' + m.rol, fuente: m.fuente, conv: String(m.conv), rol: m.rol, texto: texto, tn: sinTildes(texto), ts: ts, r: raices(texto) };
+          var reg = { k: m.k || m.fuente + '|' + m.conv + '|' + (m.idx !== undefined && m.idx !== null ? m.idx : ts) + '|' + m.rol, fuente: m.fuente, conv: String(m.conv), rol: m.rol, texto: texto, tn: sinTildes(texto), ts: ts, r: raices(texto) };
           var r = st.add(reg);
-          r.onsuccess = function () { nuevos++; dfSuma(texto, 1); };
+          r.onsuccess = function () { nuevos++; dfSuma(texto, 1); if (!silencio) cambiadas[reg.conv] = 1; };
           r.onerror = function (ev) { ev.preventDefault(); ev.stopPropagation(); };   // ya estaba
         });
-        tx.oncomplete = tx.onerror = tx.onabort = function () { res(nuevos); };
+        tx.oncomplete = tx.onerror = tx.onabort = function () { Object.keys(cambiadas).forEach(function (c) { contar_('conv', c); }); res(nuevos); };
       } catch (e) { res(nuevos); }
     });
   }
@@ -210,7 +215,9 @@ var MEM = (function () {
   }
   function borrarTodo() {
     KV = {}; DF = null; avisar({ todo: 1 });
-    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('mia_') === 0) localStorage.removeItem(k); }); } catch (e) {}
+    // la sesión y la elección de voz de este aparato se quedan (para salir del todo, cuenta.js las quita antes)
+    var queda = { mia_uid: 1, mia_cifra: 1, mia_sesion: 1, mia_aparato: 1, mia_sync_rev: 1, mia_perfil: 1 };
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('mia_') === 0 && !queda[k]) localStorage.removeItem(k); }); } catch (e) {}
     if (MODO !== 'idb') return Promise.resolve();
     return new Promise(function (res) {
       try { var tx = db.transaction(['kv', 'msg'], 'readwrite'); tx.objectStore('kv').clear(); tx.objectStore('msg').clear(); tx.oncomplete = tx.onerror = function () { res(); }; } catch (e) { res(); }
@@ -218,7 +225,7 @@ var MEM = (function () {
   }
 
   return {
-    listo: listo, modo: function () { return MODO; }, get: get, set: set, borrarClave: borrarClave,
+    listo: listo, modo: function () { return MODO; }, get: get, set: set, borrarClave: borrarClave, alCambiar: alCambiar,
     guardar: guardar, guardarVarios: guardarVarios, ultimos: ultimos, delDia: delDia, recorrer: recorrer, contar: contar, buscar: buscar, dfGuardar: dfGuardar,
     exportar: exportar, importarCopia: importarCopia, borrarTodo: borrarTodo,
     util: { sinTildes: sinTildes, raiz: raiz, raices: raices, tapar: tapar, STOPW: STOPW }

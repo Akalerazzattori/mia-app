@@ -1,0 +1,362 @@
+/* M.I.A. · servidor (Cloudflare Worker + base de datos D1 «DB» + Workers AI «AI»), en la cuenta de Cloudflare de Mía.
+   - Cuentas: correo + contraseña. La contraseña NUNCA llega aquí: el aparato la convierte antes (PBKDF2, 300.000 vueltas)
+     y aquí se guarda solo un resumen con sal (SHA-256). Sesión en cookie HttpOnly (ningún script la puede leer).
+   - Memoria: cada cuenta guarda sus datos (kv) y sus conversaciones (convs, una fila por conversación) para que
+     el móvil y el ordenador tengan lo mismo. Las claves de los cerebros de cada usuario llegan ya CIFRADAS por su
+     aparato con su contraseña: ni el administrador puede leerlas.
+   - Cerebro de prueba: Gemma 4 en Workers AI, con tope por persona y tope total al día.
+   - Panel de administrador en /admin: entra con ADMIN_KEY (Secret de Cloudflare, lo pone Marc; nunca en el código).
+   Límites del plan gratis: 10 ms de CPU por petición, 100.000 filas escritas y 5 millones leídas al día. */
+import ADMIN_HTML from './admin.html';
+
+const MODELO = '@cf/google/gemma-4-26b-a4b-it';
+const DIA_SEG = 86400;
+const SES_USUARIO = 30 * DIA_SEG, SES_ADMIN = 8 * 3600;
+const CK_USUARIO = '__Host-mia', CK_ADMIN = '__Host-mia_adm';
+const AJUSTES_DEF = { prueba_dia: '15', plus_dia: '150', tope_global: '150', registro: '1' };
+const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad)$/;
+
+const ESQUEMA = [
+  `CREATE TABLE IF NOT EXISTS usuarios(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, hash TEXT NOT NULL, sal TEXT NOT NULL,
+     nombre TEXT DEFAULT '', plan TEXT DEFAULT 'prueba', bloqueado INTEGER DEFAULT 0, creado INTEGER, visto INTEGER, rev INTEGER DEFAULT 0, acepto INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS sesiones(h TEXT PRIMARY KEY, uid TEXT NOT NULL, exp INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS ses_uid ON sesiones(uid)`,
+  `CREATE TABLE IF NOT EXISTS kv(uid TEXT NOT NULL, k TEXT NOT NULL, v TEXT, t REAL, rev INTEGER, PRIMARY KEY(uid, k))`,
+  `CREATE INDEX IF NOT EXISTS kv_rev ON kv(uid, rev)`,
+  `CREATE TABLE IF NOT EXISTS convs(uid TEXT NOT NULL, conv TEXT NOT NULL, fuente TEXT, datos TEXT, n INTEGER, ts REAL, rev INTEGER, PRIMARY KEY(uid, conv))`,
+  `CREATE INDEX IF NOT EXISTS convs_rev ON convs(uid, rev)`,
+  `CREATE TABLE IF NOT EXISTS intentos(clave TEXT NOT NULL, t INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS intentos_c ON intentos(clave, t)`,
+  `CREATE TABLE IF NOT EXISTS uso(uid TEXT NOT NULL, dia TEXT NOT NULL, n INTEGER DEFAULT 0, PRIMARY KEY(uid, dia))`,
+  `CREATE TABLE IF NOT EXISTS ajustes(k TEXT PRIMARY KEY, v TEXT)`,
+  `CREATE TABLE IF NOT EXISTS adm_ses(h TEXT PRIMARY KEY, exp INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS adm_registro(t INTEGER, accion TEXT)`
+];
+let preparado = null;
+function preparar(env) {
+  if (!preparado) preparado = env.DB.batch(ESQUEMA.map((s) => env.DB.prepare(s))).catch((e) => { preparado = null; throw e; });
+  return preparado;
+}
+
+/* ---------- utilidades ---------- */
+const enc = new TextEncoder();
+const ahora = () => Math.floor(Date.now() / 1000);
+const hoy = () => new Date().toISOString().slice(0, 10);
+function hex(buf) { return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
+function azar(n = 32) { const a = new Uint8Array(n); crypto.getRandomValues(a); return hex(a); }
+async function sha(t) { return hex(await crypto.subtle.digest('SHA-256', enc.encode(t))); }
+async function iguales(a, b) {   // comparación que tarda lo mismo aunque se parezcan (no da pistas)
+  const [x, y] = await Promise.all([crypto.subtle.digest('SHA-256', enc.encode(String(a))), crypto.subtle.digest('SHA-256', enc.encode(String(b)))]);
+  return crypto.subtle.timingSafeEqual(x, y);
+}
+const CABECERAS = {
+  'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Strict-Transport-Security': 'max-age=31536000'
+};
+function json(o, st = 200, extra = {}) { return new Response(JSON.stringify(o), { status: st, headers: { ...CABECERAS, ...extra } }); }
+function galletas(req) { const o = {}; (req.headers.get('Cookie') || '').split(/;\s*/).forEach((p) => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = p.slice(i + 1); }); return o; }
+function galleta(nombre, valor, seg, estricta) {
+  return `${nombre}=${valor}; Path=/; Secure; HttpOnly; SameSite=${estricta ? 'Strict' : 'Lax'}; Max-Age=${seg}`;
+}
+const ipDe = (req) => req.headers.get('CF-Connecting-IP') || 'x';
+async function leerJSON(req, max = 2_500_000) {
+  const t = await req.text();
+  if (t.length > max) throw Object.assign(new Error('demasiado grande'), { st: 413 });
+  try { return JSON.parse(t || '{}'); } catch { throw Object.assign(new Error('JSON roto'), { st: 400 }); }
+}
+async function ajustes(env) {
+  const o = { ...AJUSTES_DEF };
+  (await env.DB.prepare('SELECT k, v FROM ajustes').all()).results.forEach((r) => { o[r.k] = r.v; });
+  return o;
+}
+
+/* ---------- límites de intentos (contraseñas, registros) ---------- */
+async function frenado(env, clave, max, ventana) {
+  const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM intentos WHERE clave = ? AND t > ?').bind(clave, ahora() - ventana).first();
+  return (r?.n || 0) >= max;
+}
+async function apuntarIntento(env, clave) {
+  const ps = [env.DB.prepare('INSERT INTO intentos(clave, t) VALUES(?, ?)').bind(clave, ahora())];
+  if (Math.random() < 0.05) ps.push(env.DB.prepare('DELETE FROM intentos WHERE t < ?').bind(ahora() - DIA_SEG));
+  await env.DB.batch(ps);
+}
+
+/* ---------- sesiones ---------- */
+async function abrirSesion(env, uid) {
+  const tok = azar(32);
+  const ps = [env.DB.prepare('INSERT INTO sesiones(h, uid, exp) VALUES(?, ?, ?)').bind(await sha(tok), uid, ahora() + SES_USUARIO)];
+  if (Math.random() < 0.05) ps.push(env.DB.prepare('DELETE FROM sesiones WHERE exp < ?').bind(ahora()));
+  await env.DB.batch(ps);
+  return galleta(CK_USUARIO, tok, SES_USUARIO);
+}
+async function quienEs(env, req) {
+  const tok = galletas(req)[CK_USUARIO];
+  if (!tok || !/^[0-9a-f]{64}$/.test(tok)) return null;
+  const u = await env.DB.prepare('SELECT u.id, u.email, u.nombre, u.plan, u.bloqueado, u.visto, u.creado FROM sesiones s JOIN usuarios u ON u.id = s.uid WHERE s.h = ? AND s.exp > ?')
+    .bind(await sha(tok), ahora()).first();
+  if (!u || u.bloqueado) return null;
+  if (!u.visto || ahora() - u.visto > 3600) await env.DB.prepare('UPDATE usuarios SET visto = ? WHERE id = ?').bind(ahora(), u.id).run();
+  return u;
+}
+async function esAdmin(env, req) {
+  const tok = galletas(req)[CK_ADMIN];
+  if (!tok || !/^[0-9a-f]{64}$/.test(tok) || !env.ADMIN_KEY) return false;
+  return !!(await env.DB.prepare('SELECT 1 AS si FROM adm_ses WHERE h = ? AND exp > ?').bind(await sha(tok), ahora()).first());
+}
+async function registrarAdmin(env, accion) {
+  await env.DB.prepare('INSERT INTO adm_registro(t, accion) VALUES(?, ?)').bind(ahora(), String(accion).slice(0, 200)).run();
+}
+
+/* ---------- cuentas ---------- */
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
+function datosPublicos(u) { return { email: u.email, nombre: u.nombre, plan: u.plan, creado: u.creado }; }
+
+async function registro(env, req) {
+  const d = await leerJSON(req, 5000), ip = ipDe(req), aj = await ajustes(env);
+  if (aj.registro !== '1') return json({ error: 'Ahora mismo no se pueden crear cuentas nuevas.' }, 403);
+  if (await frenado(env, 'reg:' + ip, 5, 3600)) return json({ error: 'Demasiadas cuentas desde aquí. Prueba dentro de un rato.' }, 429);
+  const email = String(d.email || '').trim().toLowerCase(), clave = String(d.clave || ''), nombre = String(d.nombre || '').replace(/[<>"]/g, '').trim().slice(0, 40);
+  if (!EMAIL_RE.test(email)) return json({ error: 'Ese correo no parece válido.' }, 400);
+  if (!/^[0-9a-f]{64}$/.test(clave)) return json({ error: 'Contraseña no válida.' }, 400);
+  if (d.acepto !== true) return json({ error: 'Para crear la cuenta tienes que aceptar los Términos y la Política de privacidad.' }, 400);
+  if (await env.DB.prepare('SELECT 1 FROM usuarios WHERE email = ?').bind(email).first()) return json({ error: 'Ya hay una cuenta con ese correo. Entra con tu contraseña.' }, 409);
+  await apuntarIntento(env, 'reg:' + ip);
+  const id = azar(12), sal = azar(16);
+  await env.DB.prepare('INSERT INTO usuarios(id, email, hash, sal, nombre, creado, visto, acepto) VALUES(?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, email, await sha(sal + clave), sal, nombre, ahora(), ahora(), ahora()).run();
+  return json({ ok: 1, uid: id, ...datosPublicos({ email, nombre, plan: 'prueba', creado: ahora() }) }, 200, { 'Set-Cookie': await abrirSesion(env, id) });
+}
+
+async function entrar(env, req) {
+  const d = await leerJSON(req, 5000), ip = ipDe(req);
+  const email = String(d.email || '').trim().toLowerCase(), clave = String(d.clave || '');
+  if (await frenado(env, 'ent:' + ip, 10, 900) || await frenado(env, 'ent:' + email, 10, 900)) return json({ error: 'Demasiados intentos. Espera 15 minutos.' }, 429);
+  const u = await env.DB.prepare('SELECT * FROM usuarios WHERE email = ?').bind(email).first();
+  const ok = u && /^[0-9a-f]{64}$/.test(clave) && await iguales(await sha(u.sal + clave), u.hash);
+  if (!ok) { await apuntarIntento(env, 'ent:' + ip); await apuntarIntento(env, 'ent:' + email); return json({ error: 'Correo o contraseña incorrectos.' }, 401); }
+  if (u.bloqueado) return json({ error: 'Esta cuenta está bloqueada. Escribe al soporte de M.I.A.' }, 403);
+  return json({ ok: 1, uid: u.id, ...datosPublicos(u) }, 200, { 'Set-Cookie': await abrirSesion(env, u.id) });
+}
+
+async function salir(env, req) {
+  const tok = galletas(req)[CK_USUARIO];
+  if (tok && /^[0-9a-f]{64}$/.test(tok)) await env.DB.prepare('DELETE FROM sesiones WHERE h = ?').bind(await sha(tok)).run();
+  return json({ ok: 1 }, 200, { 'Set-Cookie': galleta(CK_USUARIO, '', 0) });
+}
+
+async function borrarCuenta(env, req, u) {
+  const d = await leerJSON(req, 5000);
+  const x = await env.DB.prepare('SELECT hash, sal FROM usuarios WHERE id = ?').bind(u.id).first();
+  if (!/^[0-9a-f]{64}$/.test(String(d.clave || '')) || !(await iguales(await sha(x.sal + d.clave), x.hash))) return json({ error: 'Contraseña incorrecta.' }, 401);
+  await env.DB.batch(['convs', 'kv', 'sesiones', 'uso'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE uid = ?`).bind(u.id))
+    .concat([env.DB.prepare('DELETE FROM usuarios WHERE id = ?').bind(u.id)]));
+  return json({ ok: 1 }, 200, { 'Set-Cookie': galleta(CK_USUARIO, '', 0) });
+}
+
+async function borrarMemoria(env, u) {
+  await env.DB.batch([env.DB.prepare('DELETE FROM convs WHERE uid = ?').bind(u.id),
+    env.DB.prepare("DELETE FROM kv WHERE uid = ? AND k <> 'conex_cifradas'").bind(u.id)]);
+  return json({ ok: 1 });
+}
+
+/* ---------- sincronizar la memoria entre aparatos ----------
+   Cada subida recibe un número de revisión (rev) de la cuenta; cada aparato pide «lo que haya después de la N».
+   Las conversaciones de Mía llevan el aparato en el nombre, así que dos aparatos nunca pisan la misma fila. */
+async function subir(env, req, u) {
+  const d = await leerJSON(req);
+  const kv = (Array.isArray(d.kv) ? d.kv : []).filter((x) => x && KV_PERMITIDAS.test(String(x.k))).slice(0, 50);
+  const convs = (Array.isArray(d.convs) ? d.convs : []).filter((x) => x && typeof x.datos === 'string' && x.conv && !/^priv-/.test(x.conv)).slice(0, 50);
+  if (!kv.length && !convs.length) return json({ ok: 1, rev: null });
+  const r = await env.DB.prepare('UPDATE usuarios SET rev = rev + 1 WHERE id = ? RETURNING rev').bind(u.id).first();
+  const rev = r.rev, ps = [];
+  kv.forEach((x) => {
+    const v = typeof x.v === 'string' ? x.v : JSON.stringify(x.v ?? null);
+    if (v.length > 200_000) return;
+    ps.push(env.DB.prepare('INSERT INTO kv(uid, k, v, t, rev) VALUES(?, ?, ?, ?, ?) ON CONFLICT(uid, k) DO UPDATE SET v = excluded.v, t = excluded.t, rev = excluded.rev WHERE excluded.t >= kv.t')
+      .bind(u.id, String(x.k), v, Number(x.t) || Date.now(), rev));
+  });
+  convs.forEach((x) => {
+    if (x.datos.length > 1_800_000) return;
+    ps.push(env.DB.prepare('INSERT INTO convs(uid, conv, fuente, datos, n, ts, rev) VALUES(?, ?, ?, ?, ?, ?, ?) ON CONFLICT(uid, conv) DO UPDATE SET fuente = excluded.fuente, datos = excluded.datos, n = excluded.n, ts = excluded.ts, rev = excluded.rev')
+      .bind(u.id, String(x.conv).slice(0, 200), String(x.fuente || '').slice(0, 30), x.datos, Number(x.n) || 0, Number(x.ts) || 0, rev));
+  });
+  for (let i = 0; i < ps.length; i += 50) await env.DB.batch(ps.slice(i, i + 50));
+  return json({ ok: 1, rev });
+}
+async function bajar(env, url, u) {
+  const desde = Math.max(0, parseInt(url.searchParams.get('desde') || '0', 10) || 0);
+  const kv = (await env.DB.prepare('SELECT k, v, t, rev FROM kv WHERE uid = ? AND rev > ? ORDER BY rev LIMIT 120').bind(u.id, desde).all()).results;
+  const convs = (await env.DB.prepare('SELECT conv, fuente, datos, rev FROM convs WHERE uid = ? AND rev > ? ORDER BY rev LIMIT 60').bind(u.id, desde).all()).results;
+  const tope = (await env.DB.prepare('SELECT rev FROM usuarios WHERE id = ?').bind(u.id).first()).rev;
+  // Solo se avanza hasta la última revisión bajada ENTERA (cada subida trae como mucho 50 de cada cosa),
+  // y sin pasar de ~1,5 MB por respuesta.
+  let hasta = tope;
+  if (kv.length === 120) hasta = Math.min(hasta, kv[kv.length - 1].rev - 1);
+  if (convs.length === 60) hasta = Math.min(hasta, convs[convs.length - 1].rev - 1);
+  let bytes = 0;
+  for (const c of convs) {
+    bytes += c.datos.length;
+    if (bytes > 1_500_000 && c.rev > convs[0].rev) { hasta = Math.min(hasta, c.rev - 1); break; }
+  }
+  return json({ kv: kv.filter((x) => x.rev <= hasta), convs: convs.filter((x) => x.rev <= hasta), hasta, mas: hasta < tope });
+}
+
+/* ---------- cerebro de prueba (Gemma 4 en Workers AI, cuenta de Mía) ---------- */
+async function pensar(env, req, u) {
+  const d = await leerJSON(req, 120_000), aj = await ajustes(env), dia = hoy();
+  const tope = parseInt(u.plan === 'plus' ? aj.plus_dia : aj.prueba_dia, 10) || 0, global = parseInt(aj.tope_global, 10) || 0;
+  const usos = (await env.DB.prepare("SELECT uid, n FROM uso WHERE dia = ? AND uid IN (?, '*')").bind(dia, u.id).all()).results;
+  const mio = usos.find((x) => x.uid === u.id)?.n || 0, todos = usos.find((x) => x.uid === '*')?.n || 0;
+  if (mio >= tope) return json({ error: 'cupo_usuario', tope, quedan: 0 }, 429);
+  if (todos >= global) return json({ error: 'cupo_global' }, 429);
+  const sistema = String(d.sistema || '').slice(0, 14000);
+  const hist = (Array.isArray(d.hist) ? d.hist : []).slice(-12).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content || '').slice(0, 4000) }));
+  if (!hist.length || hist[hist.length - 1].role !== 'user') return json({ error: 'sin pregunta' }, 400);
+  await env.DB.batch([u.id, '*'].map((k) => env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, 1) ON CONFLICT(uid, dia) DO UPDATE SET n = n + 1').bind(k, dia)));
+  const entrada = { messages: [{ role: 'system', content: sistema }, ...hist], max_tokens: 700, temperature: 0.9, chat_template_kwargs: { enable_thinking: false } };
+  let r;
+  try { r = env.AI ? await env.AI.run(MODELO, entrada) : await falsoCerebro(env, entrada); }
+  catch (e) {
+    const m = String(e && e.message || e);
+    if (/4006|daily free allocation|neurons/i.test(m)) return json({ error: 'cupo_global' }, 429);
+    if (/chat_template_kwargs|unexpected|invalid/i.test(m)) { delete entrada.chat_template_kwargs; try { r = await env.AI.run(MODELO, entrada); } catch (e2) { return json({ error: 'cerebro', detalle: String(e2.message || e2).slice(0, 200) }, 502); } }
+    else return json({ error: 'cerebro', detalle: m.slice(0, 200) }, 502);
+  }
+  const txt = typeof r === 'string' ? r : (r?.response ?? r?.choices?.[0]?.message?.content ?? '');
+  if (!String(txt).trim()) return json({ error: 'cerebro', detalle: 'respuesta vacía' }, 502);
+  return json({ reply: String(txt), quedan: Math.max(0, tope - mio - 1), tope });
+}
+
+// Solo para las pruebas en local (sin el enlace AI no hay cerebro): nunca se usa en Cloudflare, donde AI siempre existe
+async function falsoCerebro(env, entrada) {
+  if (env.PRUEBAS !== '1') throw new Error('sin cerebro');
+  return { response: '[contenta] Hola desde el cerebro de prueba. Sistema: ' + entrada.messages[0].content.length + ' letras.' };
+}
+
+/* ---------- administrador ---------- */
+async function adminEntrar(env, req) {
+  const ip = ipDe(req);
+  if (!env.ADMIN_KEY || String(env.ADMIN_KEY).length < 20) return json({ error: 'Falta poner ADMIN_KEY (20 caracteres o más) en Cloudflare → mia-app → Settings → Variables and Secrets.' }, 503);
+  if (await frenado(env, 'adm:' + ip, 5, 900) || await frenado(env, 'adm:*', 30, 3600)) return json({ error: 'Demasiados intentos. Espera 15 minutos.' }, 429);
+  const d = await leerJSON(req, 2000), k = String(d.clave || '');
+  if (k.length > 300 || !(await iguales(k, env.ADMIN_KEY))) { await apuntarIntento(env, 'adm:' + ip); await apuntarIntento(env, 'adm:*'); return json({ error: 'Clave incorrecta.' }, 401); }
+  const tok = azar(32);
+  await env.DB.batch([env.DB.prepare('INSERT INTO adm_ses(h, exp) VALUES(?, ?)').bind(await sha(tok), ahora() + SES_ADMIN),
+    env.DB.prepare('DELETE FROM adm_ses WHERE exp < ?').bind(ahora())]);
+  await registrarAdmin(env, 'entrada al panel');
+  return json({ ok: 1 }, 200, { 'Set-Cookie': galleta(CK_ADMIN, tok, SES_ADMIN, true) });
+}
+async function adminSalir(env, req) {
+  const tok = galletas(req)[CK_ADMIN];
+  if (tok && /^[0-9a-f]{64}$/.test(tok)) await env.DB.prepare('DELETE FROM adm_ses WHERE h = ?').bind(await sha(tok)).run();
+  return json({ ok: 1 }, 200, { 'Set-Cookie': galleta(CK_ADMIN, '', 0, true) });
+}
+async function adminApi(env, req, url) {
+  const p = url.pathname.slice('/api/admin/'.length), q = url.searchParams;
+  if (req.method === 'GET' && p === 'resumen') {
+    const dia = hoy(), [us, act, cv, uso, aj, reg] = await Promise.all([
+      env.DB.prepare('SELECT COUNT(*) AS n FROM usuarios').first(),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM usuarios WHERE visto > ?').bind(ahora() - DIA_SEG).first(),
+      env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(n), 0) AS m FROM convs').first(),
+      env.DB.prepare("SELECT n FROM uso WHERE uid = '*' AND dia = ?").bind(dia).first(),
+      ajustes(env),
+      env.DB.prepare('SELECT t, accion FROM adm_registro ORDER BY t DESC LIMIT 15').all()]);
+    return json({ usuarios: us.n, activos_hoy: act.n, conversaciones: cv.n, mensajes: cv.m, cerebro_hoy: uso?.n || 0, ajustes: aj, registro: reg.results });
+  }
+  if (req.method === 'GET' && p === 'usuarios') {
+    const b = '%' + String(q.get('q') || '').toLowerCase().replace(/[%_]/g, '') + '%';
+    const r = await env.DB.prepare(`SELECT u.id, u.email, u.nombre, u.plan, u.bloqueado, u.creado, u.visto,
+        (SELECT COUNT(*) FROM convs c WHERE c.uid = u.id) AS convs, (SELECT n FROM uso WHERE uid = u.id AND dia = ?) AS hoy
+        FROM usuarios u WHERE lower(u.email) LIKE ? OR lower(u.nombre) LIKE ? ORDER BY u.visto DESC LIMIT 200`).bind(hoy(), b, b).all();
+    return json({ usuarios: r.results });
+  }
+  if (req.method === 'GET' && p === 'usuario') {
+    const id = String(q.get('id') || '');
+    const u = await env.DB.prepare('SELECT id, email, nombre, plan, bloqueado, creado, visto FROM usuarios WHERE id = ?').bind(id).first();
+    if (!u) return json({ error: 'no existe' }, 404);
+    const kv = (await env.DB.prepare("SELECT k, v, t FROM kv WHERE uid = ? AND k <> 'conex_cifradas'").bind(id).all()).results;
+    const convs = (await env.DB.prepare('SELECT conv, fuente, n, ts FROM convs WHERE uid = ? ORDER BY ts DESC LIMIT 500').bind(id).all()).results;
+    await registrarAdmin(env, 'vio la ficha de ' + u.email);
+    return json({ usuario: u, kv, convs });
+  }
+  if (req.method === 'GET' && p === 'conv') {
+    const r = await env.DB.prepare('SELECT conv, fuente, datos FROM convs WHERE uid = ? AND conv = ?').bind(String(q.get('id') || ''), String(q.get('conv') || '')).first();
+    if (!r) return json({ error: 'no existe' }, 404);
+    await registrarAdmin(env, 'leyó una conversación (' + r.conv.slice(0, 40) + ')');
+    return json(r);
+  }
+  if (req.method === 'POST' && p === 'usuario') {
+    const d = await leerJSON(req, 2000), id = String(d.id || '');
+    if (d.plan && /^(prueba|gratis|plus)$/.test(d.plan)) await env.DB.prepare('UPDATE usuarios SET plan = ? WHERE id = ?').bind(d.plan, id).run();
+    if ('bloqueado' in d) await env.DB.batch([env.DB.prepare('UPDATE usuarios SET bloqueado = ? WHERE id = ?').bind(d.bloqueado ? 1 : 0, id)]
+      .concat(d.bloqueado ? [env.DB.prepare('DELETE FROM sesiones WHERE uid = ?').bind(id)] : []));
+    await registrarAdmin(env, 'cambió el usuario ' + id + ': ' + JSON.stringify({ plan: d.plan, bloqueado: d.bloqueado }));
+    return json({ ok: 1 });
+  }
+  if (req.method === 'POST' && p === 'ajustes') {
+    const d = await leerJSON(req, 2000), ps = [];
+    Object.keys(AJUSTES_DEF).forEach((k) => {
+      if (!(k in d)) return;
+      const v = k === 'registro' ? (d[k] ? '1' : '0') : String(Math.max(0, Math.min(100000, parseInt(d[k], 10) || 0)));
+      ps.push(env.DB.prepare('INSERT INTO ajustes(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, v));
+    });
+    if (ps.length) await env.DB.batch(ps);
+    await registrarAdmin(env, 'cambió ajustes: ' + JSON.stringify(d).slice(0, 150));
+    return json({ ok: 1, ajustes: await ajustes(env) });
+  }
+  return json({ error: 'no existe' }, 404);
+}
+
+const ENTRAR_ADMIN = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>M.I.A. · administración</title><style nonce="{{N}}">body{font-family:system-ui,sans-serif;background:#0f1117;color:#e9ecf3;display:grid;place-items:center;min-height:100vh;margin:0}
+form{background:#171a23;padding:28px;border-radius:14px;width:min(360px,90vw)}input,button{width:100%;box-sizing:border-box;padding:12px;margin-top:10px;border-radius:9px;border:1px solid #2c3242;background:#0f1117;color:inherit;font-size:16px}
+button{background:#5b8cff;border:0;font-weight:600;cursor:pointer}#e{color:#ff8a7a;min-height:1.2em;margin-top:8px}</style></head>
+<body><form id="f"><h2>🔐 Administración</h2><input type="password" id="k" placeholder="Clave de administrador" autocomplete="current-password" required><button>Entrar</button><div id="e"></div></form>
+<script nonce="{{N}}">document.getElementById('f').onsubmit=async function(ev){ev.preventDefault();var e=document.getElementById('e');e.textContent='';
+var r=await fetch('/api/admin/entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave:document.getElementById('k').value})});
+if(r.ok)location.reload();else{var d=await r.json().catch(function(){return{}});e.textContent=d.error||'No se pudo entrar.'}}</script></body></html>`;
+
+function paginaAdmin(html) {
+  const n = azar(16);
+  return new Response(html.replaceAll('{{N}}', n), { headers: {
+    'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff', 'Strict-Transport-Security': 'max-age=31536000',
+    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${n}'; style-src 'nonce-${n}'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` } });
+}
+
+/* ---------- entrada ---------- */
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url), p = url.pathname, m = req.method;
+    try {
+      if (p === '/admin' || p === '/admin/') { await preparar(env); return paginaAdmin((await esAdmin(env, req)) ? ADMIN_HTML : ENTRAR_ADMIN); }
+      if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
+      // contra peticiones desde otras webs: lo que cambia algo tiene que venir de aquí mismo
+      if (m !== 'GET' && m !== 'HEAD') { const o = req.headers.get('Origin'); if (!o || o !== url.origin) return json({ error: 'origen' }, 403); }
+      await preparar(env);
+      if (p === '/api/estado' && m === 'GET') { const aj = await ajustes(env); return json({ registro: aj.registro === '1', google: !!env.GOOGLE_CLIENT_ID }); }
+      if (p === '/api/registro' && m === 'POST') return await registro(env, req);
+      if (p === '/api/entrar' && m === 'POST') return await entrar(env, req);
+      if (p === '/api/salir' && m === 'POST') return await salir(env, req);
+      if (p === '/api/admin/entrar' && m === 'POST') return await adminEntrar(env, req);
+      if (p === '/api/admin/salir' && m === 'POST') return await adminSalir(env, req);
+      if (p.startsWith('/api/admin/')) { if (!(await esAdmin(env, req))) return json({ error: 'sin permiso' }, 401); return await adminApi(env, req, url); }
+      const u = await quienEs(env, req);
+      if (!u) return json({ error: 'sin sesión' }, 401);
+      if (p === '/api/yo' && m === 'GET') { const aj = await ajustes(env), us = await env.DB.prepare('SELECT n FROM uso WHERE uid = ? AND dia = ?').bind(u.id, hoy()).first();
+        const tope = parseInt(u.plan === 'plus' ? aj.plus_dia : aj.prueba_dia, 10) || 0;
+        return json({ uid: u.id, ...datosPublicos(u), cerebro: { tope, usadas: us?.n || 0 } }); }
+      if (p === '/api/sync' && m === 'GET') return await bajar(env, url, u);
+      if (p === '/api/sync' && m === 'POST') return await subir(env, req, u);
+      if (p === '/api/pensar' && m === 'POST') return await pensar(env, req, u);
+      if (p === '/api/borrar-memoria' && m === 'POST') return await borrarMemoria(env, u);
+      if (p === '/api/borrar-cuenta' && m === 'POST') return await borrarCuenta(env, req, u);
+      if (p === '/api/nombre' && m === 'POST') { const d = await leerJSON(req, 2000); await env.DB.prepare('UPDATE usuarios SET nombre = ? WHERE id = ?').bind(String(d.nombre || '').replace(/[<>"]/g, '').trim().slice(0, 40), u.id).run(); return json({ ok: 1 }); }
+      return json({ error: 'no existe' }, 404);
+    } catch (e) {
+      if (e && e.st) return json({ error: e.message }, e.st);
+      console.error('error', p, e && e.stack || e);
+      return json({ error: 'Error del servidor. Inténtalo otra vez.' }, 500);
+    }
+  }
+};

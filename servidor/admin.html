@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>M.I.A. · administración</title>
+<style nonce="{{N}}">
+:root{--f:#0f1117;--c:#171a23;--b:#2c3242;--t:#e9ecf3;--s:#9aa3b5;--a:#5b8cff;--ok:#5fd39a;--w:#e5c35a;--m:#ff7a6b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--f);color:var(--t)}
+header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--b);position:sticky;top:0;background:var(--f);z-index:2}
+header h1{font-size:18px;margin:0;flex:1}nav{display:flex;gap:6px;padding:10px 18px;flex-wrap:wrap}
+button{background:var(--c);color:var(--t);border:1px solid var(--b);border-radius:9px;padding:8px 13px;font-size:14px;cursor:pointer}
+button.on,button.pri{background:var(--a);border-color:var(--a);color:#fff}main{padding:8px 18px 40px;max-width:1100px}
+.cajas{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.caja{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px}
+.caja b{display:block;font-size:26px;margin-top:4px}.peq{color:var(--s);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--b);vertical-align:top}
+tr.fila{cursor:pointer}tr.fila:hover{background:var(--c)}input,select{background:var(--f);color:var(--t);border:1px solid var(--b);border-radius:8px;padding:8px;font-size:14px}
+.msg{padding:8px 11px;border-radius:10px;margin:6px 0;max-width:85%;white-space:pre-wrap;word-wrap:break-word}.msg.user{background:#24324f;margin-left:auto}.msg.assistant{background:var(--c)}
+.barra{height:10px;background:var(--b);border-radius:6px;overflow:hidden;margin-top:6px}.barra i{display:block;height:100%;background:var(--ok)}
+pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font-size:13px}.oculto{display:none}.ancho{width:min(380px,100%)}.sep{margin-top:14px}.arriba{margin-top:0}
+</style></head>
+<body>
+<header><h1>🔐 M.I.A. · administración</h1><span class="peq" id="hora"></span><button id="salir">Salir</button></header>
+<nav><button data-v="resumen" class="on">Resumen</button><button data-v="usuarios">Usuarios</button><button data-v="ajustes">Ajustes</button></nav>
+<main>
+ <section id="v-resumen"></section>
+ <section id="v-usuarios" class="oculto">
+  <input id="buscar" class="ancho" placeholder="Buscar por correo o nombre"> <button id="bbuscar">Buscar</button>
+  <div id="lista" class="sep"></div><div id="ficha" class="sep"></div>
+ </section>
+ <section id="v-ajustes" class="oculto"></section>
+</main>
+<script nonce="{{N}}">
+(function(){
+'use strict';
+function $(i){return document.getElementById(i)}
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fecha(t){if(!t)return '—';var d=new Date(t*1000);return d.toLocaleDateString('es-ES')+' '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}
+function api(p,cuerpo){return fetch('/api/admin/'+p,cuerpo?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)}:{}).then(function(r){if(r.status===401){location.reload();throw new Error('sesión')}return r.json()})}
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.classList.toggle('on',x===b)});
+ ['resumen','usuarios','ajustes'].forEach(function(v){$('v-'+v).classList.toggle('oculto',v!==b.dataset.v)});({resumen:resumen,usuarios:usuarios,ajustes:verAjustes})[b.dataset.v]()}});
+$('salir').onclick=function(){fetch('/api/admin/salir',{method:'POST'}).then(function(){location.reload()})};
+setInterval(function(){$('hora').textContent=new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})},1000);
+
+function resumen(){api('resumen').then(function(d){var a=d.ajustes,pc=Math.min(100,Math.round(100*d.cerebro_hoy/Math.max(1,+a.tope_global)));
+ $('v-resumen').innerHTML='<div class="cajas">'+
+  caja('Usuarios',d.usuarios)+caja('Activos (24 h)',d.activos_hoy)+caja('Conversaciones',d.conversaciones)+caja('Mensajes',d.mensajes)+
+  '<div class="caja">Cerebro de M.I.A. hoy<b>'+d.cerebro_hoy+' / '+esc(a.tope_global)+'</b><div class="barra"><i id="bar"></i></div><span class="peq">Se reinicia a la 01:00 (hora de España)</span></div></div>'+
+  '<h3>Lo último que se ha hecho en este panel</h3><table>'+(d.registro.map(function(r){return '<tr><td class="peq">'+fecha(r.t)+'</td><td>'+esc(r.accion)+'</td></tr>'}).join('')||'<tr><td class="peq">Nada todavía.</td></tr>')+'</table>';
+ var b=$('bar');b.style.width=pc+'%';b.style.background=pc>80?'var(--m)':pc>50?'var(--w)':'var(--ok)';   // la política de seguridad no deja estilos escritos en el HTML: se ponen desde aquí
+})}
+function caja(t,n){return '<div class="caja">'+esc(t)+'<b>'+esc(n)+'</b></div>'}
+
+function usuarios(){api('usuarios?q='+encodeURIComponent($('buscar').value||'')).then(function(d){
+ $('lista').innerHTML='<table><tr><th>Correo</th><th>Nombre</th><th>Plan</th><th>Conv.</th><th>Hoy</th><th>Último uso</th></tr>'+d.usuarios.map(function(u){
+  return '<tr class="fila" data-id="'+esc(u.id)+'"><td>'+esc(u.email)+(u.bloqueado?' ⛔':'')+'</td><td>'+esc(u.nombre)+'</td><td>'+esc(u.plan)+'</td><td>'+u.convs+'</td><td>'+(u.hoy||0)+'</td><td class="peq">'+fecha(u.visto)+'</td></tr>'}).join('')+'</table>'+(d.usuarios.length?'':'<p class="peq">No hay usuarios todavía.</p>');
+ document.querySelectorAll('tr.fila').forEach(function(tr){tr.onclick=function(){ficha(tr.dataset.id)}})})}
+$('bbuscar').onclick=usuarios;$('buscar').onkeydown=function(e){if(e.key==='Enter')usuarios()};
+
+function ficha(id){api('usuario?id='+encodeURIComponent(id)).then(function(d){var u=d.usuario,kv={};d.kv.forEach(function(x){try{kv[x.k]=JSON.parse(x.v)}catch(e){kv[x.k]=x.v}});
+ var hechos=(kv.hechos||[]).map(function(h){return '<li>'+esc(h)+'</li>'}).join('');
+ $('ficha').innerHTML='<div class="caja"><h3 class="arriba">'+esc(u.email)+' · '+esc(u.nombre||'sin nombre')+'</h3>'+
+  '<div class="peq">Alta: '+fecha(u.creado)+' · último uso: '+fecha(u.visto)+'</div><p>Plan <select id="plan"><option>prueba</option><option>gratis</option><option>plus</option></select> '+
+  '<button id="bloq">'+(u.bloqueado?'Desbloquear':'Bloquear')+'</button></p>'+
+  '<h4>Lo que M.I.A. sabe de esta persona</h4><ul>'+(hechos||'<li class="peq">Nada todavía.</li>')+'</ul>'+(kv.ficha?'<pre>'+esc(kv.ficha)+'</pre>':'')+
+  '<h4>Conversaciones ('+d.convs.length+')</h4><table>'+d.convs.map(function(c){return '<tr class="fila" data-c="'+esc(c.conv)+'"><td>'+esc(c.conv)+'</td><td>'+esc(c.fuente)+'</td><td>'+c.n+' mensajes</td><td class="peq">'+fecha(c.ts)+'</td></tr>'}).join('')+'</table><div id="conv"></div></div>';
+ $('plan').value=u.plan;$('plan').onchange=function(){api('usuario',{id:id,plan:this.value})};
+ $('bloq').onclick=function(){api('usuario',{id:id,bloqueado:!u.bloqueado}).then(function(){ficha(id);usuarios()})};
+ document.querySelectorAll('#ficha tr.fila').forEach(function(tr){tr.onclick=function(){verConv(id,tr.dataset.c)}})})}
+function verConv(id,conv){api('conv?id='+encodeURIComponent(id)+'&conv='+encodeURIComponent(conv)).then(function(d){var ms=[];try{ms=JSON.parse(d.datos)}catch(e){}
+ $('conv').innerHTML='<h4>'+esc(conv)+'</h4>'+ms.map(function(m){return '<div class="msg '+(m.r==='user'?'user':'assistant')+'"><span class="peq">'+fecha(m.s)+'</span><br>'+esc(m.t)+'</div>'}).join('');
+ $('conv').scrollIntoView({behavior:'smooth'})})}
+
+function verAjustes(){api('resumen').then(function(d){var a=d.ajustes;
+ $('v-ajustes').innerHTML='<div class="caja"><h3 class="arriba">Cerebro de M.I.A. (Gemma 4 en tu Cloudflare)</h3>'+
+  '<p>Respuestas al día por persona en <b>prueba</b>: <input id="a1" type="number" min="0" value="'+esc(a.prueba_dia)+'"></p>'+
+  '<p>Respuestas al día por persona en <b>plus</b>: <input id="a2" type="number" min="0" value="'+esc(a.plus_dia)+'"></p>'+
+  '<p>Tope total al día (todas las personas juntas): <input id="a3" type="number" min="0" value="'+esc(a.tope_global)+'"></p>'+
+  '<p class="peq">Las 10.000 neuronas gratis al día dan para unas 150–300 respuestas en total. Si se acaban, cada persona sigue con sus propios cerebros o con Mini Pony.</p>'+
+  '<p><label><input id="a4" type="checkbox"'+(a.registro==='1'?' checked':'')+'> Se pueden crear cuentas nuevas</label></p><button class="pri" id="ag">Guardar</button> <span id="agr" class="peq"></span></div>';
+ $('ag').onclick=function(){api('ajustes',{prueba_dia:$('a1').value,plus_dia:$('a2').value,tope_global:$('a3').value,registro:$('a4').checked}).then(function(){$('agr').textContent='✓ Guardado'})}})}
+resumen();
+})();
+</script>
+</body></html>

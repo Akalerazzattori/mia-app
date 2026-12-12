@@ -34,13 +34,24 @@ details summary{cursor:pointer;color:#5eebff}
 </head>
 <body>
 <main>
-<a class="vuelta" href="./">← Volver a Mía</a>
+<a class="vuelta" href="./">← Volver a M.I.A.</a>
 <h1>Ajustes</h1>
-<div class="peq">Todo lo que ves aquí se guarda <b>solo en este aparato</b>. Mía no tiene servidor: ni Marc ni nadie puede ver tus claves, tu memoria ni tus conversaciones.</div>
+<div class="peq">Lo que ves aquí se guarda en <b>tu cuenta</b> y en tus aparatos: M.I.A. es la misma en el móvil y en el ordenador.</div>
+
+<div class="sec" id="s-cuenta">
+ <h2>👤 Tu cuenta</h2>
+ <div id="cuentaInfo" class="res"></div>
+ <div class="fila"><button id="sincro">Sincronizar ahora</button><button id="salir">Cerrar sesión en este aparato</button></div>
+ <details><summary>Borrar mi cuenta</summary>
+  <div class="peq">Se borran para siempre tu cuenta, tu memoria y tus conversaciones de M.I.A. en el servidor y en este aparato. Escribe tu contraseña para confirmarlo.</div>
+  <div class="fila"><input type="password" id="passBorrar" autocomplete="current-password" placeholder="Tu contraseña" style="flex:1"><button class="rojo" id="borrarCuenta">Borrar mi cuenta</button></div>
+  <div class="res" id="borrarRes"></div>
+ </details>
+</div>
 
 <div class="sec" id="s-cerebros">
  <h2>🧠 Conecta tus cerebros</h2>
- <div class="peq">Cuantos más conectes, más tiempo aguanta Mía al día. Pony elige solo el mejor que tengas libre. Si no hay ninguno, contesta Mini Pony (sabe menos, pero nunca se queda callada).<br><b>Ojo:</b> cuando contesta un cerebro de fuera, tu pregunta va a esa empresa.</div>
+ <div class="peq">Tu cuenta trae el <b>cerebro de M.I.A.</b> con unas respuestas al día. Si conectas tus propios cerebros (gratis), M.I.A. aguanta mucho más. Pony reparte: lo fácil a uno rápido, lo difícil al mejor que tengas libre. Si todos se agotan, contesta Mini Pony: nunca se queda callada.<br>Tus claves viajan a tus otros aparatos <b>cifradas con tu contraseña</b>: el servidor de M.I.A. no puede leerlas. Cuando contesta un cerebro, tu pregunta va a esa empresa.</div>
  <div id="cerebros"></div>
  <div class="fila"><button id="probarTodos">Probar todos</button></div>
  <div class="res" id="probarRes"></div>
@@ -74,37 +85,31 @@ details summary{cursor:pointer;color:#5eebff}
  <h2>🗂 Memoria</h2>
  <div id="memInfo" class="peq"></div>
  <h3 style="font-size:16px;margin:12px 0 4px">Traer tus conversaciones de ChatGPT o Claude</h3>
- <div class="peq">Pide la exportación de tus datos en ChatGPT o en Claude (te llega un .zip por correo) y elígelo aquí. Se lee en este aparato y no se sube a ningún sitio.</div>
+ <div class="peq">Pide la exportación de tus datos en ChatGPT o en Claude (te llega un .zip por correo) y elígelo aquí. Se lee en este aparato y se guarda en tu cuenta, para que M.I.A. lo recuerde también en tus otros aparatos.</div>
  <div class="fila"><input type="file" id="zip" accept=".zip,.json,.txt,.md"></div>
  <div class="res" id="zipRes"></div>
- <label class="sw"><input type="checkbox" id="nube"><span><b>Usar mis recuerdos con los cerebros de la nube.</b> <span class="peq">Apagado (recomendado): tus conversaciones pasadas nunca salen del aparato; si preguntas «¿te acuerdas de…?», Mía te lee lo que encuentra aquí mismo. Encendido: Mía envía 2–4 trozos relacionados (con claves y contraseñas tapadas) al cerebro que conteste, y responde mejor; esa empresa los verá.</span></span></label>
- <div class="fila"><button class="rojo" id="borrar">Borrar toda mi memoria de este aparato</button></div>
+ <label class="sw"><input type="checkbox" id="nube"><span><b>Usar mis recuerdos al contestar.</b> <span class="peq">Encendido (recomendado): M.I.A. pasa al cerebro que conteste 2–4 trozos de tus conversaciones pasadas que tengan que ver (con claves y contraseñas tapadas) y te responde como alguien que te conoce. Apagado: tus conversaciones pasadas no se envían a ningún cerebro; si preguntas «¿te acuerdas de…?», te lee lo que encuentra.</span></span></label>
+ <div class="fila"><button class="rojo" id="borrar">Borrar toda mi memoria</button></div>
 </div>
 
 <div class="sec">
- <h2>💾 Copia de seguridad</h2>
- <div class="peq">Guarda una copia de tu Mía (memoria, lo que sabe de ti, preferencias…) en un archivo. Sirve para pasarla a otro aparato o por si el navegador borra datos. Guárdala en un sitio tuyo.</div>
+ <h2>💾 Descargar mis datos</h2>
+ <div class="peq">Tu memoria ya está a salvo en tu cuenta. Aquí puedes descargar una copia en un archivo (es tu derecho) o volver a cargarla.</div>
  <label class="sw"><input type="checkbox" id="conClaves"><span>Incluir mis conexiones (claves). <span class="peq">Quien tenga el archivo podrá usar tus cerebros.</span></span></label>
- <div class="fila"><button id="exportar" class="pri">Descargar copia</button><label class="bt">Restaurar copia<input type="file" id="restaurar" accept=".json" style="display:none"></label></div>
+ <div class="fila"><button id="exportar" class="pri">Descargar mis datos</button><label class="bt">Cargar una copia<input type="file" id="restaurar" accept=".json" style="display:none"></label></div>
  <div class="res" id="copiaRes"></div>
 </div>
 
 <div class="sec">
- <h2>🤫 Privacidad: qué sale de este aparato</h2>
+ <h2>🔒 Privacidad</h2>
  <ul style="padding-left:20px;margin:4px 0" class="peq">
-  <li><b>Nunca sale:</b> tu memoria, lo que Mía sabe de ti, tus claves, tus copias.</li>
-  <li><b>Sale tu pregunta</b> (y tu nombre y lo que sabe de ti, para que te conteste bien) hacia el cerebro que conteste: Google, Groq, OpenRouter o Pollinations.</li>
-  <li><b>Tu voz:</b> la convierte en texto el propio teléfono o navegador (en iPhone, Apple; en Chrome, Google).</li>
-  <li><b>El tiempo y Wikipedia:</b> solo se envía la ciudad o el tema.</li>
-  <li><b>Botón 🤫 Pensamiento local:</b> contesta solo Mini Pony y no se pregunta a ningún cerebro de fuera.</li>
+  <li><b>Tu cuenta</b> guarda tu memoria y tus conversaciones en los servidores de M.I.A. (Cloudflare) para que estén en todos tus aparatos. Las protegemos y no las vendemos. El personal autorizado de M.I.A. puede revisarlas para dar soporte, mantener la seguridad y mejorar el servicio.</li>
+  <li><b>Tus claves de cerebros</b> van cifradas con tu contraseña: nadie de M.I.A. las puede leer.</li>
+  <li><b>Al contestar</b>, tu pregunta (con tu nombre y lo que M.I.A. sabe de ti) va a la empresa del cerebro que conteste: M.I.A. (Cloudflare), Google, Groq, OpenRouter o Pollinations.</li>
+  <li><b>Tu voz</b> la convierte en texto tu propio teléfono o navegador (en iPhone, Apple; en Chrome, Google).</li>
+  <li><b>🔒 Modo privado</b> (botón de la cara): contesta solo Mini Pony, no se pregunta a ningún cerebro de fuera y esa conversación se queda en este aparato, sin subirse a tu cuenta.</li>
  </ul>
-</div>
-
-<div class="sec">
- <h2>🏠 Mi ordenador de casa (opcional)</h2>
- <div class="peq">Si tienes Mía instalada en un ordenador de casa (como el Fujitsu), pon aquí su dirección para abrirla con un toque. Esa Mía tiene su propia memoria.</div>
- <div class="fila"><input type="text" id="casa" placeholder="https://mi-ordenador.tu-red.ts.net" style="flex:1"><button id="gCasa">Guardar</button></div>
- <div class="fila"><a class="bt" id="abrirCasa" href="#" style="display:none">Abrir la Mía de casa</a></div>
+ <div class="peq">Más detalle en la <a href="privacidad.html">Política de privacidad</a> y los <a href="terminos.html">Términos de uso</a>.</div>
 </div>
 <div class="peq" id="ver" style="text-align:center"></div>
 </main>
@@ -112,6 +117,7 @@ details summary{cursor:pointer;color:#5eebff}
 <script src="conexiones.js"></script>
 <script src="pony.js"></script>
 <script src="importar.js"></script>
+<script src="cuenta.js"></script>
 <script>
 (function () {
 'use strict';
@@ -122,8 +128,10 @@ var VUELTA = location.origin + location.pathname;
 /* ---------- cerebros ---------- */
 function pintarCerebros() {
   var h = '';
-  CONEX.LISTA.forEach(function (p) {
+  ['mia'].concat(CONEX.LISTA).forEach(function (p) {
     var I = CONEX.INFO[p], on = CONEX.activo(p);
+    if (p === 'mia') { var c = CUENTA.cerebro(); h += '<div class="cere"><b>' + esc(I.nombre) + '</b> ' + (on ? '<span class="ok">✓ incluido</span>' : '<span class="av">sin respuestas hoy</span>') +
+      '<div class="peq">' + esc(I.nota) + (c ? ' Hoy: ' + c.usadas + ' de ' + c.tope + '.' : '') + '</div>' + (on ? '<div class="fila"><button data-probar="mia">Probar</button></div>' : '') + '<div class="res" id="r_mia"></div></div>'; return; }
     h += '<div class="cere"><b>' + esc(I.nombre) + '</b> ' + (on ? '<span class="ok">✓ conectado</span>' : '<span class="peq">sin conectar</span>') + '<div class="peq">' + esc(I.nota) + '</div>';
     if (p === 'openrouter') h += on ? '' : '<div class="fila"><button class="pri" data-or="1">Conectar con un clic</button></div><div class="peq">Te lleva a OpenRouter: entra o crea tu cuenta (gratis, sin tarjeta), pulsa «Authorize» y vuelves aquí ya conectada.</div>';
     if (p === 'gemini' && !on) h += '<details><summary>Conectar paso a paso (2 minutos)</summary><ol>' +
@@ -148,7 +156,7 @@ $('cerebros').addEventListener('click', function (ev) {
   var b = ev.target.closest('button'); if (!b) return;
   if (b.dataset.or) { b.textContent = 'Abriendo OpenRouter…'; CONEX.orEmpezar(VUELTA).catch(function (e) { $('r_openrouter').textContent = '✗ ' + e.message; }); }
   if (b.dataset.guardar) { var v = $('k_' + b.dataset.guardar).value.trim(); if (!v) return; CONEX.poner(b.dataset.guardar, v); pintarCerebros(); probar(b.dataset.guardar); }
-  if (b.dataset.quitar) { if (confirm('¿Desconectar ' + CONEX.INFO[b.dataset.quitar].nombre + '? Se borra su clave de este aparato.')) { CONEX.poner(b.dataset.quitar, ''); pintarCerebros(); pintarEstado(); } }
+  if (b.dataset.quitar) { if (confirm('¿Desconectar ' + CONEX.INFO[b.dataset.quitar].nombre + '? Se borra su clave de tu cuenta y de tus aparatos.')) { CONEX.poner(b.dataset.quitar, ''); pintarCerebros(); pintarEstado(); } }
   if (b.dataset.probar) probar(b.dataset.probar);
 });
 $('cerebros').addEventListener('change', function (ev) { if (ev.target.dataset.poll) { CONEX.poner('pollinations', ev.target.checked); pintarCerebros(); pintarEstado(); } });
@@ -202,9 +210,9 @@ $('reflex').onclick = function () { PONY.reflexionar(true).then(pintarTu); };
 function pintarMem() {
   MEM.contar().then(function (c) {
     var f = c.fuentes, partes = Object.keys(f).map(function (k) { return ({ mia: 'con Mía', chatgpt: 'de ChatGPT', claude: 'de Claude', texto: 'de textos' }[k] || k) + ': ' + f[k]; });
-    $('memInfo').textContent = c.total + ' mensajes guardados en este aparato' + (partes.length ? ' (' + partes.join(' · ') + ')' : '') + (MEM.modo() !== 'idb' ? ' · ⚠ este navegador no deja guardar conversaciones largas' : '');
+    $('memInfo').textContent = c.total + ' mensajes en tu memoria' + (partes.length ? ' (' + partes.join(' · ') + ')' : '') + (MEM.modo() !== 'idb' ? ' · ⚠ este navegador no deja guardar conversaciones largas' : '');
   });
-  $('nube').checked = !!MEM.get('recuerdos_nube', false);
+  $('nube').checked = MEM.get('recuerdos_nube', true) !== false;
 }
 $('nube').onchange = function () { MEM.set('recuerdos_nube', this.checked); };
 $('zip').onchange = function () {
@@ -215,9 +223,10 @@ $('zip').onchange = function () {
     .catch(function (e) { $('zipRes').textContent = '✗ ' + ((e && e.message) || e); });
 };
 $('borrar').onclick = function () {
-  if (!confirm('¿Borrar TODA la memoria de Mía en este aparato (conversaciones, lo que sabe de ti, preferencias y conexiones)? No se puede deshacer.')) return;
-  if (!confirm('¿Seguro? Si quieres, antes descarga una copia de seguridad.')) return;
-  MEM.borrarTodo().then(function () { location.reload(); });
+  if (!confirm('¿Borrar TODA tu memoria de M.I.A. (conversaciones, lo que sabe de ti y preferencias) en tu cuenta y en todos tus aparatos? Tus conexiones a cerebros se quedan. No se puede deshacer.')) return;
+  if (!confirm('¿Seguro? Si quieres, antes descarga tus datos.')) return;
+  var cx = CONEX.exportar();
+  CUENTA.borrarMemoria().then(function () { return MEM.borrarTodo(); }).then(function () { CONEX.importar(cx, true); location.reload(); }, function (e) { alert('No se ha podido: ' + e.message); });
 };
 
 /* ---------- copia ---------- */
@@ -235,12 +244,24 @@ $('restaurar').onchange = function () {
     .catch(function (e) { $('copiaRes').textContent = '✗ ' + ((e && e.message) || e); });
 };
 
-/* ---------- casa ---------- */
-function pintarCasa() { var u = MEM.get('casa_url', ''); $('casa').value = u; $('abrirCasa').style.display = u ? '' : 'none'; $('abrirCasa').href = u || '#'; }
-$('gCasa').onclick = function () { var u = $('casa').value.trim(); if (u && !/^https?:\/\//.test(u)) u = 'https://' + u; MEM.set('casa_url', u); pintarCasa(); };
+/* ---------- cuenta ---------- */
+function pintarCuenta() {
+  var d = CUENTA.datos(), c = CUENTA.cerebro(), u = CUENTA.ultima();
+  if (!d) { $('cuentaInfo').textContent = 'Sin conexión: M.I.A. funciona con lo que hay en este aparato y subirá los cambios al volver internet.'; return; }
+  $('cuentaInfo').textContent = d.email + (d.nombre ? ' · ' + d.nombre : '') + '\nPlan: ' + ({ prueba: 'prueba', gratis: 'gratis', plus: 'Plus' }[d.plan] || d.plan) +
+    (c ? ' · cerebro de M.I.A. hoy: ' + c.usadas + ' de ' + c.tope : '') +
+    '\nÚltima sincronización: ' + (u.t ? new Date(u.t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : 'todavía no') + (u.error ? ' · ⚠ ' + u.error : ' ✓');
+}
+$('sincro').onclick = function () { this.textContent = 'Sincronizando…'; var b = this; CUENTA.sincronizar().then(function () { b.textContent = 'Sincronizar ahora'; pintarTodo(); }); };
+$('salir').onclick = function () { if (confirm('¿Cerrar sesión? Tu memoria se queda en tu cuenta y se borra de este aparato.')) CUENTA.salir(); };
+$('borrarCuenta').onclick = function () {
+  var p = $('passBorrar').value; if (!p) { $('borrarRes').textContent = 'Escribe tu contraseña.'; return; }
+  if (!confirm('Última pregunta: ¿borrar tu cuenta de M.I.A. para siempre?')) return;
+  CUENTA.borrarCuenta(p).then(function () { location.replace('entrar.html'); }, function (e) { $('borrarRes').textContent = '✗ ' + e.message; });
+};
 
-function pintarTodo() { pintarCerebros(); pintarEstado(); pintarTu(); pintarMem(); pintarCasa(); }
-MEM.listo.then(function () {
+function pintarTodo() { pintarCuenta(); pintarCerebros(); pintarEstado(); pintarTu(); pintarMem(); }
+MEM.listo.then(CUENTA.exigir).then(function () {
   var q = new URLSearchParams(location.search), code = q.get('code');
   if (code) {   // vuelta de OpenRouter
     history.replaceState(null, '', location.pathname);
@@ -248,7 +269,7 @@ MEM.listo.then(function () {
     CONEX.orCanjear(code).then(function () { pintarCerebros(); $('r_openrouter').textContent = ''; return probar('openrouter'); })
       .catch(function (e) { pintarCerebros(); $('r_openrouter').textContent = '✗ ' + e.message; });
   } else pintarTodo();
-  fetch('version.txt', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) { $('ver').textContent = v ? 'Mía web · ' + v.trim() : ''; }).catch(function () {});
+  fetch('version.txt', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) { $('ver').innerHTML = (v ? 'M.I.A. · ' + esc(v.trim()) + ' · ' : '') + '<a href="terminos.html">Términos</a> · <a href="privacidad.html">Privacidad</a>'; }).catch(function () {});
 });
 })();
 </script>

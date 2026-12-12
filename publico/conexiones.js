@@ -1,6 +1,7 @@
-/* Mía web · capa CONEXIONES (una por servicio, aisladas: si una falla o caduca, las demás siguen).
-   Las claves se guardan SOLO en este aparato (localStorage). Mía no tiene servidor: nadie más las ve.
-   Ojo, honestidad: lo que preguntas SÍ sale hacia la empresa del cerebro que conteste (ver ajustes.html). */
+/* M.I.A. · capa CONEXIONES (una por servicio, aisladas: si una falla o caduca, las demás siguen).
+   Las claves de cada persona se guardan en su aparato y viajan a sus otros aparatos CIFRADAS con su contraseña
+   (cuenta.js): el servidor de M.I.A. no puede leerlas. Lo que preguntas sí va a la empresa del cerebro que conteste.
+   «mia» es el cerebro de prueba de M.I.A. (incluido con la cuenta, con un tope al día). */
 var CONEX = (function () {
   'use strict';
   var INFO = {
@@ -11,19 +12,26 @@ var CONEX = (function () {
     openrouter: { nombre: 'OpenRouter', como: 'unclic', web: 'https://openrouter.ai',
       nota: 'Un clic, sin copiar claves. Usa sus modelos gratis (cupo diario pequeño); algunos pueden usar lo preguntado para entrenar.' },
     pollinations: { nombre: 'Pollinations (sin cuenta)', como: 'sincuenta', web: 'https://pollinations.ai',
-      nota: 'Sin cuenta ni clave. Muy limitado (aprox. 1 pregunta cada 15 s) y solo para uso personal. Lo preguntado va a sus servidores.' }
+      nota: 'Sin cuenta ni clave. Muy limitado (aprox. 1 pregunta cada 15 s) y solo para uso personal. Lo preguntado va a sus servidores.' },
+    mia: { nombre: 'Cerebro de M.I.A.', como: 'cuenta', web: '',
+      nota: 'Incluido con tu cuenta: unas cuantas respuestas al día, para que M.I.A. funcione desde el primer minuto. Si conectas tus cerebros, se guarda para cuando los tuyos se agoten.' }
   };
   var LISTA = ['gemini', 'groq', 'openrouter', 'pollinations'];
   function lget(k) { try { return localStorage.getItem('mia_con_' + k) || ''; } catch (e) { return ''; } }
-  function lset(k, v) { try { if (v) localStorage.setItem('mia_con_' + k, v); else localStorage.removeItem('mia_con_' + k); } catch (e) {} }
+  var callado = false;
+  function lset(k, v) {
+    var antes = lget(k);
+    try { if (v) localStorage.setItem('mia_con_' + k, v); else localStorage.removeItem('mia_con_' + k); } catch (e) {}
+    if (!callado && antes !== (v || '')) try { window.dispatchEvent(new Event('mia-conex')); } catch (e) {}   // cuenta.js lo sube cifrado
+  }
   function limpiarClave(v) {   // a veces se pega con texto de más: nos quedamos con la parte que parece la clave
     v = String(v || '').trim(); var m = v.match(/(AIza[\w-]{30,}|gsk_\w{20,}|sk-or-[\w-]{20,}|sk-[\w-]{20,}|pk_[\w-]{10,}|sk_[\w-]{10,})/);
     return m ? m[1] : v.replace(/\s+/g, '');
   }
   function clave(p) { return lget(p); }
   function poner(p, v) { lset(p, p === 'pollinations' ? (v ? '1' : '') : limpiarClave(v)); }
-  function activo(p) { return !!lget(p); }
-  function activos() { return LISTA.filter(activo); }
+  function activo(p) { if (p === 'mia') { var c = window.CUENTA && CUENTA.cerebro(); return !!(c && c.tope > 0); } return !!lget(p); }
+  function activos() { return LISTA.concat(['mia']).filter(activo); }
 
   function pedir(url, op, ms) {
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 20000);
@@ -110,11 +118,24 @@ var CONEX = (function () {
     if (!String(t).trim()) throw new Error('respuesta vacía (fin: ' + (ch.finish_reason || '?') + ')');
     return t;
   }
-  var FN = { gemini: gemini, groq: groq, openrouter: openrouter, pollinations: pollinations };
+  /* ---------- cerebro de M.I.A. (servidor propio, con tope por persona) ---------- */
+  function mia(sistema, hist, op) {
+    return pedir('/api/pensar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sistema: sistema, hist: hist }) }, op.ms || 25000)
+      .then(function (d) { if (window.CUENTA) CUENTA.usoCerebro(d.tope, d.quedan); return d.reply; }, function (e) {
+        if (e.http === 429) {   // tope del día (de la persona o de todos): vuelve a medianoche UTC (01:00 en España)
+          var x = new Date(), seg = 86400 - (x.getUTCHours() * 3600 + x.getUTCMinutes() * 60 + x.getUTCSeconds()) + 10;
+          if (window.CUENTA && /cupo_usuario/.test(e.cuerpo || '')) CUENTA.usoCerebro(null, 0);
+          var c = new Error('cupo agotado (dia)'); c.cuota = 1; c.motivo = 'dia'; c.hasta = Date.now() / 1000 + seg; throw c;
+        }
+        throw e;
+      });
+  }
+  var FN = { gemini: gemini, groq: groq, openrouter: openrouter, pollinations: pollinations, mia: mia };
   function llamar(p, sistema, hist, op) { return FN[p](sistema, hist, op || {}); }
 
   function exportar() { var o = {}; LISTA.forEach(function (p) { if (lget(p)) o[p] = lget(p); }); return o; }
-  function importar(o) { LISTA.forEach(function (p) { if (o && o[p]) lset(p, o[p]); }); }
+  // total: lo que llega de la cuenta manda (si en otro aparato quitaste una clave, aquí también se quita)
+  function importar(o, total) { callado = !!total; try { LISTA.forEach(function (p) { if (o && o[p]) lset(p, o[p]); else if (total) lset(p, ''); }); } finally { callado = false; } }
   function pista(p) { var k = clave(p); return k ? 'empieza por «' + k.slice(0, 4) + '…», ' + k.length + ' caracteres' : 'sin clave'; }
 
   return { INFO: INFO, LISTA: LISTA, clave: clave, poner: poner, activo: activo, activos: activos, llamar: llamar,

@@ -1,9 +1,9 @@
-# Mía (versión web)
+# M.I.A.
 
-Mía es una compañera con cara, voz y carácter. Esta es la versión que funciona en cualquier móvil u ordenador sin instalar nada:
-ábrela en el navegador y, si quieres, «Añadir a pantalla de inicio».
+Asistente personal de voz. Se abre en el navegador de cualquier móvil u ordenador y se puede instalar («Añadir a pantalla de inicio»).
 
-**Privacidad:** no hay servidor. Tu memoria, lo que Mía sabe de ti y tus conexiones a cerebros se guardan solo en tu aparato.
-Cuando contesta un cerebro de fuera (Google, OpenRouter, Pollinations), tu pregunta va a esa empresa. El botón 🤫 contesta solo en local.
+- `publico/`: la app. `servidor/`: cuentas, memoria compartida entre aparatos, cerebro de prueba y panel de administración.
+- Cloudflare despliega este repo solo al recibir cambios (`wrangler.jsonc`). La base de datos D1 «mia-datos» se crea sola.
+- La clave del panel (`ADMIN_KEY`) es un *Secret* de Cloudflare: nunca va en el código.
 
-Esta carpeta se genera automáticamente (`tools/build_web.py`). No la edites a mano.
+Este repo se genera automáticamente desde el repo privado (`tools/build_web.py`). No lo edites a mano.

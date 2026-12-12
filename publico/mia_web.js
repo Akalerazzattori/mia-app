@@ -1,11 +1,11 @@
-/* Mía web · une la cara (mia.html, la MISMA que en el Fujitsu) con las capas que viven en el aparato:
-   memoria.js (MEMORIA), conexiones.js (CONEXIONES), pony.js (PONY).
-   La cara pide cosas a «/ask», «/charla», «/perfil»… como si hubiera un servidor; aquí se contestan
-   dentro del propio aparato. Nada pasa por ningún servidor de Mía (no lo hay).
+/* M.I.A. · une la cara (mia.html) con las capas del aparato: memoria.js, conexiones.js, pony.js y cuenta.js.
+   La cara pide cosas a «/ask», «/charla», «/perfil»…; aquí se contestan dentro del propio aparato (Pony y Mini Pony),
+   y cuenta.js sincroniza la memoria con la cuenta de la persona. Sin cuenta no se entra (entrar.html).
    Si alguna capa falla, la cara recibe un error y contesta Mini Pony: nunca silencio. */
 (function () {
   'use strict';
   window.MIA_WEB = 1;
+  if (window.CUENTA) MEM.listo.then(CUENTA.exigir);   // sin sesión → entrar.html
   var real = window.fetch.bind(window);
   function J(o, st) { return new Response(JSON.stringify(o), { status: st || 200, headers: { 'Content-Type': 'application/json' } }); }
   function cuerpo(op) { try { return JSON.parse((op && op.body) || '{}'); } catch (e) { return {}; } }
@@ -41,11 +41,11 @@
     try { window.__mia && window.__mia.noServerVoice(); } catch (e) {}
     var aj = document.getElementById('aj');
     if (aj) { aj.style.display = ''; aj.onclick = function () { location.href = 'ajustes.html'; }; }
-    var ver = document.getElementById('ver'); if (ver) ver.title = 'Mía web: todo vive en este aparato';
+    var ver = document.getElementById('ver'); if (ver) ver.title = 'M.I.A.: tu memoria está en tu cuenta y en este aparato';
     setTimeout(function () {
       try {
         if (!window.CONEX || !CONEX.activos().length) {
-          var d = document.getElementById('dtxt'); if (d) { d.textContent = 'Sin cerebros conectados: contesta Mini Pony. Pulsa ⚙ → «Conecta tus cerebros».'; d.style.color = '#e5c35a'; }
+          var d = document.getElementById('dtxt'); if (d) { d.textContent = 'Sin cerebros disponibles ahora: contesta Mini Pony. En ⚙ puedes conectar los tuyos.'; d.style.color = '#e5c35a'; }
         }
       } catch (e) {}
     }, 2500);

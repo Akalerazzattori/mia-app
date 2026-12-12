@@ -5,13 +5,22 @@
 var PONY = (function () {
   'use strict';
   var U = MEM.util, st = U.sinTildes;
-  var BASE = ['gemini', 'groq', 'openrouter', 'pollinations'];
+  var BASE = ['gemini', 'groq', 'openrouter', 'mia', 'pollinations'];
+  // Pony combina: lo fácil va a un cerebro rápido y ligero; lo difícil o de actualidad, al mejor (Gemini). Así el bueno dura todo el día.
+  // El cerebro de M.I.A. (cupo compartido) va después de los tuyos; Pollinations, siempre el último. Mini Pony va delante de todos (en la cara).
+  var LIGERO = ['groq', 'openrouter', 'gemini', 'mia', 'pollinations'];
+  var DIFICIL_RE = /\b(explica|explicame|por que|porque|como funciona|analiza|compara|resume|resumeme|escribe|escribeme|redacta|ayudame a|planifica|plan para|receta|codigo|programa|traduce|traduceme|calcula|diferencia entre|que opinas|aconsejame|consejo|razona|paso a paso|historia de|cuentame (la|el) historia)\b/;
+  function dificil(texto, web) { var t = st(texto); return web || t.length > 140 || DIFICIL_RE.test(t); }
   var EMOS = 'reposo contenta riendo triste enfadada sorprendida picara cansada curiosa enamorada cantando asustada pensando dormida'.split(' ');
   var COMUNES = {}; 'yo tu el ella un una muy tan de del la lo fan feliz tonto tonta listo lista nuevo nueva malo mala bueno buena mayor joven alto alta bajo baja asi capaz incapaz consciente'.split(' ').forEach(function (w) { COMUNES[w] = 1; });
   function ahora() { return Date.now() / 1000; }
   function esComun(w) { return COMUNES[w] || U.STOPW[w]; }
   function cap1(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
-  function hoyConv() { var d = new Date(); return 'mia-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
+  // Una conversación por día y por aparato («mia-20261212-ab12cd»): así el móvil y el ordenador nunca pisan la misma al sincronizar.
+  // En modo privado va a «priv-…»: se queda solo en este aparato y nunca se sube a la cuenta.
+  function aparato() { var a = ''; try { a = localStorage.getItem('mia_aparato') || ''; if (!a) { a = Math.random().toString(36).slice(2, 8); localStorage.setItem('mia_aparato', a); } } catch (e) { a = 'x'; } return a; }
+  function diaClave(d) { d = d || new Date(); return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
+  function hoyConv() { return (PRIV().local ? 'priv-' : 'mia-') + diaClave() + '-' + aparato(); }
   function horaLocal(ts) { var d = new Date(ts * 1000); return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
 
   /* ---------- estado guardado en el aparato (esperas, contadores, historial para la energía) ---------- */
@@ -78,7 +87,9 @@ var PONY = (function () {
   function energia() {
     var e = EST(), t = ahora(), tot = 0, rest = 0, det = {}, sabe = false, vuelve = [];
     CONEX.activos().forEach(function (p) {
-      var c = capacidad(p), ag = (e.cool[p] || 0) > t && ['dia', 'clave', 'roto'].indexOf(e.motivo[p]) >= 0;
+      var c = capacidad(p), ag = (e.cool[p] || 0) > t;
+      if (p === 'mia') { var cc = window.CUENTA && CUENTA.cerebro(); if (cc) { c.cap = cc.tope; c.hoy = cc.usadas; c.conf = 'fiable'; } }
+      ag = ag && ['dia', 'clave', 'roto'].indexOf(e.motivo[p]) >= 0;
       if (ag) vuelve.push(e.cool[p]);
       c.agotado = ag; det[p] = c;
       if (c.cap) { sabe = true; tot += c.cap; rest += ag ? 0 : Math.max(c.hoy >= c.cap ? 1 : 0, c.cap - c.hoy); }
@@ -238,14 +249,14 @@ var PONY = (function () {
     return t;
   }
   function guardarCharla(conv, rol, texto) { if (!PRIV().sin_memoria) return MEM.guardar('mia', conv, rol, texto); return Promise.resolve(0); }
-  function recuerdosNube() { return !!MEM.get('recuerdos_nube', false); }
-  function orden(solo) {
+  function recuerdosNube() { return MEM.get('recuerdos_nube', true) !== false; }   // por defecto sí: la memoria es parte de M.I.A. (se puede apagar en Ajustes)
+  function orden(solo, texto, web) {
     if (solo) return CONEX.activo(solo) ? [solo] : [];
-    var act = CONEX.activos(), en = energia().det;
-    return BASE.filter(function (p) { return act.indexOf(p) >= 0; }).sort(function (a, b) {   // los que tienen, luego la energía que les queda
+    var act = CONEX.activos(), en = energia().det, pref = dificil(texto || '', web) ? BASE : LIGERO;
+    return pref.filter(function (p) { return act.indexOf(p) >= 0; }).sort(function (a, b) {   // primero el que toca por la pregunta; los casi agotados, al final
       if (a === 'pollinations' || b === 'pollinations') return a === 'pollinations' ? 1 : -1;
       var ba = en[a] && en[a].cap && en[a].hoy >= en[a].cap * 0.9 ? 1 : 0, bb = en[b] && en[b].cap && en[b].hoy >= en[b].cap * 0.9 ? 1 : 0;
-      return ba - bb || BASE.indexOf(a) - BASE.indexOf(b);
+      return ba - bb || pref.indexOf(a) - pref.indexOf(b);
     });
   }
   function CuotaAgotada(hasta, motivo) { var e = new Error('cupo agotado (' + motivo + ')'); e.cuota = 1; e.hasta = hasta; e.motivo = motivo; return e; }
@@ -292,7 +303,7 @@ var PONY = (function () {
       if (fija) { guardarCharla(conv, 'user', texto); guardarCharla(conv, 'assistant', fija); return { reply: fija, emotion: 'contenta', modelo: 'minipony', recuerdos: 0, energia: energia() }; }
       var ot = otraPersona(texto), esOtra = ot[0], quien = ot[1];
       if (pv.local && !solo) return { local: 1, privado: pv, energia: energia() };
-      var ords = orden(solo);
+      var ords = orden(solo, texto, WEB.test(texto));
       if (!ords.length) return { error: 'sin_claves', energia: energia() };
       var N = nombre(), NN = N || 'la persona con la que hablas', d = new Date();
       var sistema = PERSONA.replace(/\{N\}/g, NN).replace('Hola, la persona con la que hablas.', 'Hola.') + '\n\nFecha y hora ahora: ' + d.toLocaleString('es-ES', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -392,12 +403,12 @@ var PONY = (function () {
     if (!forzar && r0.ultima && new Date(r0.ultima * 1000).toDateString() === new Date().toDateString()) return Promise.resolve(r0);
     var notas = [], n = fusionarHechos(); if (n) notas.push('Junté ' + n + ' dato' + (n === 1 ? '' : 's') + ' repetido' + (n === 1 ? '' : 's') + ' de «Lo que sé de ti».');
     var desde = ahora() - 30 * 86400, mios = [];
-    return MEM.recorrer(function (m) { if (m.fuente === 'mia' && m.rol === 'user' && m.conv !== 'mia-prueba' && m.ts > desde) mios.push(m); }).then(function () {
+    return MEM.recorrer(function (m) { if (m.fuente === 'mia' && m.rol === 'user' && m.conv !== 'mia-prueba' && m.conv.indexOf('priv-') !== 0 && m.ts > desde) mios.push(m); }).then(function () {
       var hab = habitos(mios), diario = MEM.get('diario', {}), vs = vetos(), hoy = new Date();
       for (var i = 1; i <= 3; i++) {
         var d = new Date(hoy.getTime() - i * 86400000), cl = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
         if (diario[cl]) continue;
-        var conv = 'mia-' + cl.replace(/-/g, ''), ms = mios.filter(function (m) { return m.conv === conv && !vetado(m.texto, vs); });
+        var conv = 'mia-' + cl.replace(/-/g, ''), ms = mios.filter(function (m) { return m.conv.indexOf(conv) === 0 && !vetado(m.texto, vs); });
         if (ms.length < 2) continue;
         var pal = {}; ms.forEach(function (m) { palabras(m.texto).forEach(function (w) { pal[w] = (pal[w] || 0) + 1; }); });
         var top = Object.keys(pal).sort(function (a, b) { return pal[b] - pal[a]; }).slice(0, 5);
@@ -411,7 +422,7 @@ var PONY = (function () {
 
   function estado() {   // para Ajustes: qué le pasa a cada cerebro
     var e = EST(), t = ahora(), out = [];
-    CONEX.LISTA.forEach(function (p) {
+    CONEX.LISTA.concat(['mia']).forEach(function (p) {
       var c = CONEX.activo(p), x = e.stats[p] || {}, s = { p: p, nombre: CONEX.INFO[p].nombre, conectado: c, hoy: x.ok || 0, err: x.ult_err || '', espera: '' };
       if ((e.cool[p] || 0) > t) s.espera = 'en pausa hasta las ' + horaLocal(e.cool[p]) + ' (' + ({ dia: 'cupo del día', minuto: 'cupo por minuto', clave: 'clave', roto: 'no responde bien', lento: 'lento' }[e.motivo[p]] || 'fallo') + ')';
       s.cap = capacidad(p); out.push(s);
