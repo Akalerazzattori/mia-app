@@ -24,7 +24,8 @@
     "enabled": true
   },
   "vars": {
-    "GOOGLE_CLIENT_ID": "511366704105-ek4pb2b3sf0o2842f0t4il2n67jg4c34.apps.googleusercontent.com"
+    "GOOGLE_CLIENT_ID": "511366704105-ek4pb2b3sf0o2842f0t4il2n67jg4c34.apps.googleusercontent.com",
+    "TURNSTILE_SITE": "0x4AAAAAAGsS8RzYaRgDCgkZ"
   },
   "keep_vars": true,
   "rules": [

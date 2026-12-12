@@ -111,7 +111,7 @@ html{background:#050305}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v81</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v82</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -379,13 +379,20 @@ function tonoLeer(texto){ // cómo has hablado, comparado con cómo hablas norma
   try{localStorage.setItem('mia_tono',JSON.stringify(B))}catch(e){}}
  return r}
 /* ---------- perfiles (voz + idioma en un solo selector) ---------- */
-var PERFILES=[{id:'es-ES',n:'Mía · Español'},{id:'ca-ES',n:'Mía · Català'},{id:'en-US',n:'Mía · English'}];
+var PERFILES=[{id:'es-ES',lang:'es-ES',n:'Mía · Español'},{id:'ca-ES',lang:'ca-ES',n:'Mía · Català'},{id:'en-US',lang:'en-US',n:'Mía · English'}];
+var ROCIO={id:'es-AND',lang:'es-ES',voz:'rocio',n:'Rocío · Andaluz (beta)',saludo:'Hola, soy Rocío, de Cádiz. ¿Qué tal suena mi acento?'},VOZ_PERFIL='mia';
+function perfilDe(id){return PERFILES.filter(function(p){return p.id===id})[0]||PERFILES[0]}
 (function(){var s=$('perfil'),g='';try{g=localStorage.getItem('mia_perfil')||''}catch(e){}
  PERFILES.forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=p.n;s.appendChild(o)});
  if(!PERFILES.some(function(p){return p.id===g}))g='es-ES';
- s.value=g;$('lang').value=g})();
-$('perfil').onchange=function(){var v=this.value;$('lang').value=v;try{localStorage.setItem('mia_perfil',v)}catch(e){}
+ s.value=g;$('lang').value=perfilDe(g).lang})();
+// Las voces Piper que haya en el Fujitsu (~/Mia/voces/<id>/) aparecen solas en el selector
+fetch('/voces').then(function(r){return r.json()}).then(function(ids){if(!Array.isArray(ids)||ids.indexOf('rocio')<0||PERFILES.indexOf(ROCIO)>=0)return;
+ PERFILES.push(ROCIO);var o=document.createElement('option');o.value=ROCIO.id;o.textContent=ROCIO.n;$('perfil').appendChild(o);
+ var g='';try{g=localStorage.getItem('mia_perfil')||''}catch(e){}if(g===ROCIO.id){$('perfil').value=g;VOZ_PERFIL='rocio'}}).catch(function(){});
+$('perfil').onchange=function(){var v=this.value,pf=perfilDe(v);$('lang').value=pf.lang;VOZ_PERFIL=pf.voz||'mia';try{localStorage.setItem('mia_perfil',v)}catch(e){}
  fillVoices();if(active)startSR();
+ if(pf.saludo)return say(pf.saludo,'contenta',null,'es');
  sayFijo('Hola, soy Mía. ¿Te gusta cómo sueno?','Hola, sóc la Mía. T\'agrada com sono?','contenta',null,'Hi, I\'m Mía. Do you like how I sound?')};
 /* ---------- voces ---------- */
 function fillVoices(){
@@ -445,7 +452,7 @@ function say(text,emotion,after,forzar,reanudar){ultimaFrase=text;
   au.play().then(function(){setEmo(emo2);talking=true;if(!REMOTO)hookAmp()}).catch(function(){if(!tom2){tom2=true;viaBrowser()}});return}
  if(!serverVoice||Date.now()<CAIDO){viaBrowser();return}
  var p=VP[emo2]||VP.hablando,lang=forzar||$('lang').value.slice(0,2);
- var url='/tts?'+(PRIV.local?'local=1&':'')+'lang='+lang+'&rate='+encodeURIComponent(p[0])+'&pitch='+encodeURIComponent(p[1])+'&text='+encodeURIComponent(text);
+ var url='/tts?'+(PRIV.local?'local=1&':'')+'lang='+lang+(lang==='es'?'&voz='+VOZ_PERFIL:'')+'&rate='+encodeURIComponent(p[0])+'&pitch='+encodeURIComponent(p[1])+'&text='+encodeURIComponent(text);
  var tomado=false,guard=setTimeout(function(){if(my===SAYN&&!done&&au.paused){tomado=true;viaBrowser()}},12000);
  fetch(url).then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob()}).then(function(b){
   if(done||tomado||my!==SAYN)return;clearTimeout(guard);
