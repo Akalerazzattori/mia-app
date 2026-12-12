@@ -126,7 +126,7 @@ html{background:#050305}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v87</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v88</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -298,6 +298,9 @@ function saludoTxt(){var h=new Date().getHours(),n=NOMBRE?', '+NOMBRE:'';
   h<13?L('Buenos días'+n+'. ¿En qué te ayudo?','Bon dia'+n+'. En què et puc ajudar?','Good morning'+n+'. How can I help?'):
   L('Buenas tardes'+n+'. ¿En qué te ayudo?','Bona tarda'+n+'. En què et puc ajudar?','Good afternoon'+n+'. How can I help?');}
 // si no le hablas en un rato, se duerme sola (y suelta el micro)
+// iPhone: con el micro abierto, iOS manda el sonido al altavoz de llamadas (muy bajo). Mientras Mía habla, sesión de reproducción;
+// mientras escucha, de grabación. (API de Safari 16.4+; en otros navegadores no existe y no hace nada)
+function sesionAudio(t){try{if(IOS&&navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}}
 function vigilar(){clearTimeout(followTimer);if(active&&!LOCAL)followTimer=setTimeout(function(){if(active&&!speaking&&!(committed+interim).trim())dormir()},DORMIR_MS)}
 function dormir(){if(active)$('go').click()}
 // saludar en voz alta en cuanto haya un toque (el móvil y Chrome no dejan hablar antes)
@@ -440,6 +443,9 @@ function pedirVoz(v,siNo){var f=document.createElement('input');f.type='file';f.
 $('perfil').onchange=function(){var v=this.value,pf=perfilDe(v);$('lang').value=pf.lang;try{localStorage.setItem('mia_perfil',v)}catch(e){}
  calcVozPerfil();fillVoices();if(active)startSR();
  sayFijo('Hola, soy Mía. ¿Te gusta cómo sueno?','Hola, sóc la Mía. T\'agrada com sono?','contenta',null,'Hi, I\'m Mía. Do you like how I sound?')};
+// (van antes de fillVoices: el iPhone da las voces al momento y fillVoices las necesita ya)
+var VOZ_MUJER=/female|mujer|femenina|dona|woman|helena|laura|elvira|monica|mónica|paulina|sabina|montserrat|marisol|lucia|lucía|elena|ximena|dalia|abril|irene|alba|isabela|carmen|sofia|joana|nuria|núria|samantha|karen|moira|tessa|serena|victoria|fiona|kate|susan|zira|aria|jenny|sonia|libby|emma|ava|allison|google español|google us english|google uk english female/;
+var VOZ_HOMBRE=/\bmale\b|hombre|home\b|\bman\b|jorge|diego|juan|carlos|pablo|enrique|alvaro|álvaro|raul|raúl|jordi|pau|david|mark|daniel|alex|fred|tom\b|guy|george|arthur|oliver|james|ryan|thomas|rishi|aaron|google uk english male|espeak|festival|mbrola/;
 /* ---------- voces ---------- */
 function fillVoices(){
  var l=$('lang').value.slice(0,2).toLowerCase(),vs=(speechSynthesis.getVoices()||[]).filter(function(v){return v.lang.toLowerCase().replace('_','-').indexOf(l)===0&&!/espeak/i.test(v.name)});
@@ -470,8 +476,6 @@ function hookAmp(){
 function sayFijo(es,ca,emo,after,en){var l=$('lang').value.slice(0,2);if(l==='ca')say(ca,emo,after,'ca');else if(l==='en'&&en)say(en,emo,after,'en');else say(es,emo,after,'es')}
 // La mejor voz del navegador para un idioma (nunca eSpeak, que suena a hombre robótico)
 // La voz de M.I.A. es de mujer: primero la que elijas tú en la lista; si no, la mejor voz femenina del aparato.
-var VOZ_MUJER=/female|mujer|femenina|dona|woman|helena|laura|elvira|monica|mónica|paulina|sabina|montserrat|marisol|lucia|lucía|elena|ximena|dalia|abril|irene|alba|isabela|carmen|sofia|joana|nuria|núria|samantha|karen|moira|tessa|serena|victoria|fiona|kate|susan|zira|aria|jenny|sonia|libby|emma|ava|allison|google español|google us english|google uk english female/;
-var VOZ_HOMBRE=/\bmale\b|hombre|home\b|\bman\b|jorge|diego|juan|carlos|pablo|enrique|alvaro|álvaro|raul|raúl|jordi|pau|david|mark|daniel|alex|fred|tom\b|guy|george|arthur|oliver|james|ryan|thomas|rishi|aaron|google uk english male|espeak|festival|mbrola/;
 function mejorVoz(lang){var l=lang.slice(0,2).toLowerCase(),todas=speechSynthesis.getVoices()||[],vs=todas.filter(function(v){return v.lang.toLowerCase().replace('_','-').indexOf(l)===0&&!/espeak/i.test(v.name)});
  var elegida='';try{elegida=localStorage.getItem('mia_voz_'+l)||''}catch(e){}
  if(elegida){var x=vs.filter(function(v){return v.name===elegida})[0];if(x)return x}
@@ -487,7 +491,7 @@ function say(text,emotion,after,forzar,reanudar){ultimaFrase=text;
  var emo2=emotion||'hablando';
  CUR={text:text,emo:emo2,after:after,lang:forzar,pos:0,audio:false};pausaUI(false,true);
  if(emo2!==ultRx&&!reanudar)sfx(emo2);ultRx='';
- speaking=true;status(L('Hablando…','Parlant…','Speaking…'));if(IOS){try{rec&&(rec.onend=null,rec.abort())}catch(e){}}if(OIDO_G)OIDO_G.parar();
+ speaking=true;status(L('Hablando…','Parlant…','Speaking…'));if(IOS){try{rec&&(rec.onend=null,rec.abort())}catch(e){}}if(OIDO_G){if(IOS)OIDO_G.apagar();else OIDO_G.parar()}sesionAudio('playback');
  clearTimeout(endTimer);$('stopb').style.display='';
  var done=false;
  function fin(){if(done)return;done=true;if(my!==SAYN)return;graceUntil=Date.now()+25000;curFin=null;CUR=null;$('stopb').style.display='none';pausaUI(false);speaking=false;talking=false;ampExt=-1;committed='';interim='';ignoreUntil=Date.now()+1200;if(active)setTimeout(function(){if(active&&!speaking)startSR()},300);after&&after()}
@@ -497,7 +501,7 @@ function say(text,emotion,after,forzar,reanudar){ultimaFrase=text;
   if(my!==SAYN){done=true;return}
   setEmo(emo2);try{au.pause()}catch(e){}speechSynthesis.cancel();
   var u=new SpeechSynthesisUtterance(text);u.lang=forzar?({ca:'ca-ES',en:'en-US'}[forzar]||'es-ES'):$('lang').value;
-  var v=mejorVoz(u.lang);if(PRIV.local&&!window.MIA_WEB){v=vozLocal(u.lang);if(!v){talking=false;setTimeout(fin,1200+text.length*55);return}}if(v)u.voice=v;
+  var v=mejorVoz(u.lang);if(PRIV.local&&!window.MIA_WEB){v=vozLocal(u.lang);if(!v){talking=false;setTimeout(fin,1200+text.length*55);return}}if(v)try{u.voice=v}catch(e){}
   u.rate=1.04;u.pitch=1.08;talking=true;u.onend=u.onerror=fin;u.onboundary=function(ev){if(CUR&&my===SAYN)CUR.pos=ev.charIndex};
   setTimeout(function(){if(!done&&!speechSynthesis.speaking)fin()},800+text.length*140);
   speechSynthesis.speak(u);
@@ -942,6 +946,7 @@ function startSR(){
   else if(c==='network'){diag('Chrome no llega al servicio de voz de Google. ¿Hay internet?',1)}
   else diag('Error de voz: '+c,1);
  };
+ sesionAudio('play-and-record');
  try{rec.start()}catch(e){diag('No he podido arrancar la voz: '+e.message,1)}
 }
 
@@ -959,7 +964,7 @@ var OIDO_G=(!SR&&window.MIA_WEB&&navigator.mediaDevices&&navigator.mediaDevices.
    if(d.texto){$('me').textContent=L('Tú','Tu','You')+': '+d.texto;ULTONO=null;reply(fmt(d.texto));return}
    if(d.error)diag(d.error==='cupo_usuario'||d.error==='cupo_global'?L('Hoy ya no puedo oírte más por aquí: escríbeme con ⌨','Avui ja no et puc sentir més: escriu-me amb ⌨','I can\'t listen any more today: type to me'):L('No te he entendido bien','No t\'he entès bé','I didn\'t catch that'),1);
    rest();status(textoEstado());O.empezar()}).catch(function(){diag(L('Sin internet: no te puedo oír','Sense internet: no et puc sentir','No internet: I can\'t hear you'),1);rest();O.empezar()})}
- var O={empezar:function(){if(vivo||!active||speaking)return;vivo=true;
+ var O={empezar:function(){if(vivo||!active||speaking)return;vivo=true;sesionAudio('play-and-record');
    (st?Promise.resolve(st):navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})).then(function(s){
     if(!vivo){return}st=s;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
     if(!an){an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(s).connect(an);try{meter(s)}catch(e){}}
