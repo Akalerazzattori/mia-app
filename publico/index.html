@@ -126,7 +126,7 @@ html{background:#050305}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v88</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v89</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -301,6 +301,31 @@ function saludoTxt(){var h=new Date().getHours(),n=NOMBRE?', '+NOMBRE:'';
 // iPhone: con el micro abierto, iOS manda el sonido al altavoz de llamadas (muy bajo). Mientras Mía habla, sesión de reproducción;
 // mientras escucha, de grabación. (API de Safari 16.4+; en otros navegadores no existe y no hace nada)
 function sesionAudio(t){try{if(IOS&&navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}}
+/* ---------- ficha de estado: lo que Mía sabe de sí misma en este aparato (para explicar sus ajustes y para aprender) ----------
+   Formato fijo (docs/CEREBRO.md §21). Lo que el navegador no deja saber va como «no consta». */
+var ULT_CEREBRO='';
+function fichaEstado(){var ua=navigator.userAgent,v=null;try{v=mejorVoz($('lang').value)}catch(e){}
+ var inst=false;try{inst=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){}
+ return {version:(($('ver')||{}).textContent||'').replace('M.I.A. · ',''),
+  aparato:IOS?(/iPad/.test(ua)?'iPad':'iPhone'):/Android/.test(ua)?'Android':'ordenador',
+  app_instalada:inst,navegador:/CriOS|Chrome/.test(ua)&&!/Edg/.test(ua)?'Chrome':/Edg/.test(ua)?'Edge':/Firefox|FxiOS/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'otro',
+  idioma:LG(),voz:VOZ_PERFIL!=='mia'?'Rocío (voz Piper en el aparato)':(v?v.name+' (voz del aparato)':'la del sistema (no consta cuál)'),
+  volumen:'no consta (el navegador no deja leer el volumen del aparato)',
+  salida_audio:IOS?(navigator.audioSession?'sesión de audio: '+navigator.audioSession.type:'no consta'):'no consta',
+  oido:SR?'reconocimiento de voz del aparato':OIDO_G?'oído de reserva (la frase se pasa a texto en el servidor de M.I.A.)':'ninguno (solo escribir)',
+  estado:!active?'dormida':speaking?'hablando':'despierta, escuchando',
+  cerebro:PRIV.local?'Mini Pony (modo privado)':(ULT_CEREBRO||'aún no ha contestado ninguno en esta sesión'),
+  conexion:navigator.onLine?'con internet':'sin internet',modo_privado:!!PRIV.local}}
+window.MIA_ESTADO=fichaEstado;
+// preguntas sobre sus propios ajustes: contesta Mini Pony con la ficha, sin gastar cerebro
+function estadoRespuesta(t){var f=fichaEstado();
+ if(/\b(suenas|se te oye|te oigo|hablas)\b.*\b(bajo|bajito|flojo|poco)\b|\bvolumen\b|\bno te oigo\b|\b(sones|parles)\b.*\b(baix|fluix)\b|\bvolum\b|\b(quiet|volume)\b/.test(t))
+  return L('No puedo leer el volumen de tu aparato. Uso '+f.voz+'. '+(f.aparato==='iPhone'||f.aparato==='iPad'?'En el iPhone, sube el volumen con los botones mientras hablo (no con el teléfono en silencio) y mira que el sonido no vaya a unos auriculares. Si aun así suena flojo, dímelo: puede ser un fallo mío al usar el micro y el altavoz a la vez.':'Mira el volumen del aparato y que el sonido no vaya a unos auriculares.'),
+   'No puc llegir el volum del teu aparell. Faig servir '+f.voz+'. Apuja el volum mentre parlo i mira que el so no vagi a uns auriculars. Si encara sona fluix, digues-m\'ho.',
+   'I can\'t read your device\'s volume. I\'m using '+f.voz+'. Turn the volume up while I speak and check the sound isn\'t going to headphones.');
+ if(/\b(que|quina|which|what)\b.*\b(voz|veu|voice)\b.*\b(usas|tienes|fas servir|tens|use|using)\b/.test(t))return L('Ahora uso '+f.voz+'. La puedes cambiar en ⌨, en la lista de voces.','Ara faig servir '+f.voz+'. La pots canviar a ⌨.','Right now I use '+f.voz+'. You can change it under ⌨.');
+ if(/\b(que|quin|which|what)\b.*\b(cerebro|cervell|brain)\b/.test(t))return L('Mi último cerebro ha sido: '+f.cerebro+'.','El meu últim cervell ha estat: '+f.cerebro+'.','My last brain was: '+f.cerebro+'.');
+ return ''}
 function vigilar(){clearTimeout(followTimer);if(active&&!LOCAL)followTimer=setTimeout(function(){if(active&&!speaking&&!(committed+interim).trim())dormir()},DORMIR_MS)}
 function dormir(){if(active)$('go').click()}
 // saludar en voz alta en cuanto haya un toque (el móvil y Chrome no dejan hablar antes)
@@ -572,6 +597,7 @@ function reply(raw,reint){
  if(!reint&&ordenPausa(raw))return;
  var t=norm(raw).replace(/[¿?¡!.,]/g,'').trim();
  if(!t)return followUp();
+ var ea=estadoRespuesta(t);if(ea){info('🐴 Mini Pony · mis ajustes, sin gastar nada');setEmo('pensando');setTimeout(function(){say(ea,'curiosa',followUp)},350);return}
  var cz=window.CONECTORES&&CONECTORES.buscar(raw,ctxConector(raw));   // conectores: moneda, festivos, noticias, calendario… (ver src/web/conectores.js)
  if(cz){info('🐴 Mini Pony · mirando…'+tonoTxt());setEmo('pensando');status('Pensando…');cz.then(function(x){usarHerr(raw,x)});return}
  var ent=entender(raw);if(['hora','fecha','momento','calculo','despedida'].indexOf(ent.id)>=0&&pony(raw,ULTONO)){info('🐴 Mini Pony · aquí mismo, sin gastar nada'+tonoTxt());return scripted(raw)}
@@ -587,7 +613,7 @@ function reply(raw,reint){
   if(d.energia)ene(d.energia);
   if(d.local){privAplicar(d.privado||PRIV);info('🔒 Modo privado · Mini Pony, aquí mismo'+(PRIV.sin_memoria?' · sin memoria':'')+tonoTxt());return scripted(raw)}
   if(d.reply&&d.modelo!=='minipony'&&d.energia&&d.energia.pct!==null&&d.energia.pct<=15&&d.energia.pct>0&&avisoEne()){d.reply+=' Por cierto, me queda poca energía por hoy: pronto pasaré a modo Mini Pony.'}
-  if(d.reply){var tq=tonoTxt();if(d.modelo==='minipony'){info(d.local_mem?'🐴 Mini Pony · leyendo tu memoria aquí mismo (no se envía a nadie)':'🐴 Mini Pony · orden de memoria, sin gastar nada')}else{modoMini(false);info('🧠 '+({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'}[d.modelo]||d.modelo)+(d.otra?' · hablas con otra persona: no uso tus recuerdos'+(NOMBRE?' de '+NOMBRE:''):(d.recuerdos?' · usó '+d.recuerdos+' recuerdo'+(d.recuerdos>1?'s':'')+' tuyo'+(d.recuerdos>1?'s':''):' · sin recuerdos'))+(d.apunto?' · 📝 apuntado en «Lo que sé de ti»':'')+tq)}var sl=d.emotion==='dormida';say(d.reply,sl?'cansada':d.emotion,function(){if(sl){goDormir()}else followUp()});return}
+  if(d.reply){var tq=tonoTxt();ULT_CEREBRO=d.modelo==='minipony'?'Mini Pony':(({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'})[d.modelo]||d.modelo);if(d.modelo==='minipony'){info(d.local_mem?'🐴 Mini Pony · leyendo tu memoria aquí mismo (no se envía a nadie)':'🐴 Mini Pony · orden de memoria, sin gastar nada')}else{modoMini(false);info('🧠 '+({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'}[d.modelo]||d.modelo)+(d.otra?' · hablas con otra persona: no uso tus recuerdos'+(NOMBRE?' de '+NOMBRE:''):(d.recuerdos?' · usó '+d.recuerdos+' recuerdo'+(d.recuerdos>1?'s':'')+' tuyo'+(d.recuerdos>1?'s':''):' · sin recuerdos'))+(d.apunto?' · 📝 apuntado en «Lo que sé de ti»':'')+tq)}var sl=d.emotion==='dormida';say(d.reply,sl?'cansada':d.emotion,function(){if(sl){goDormir()}else followUp()});return}
   if(d.error){modoMini(true,d.vuelve);if(d.error!=='sin_claves')diag('Cerebro sin respuesta ('+(d.motivo||d.error)+'): '+((d.detalle||[]).join(' · ')||'?'),1);return sinCerebro(raw,d)}
   scripted(raw)}).catch(function(er){clearTimeout(to);var lento=er&&er.name==='AbortError';
   if(REMOTO&&!lento&&!/HTTP/.test((er&&er.message)||''))CAIDO=Date.now()+60000;

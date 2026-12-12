@@ -310,6 +310,7 @@ var PONY = (function () {
       if (!N) sistema += '\n\nTodavía no sabes cómo se llama. No le pongas ningún nombre. Si viene a cuento, pregúntale con naturalidad cómo quiere que le llames (su nombre o un mote), solo una vez.';
       var nom = { es: 'castellano', ca: 'catalán', en: 'inglés' }[lang];
       if (nom) sistema += '\n\n' + NN + ' ha elegido el idioma ' + nom + ' en la pantalla: contesta SIEMPRE en ' + nom + ', aunque su mensaje llegue mal transcrito o en castellano.';
+      try { if (window.MIA_ESTADO) sistema += '\n\nTU ESTADO EN ESTE APARATO AHORA (lo da la app; úsalo si te preguntan por tu voz, volumen, idioma, cerebro, conexión o modo privado; si algo dice «no consta», dilo así y explica qué puede mirar la persona, sin decir solo «mira el dispositivo»): ' + JSON.stringify(window.MIA_ESTADO()); } catch (e) {}
       tono = String(tono || '').replace(/[^\w\s:;,.áéíóúñü-]/g, '').slice(0, 300);
       if (tono && !esOtra) sistema += '\n\nCÓMO LO HA DICHO ' + NN.toUpperCase() + ' (medido de su voz en este aparato; puede fallar): ' + tono + '. Tenlo en cuenta para entenderle y para el tono de tu respuesta, con tacto; no lo menciones salvo que venga a cuento.';
       var vs = vetos();
