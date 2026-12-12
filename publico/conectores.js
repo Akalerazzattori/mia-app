@@ -12,6 +12,7 @@ var CONECTORES = (function () {
   function L(c, es, ca, en) { return c.lg === 'ca' && ca ? ca : c.lg === 'en' && en ? en : es; }
   function LOC(c) { return c.lg === 'ca' ? 'ca-ES' : c.lg === 'en' ? 'en-GB' : 'es-ES'; }
   function plano(s) { return String(s || '').split('').map(function (ch) { return ch.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }).join(''); }
+  function original(raw, trozo) { var p = plano(raw), i = p.indexOf(trozo); return i >= 0 ? String(raw).substr(i, trozo.length) : trozo; }   // el trozo con sus tildes
   function traer(u, ms, op) {
     var a = new AbortController(), t = setTimeout(function () { a.abort(); }, ms || 8000); op = op || {}; op.signal = a.signal;
     return fetch(u, op).then(function (r) { clearTimeout(t); if (!r.ok) { var e = new Error('HTTP ' + r.status); e.http = r.status; throw e; } return r.json(); },
@@ -246,7 +247,8 @@ var CONECTORES = (function () {
           var cc = (g && g.cc) || 'ES', reg = region(g);
           return Promise.all([festivosDe(hoy.getFullYear(), cc), festivosDe(hoy.getFullYear() + 1, cc).catch(function () { return []; })]).then(function (ls) {
             var l = ls[0].concat(ls[1]).filter(function (f) { return f.global || (reg && (f.counties || []).indexOf(reg) >= 0); });
-            function nombre(f) { return c.lg === 'en' ? f.name : f.localName; }
+            var TRAD = { 'Feast of Saint Stephen': ['San Esteban', 'Sant Esteve'] };
+            function nombre(f) { return c.lg === 'en' ? f.name : (TRAD[f.localName] ? TRAD[f.localName][c.lg === 'ca' ? 1 : 0] : f.localName); }
             if (x.dia !== null) {
               var d = new Date(hoy.getTime() + x.dia * 864e5), iso = d.toLocaleDateString('en-CA'), f = l.filter(function (z) { return z.date === iso; })[0];
               var cuando = [L(c, 'Hoy', 'Avui', 'Today'), L(c, 'Mañana', 'Demà', 'Tomorrow'), L(c, 'Pasado mañana', 'Demà passat', 'The day after tomorrow')][x.dia];
@@ -301,7 +303,7 @@ var CONECTORES = (function () {
         var m = p.match(re), quiere = null;
         if (!m) { re = new RegExp('\\b(?:traduce(?:me)?|traduccion de|tradueix(?:-me)?|translate)\\s+[«"\']?(.{1,120}?)[»"\']?\\s+(?:al|a l\'|en|a|into|to)\\s+(' + IDIRE + ')\\b'); m = p.match(re); }
         if (!m) return null;
-        var i = p.indexOf(m[1]), frase = i >= 0 ? String(raw).substr(i, m[1].length) : m[1];
+        var frase = original(raw, m[1]);
         quiere = IDI[m[2]] || IDI[m[2] + '_'];
         return quiere ? { frase: frase.trim(), a: quiere } : null;
       },
@@ -315,28 +317,54 @@ var CONECTORES = (function () {
         });
       } },
 
-    { id: 'paises', icono: '🗺️', nombre: 'Países', que: '«¿Cuál es la capital de Australia?», «¿cuántos habitantes tiene Japón?», «¿qué moneda usan en Suiza?»', salen: 'El nombre del país, a REST Countries.', red: true, defecto: true,
-      mira: function (t) {
-        var g = t.match(/\b(?:cuantos habitantes tiene|cuanta gente vive en|quants habitants te|quanta gent viu a|how many people live in|population of)\s+(?:el |la |the )?([a-z][a-z' -]{2,40})$/);
-        if (g) return { pais: g[1].trim(), q: 'gente' };
-        var m = t.match(/\b(capital|habitantes|poblacion|moneda|idiomas?|lenguas?|prefijo|habitants|poblacio|moneda|llengues?|currency|population|languages?|dialling code|calling code|capital city)\b.*?\b(?:de|del|d'|en|a|of|in)\s+([a-z][a-z' -]{2,40})$/);
-        if (!m || /\b(mi|mis|tu|la empresa|l'empresa)\b/.test(m[2])) return null;
-        var q = /capital/.test(m[1]) ? 'capital' : /habit|pobla|popul/.test(m[1]) ? 'gente' : /moneda|currency/.test(m[1]) ? 'moneda' : /prefijo|code/.test(m[1]) ? 'prefijo' : 'idioma';
-        return { pais: m[2].replace(/^(el|la|los|las|les|the)\s+/, '').trim(), q: q };
+    { id: 'paises', icono: '🗺️', nombre: 'Países', que: '«¿Cuál es la capital de Australia?», «¿cuántos habitantes tiene Japón?», «¿qué moneda usan en Suiza?»', salen: 'El nombre del país, a Wikidata (la base de datos de Wikipedia).', red: true, defecto: true,
+      mira: function (t, raw) {
+        var g = t.match(/\b(?:cuantos habitantes tiene|cuanta gente vive en|quants habitants te|quanta gent viu a|how many people live in|population of)\s+(?:el |la |the )?([a-z][a-z' -]{2,40})$/), q = 'gente', nombre;
+        if (g) nombre = g[1];
+        else {
+          var m = t.match(/\b(capital|habitantes|poblacion|moneda|idiomas?|lenguas?|prefijo|habitants|poblacio|llengues?|currency|population|languages?|dialling code|calling code|capital city)\b.*?\b(?:de|del|d'|en|a|of|in)\s+([a-z][a-z' -]{2,40})$/);
+          if (!m || /\b(mi|mis|tu|la empresa|l'empresa|riesgo|risc)\b/.test(m[2])) return null;
+          q = /capital/.test(m[1]) ? 'capital' : /habit|pobla|popul/.test(m[1]) ? 'gente' : /moneda|currency/.test(m[1]) ? 'moneda' : /prefijo|code/.test(m[1]) ? 'prefijo' : 'idioma';
+          nombre = m[2];
+        }
+        nombre = nombre.replace(/^(el|la|los|las|les|the)\s+/, '').trim();
+        return { pais: original(raw, nombre), q: q };
       },
       hace: function (x, c) {
-        return traer('https://restcountries.com/v3.1/translation/' + encodeURIComponent(x.pais) + '?fields=name,cca2,capital,population,currencies,languages,idd,translations', 8000).then(function (l) {
-          var p = l.filter(function (z) { return [z.name.common, (z.translations.spa || {}).common, (z.translations.cat || {}).common].some(function (n) { return n && plano(n) === plano(x.pais); }); })[0] || l[0];
-          if (!p) throw new Error('sin');
-          var nom = p.name.common; try { nom = new Intl.DisplayNames([LOC(c)], { type: 'region' }).of(p.cca2); } catch (e) {}
-          var r;
-          if (x.q === 'capital') r = L(c, 'La capital de ' + nom + ' es ', 'La capital de ' + nom + ' és ', 'The capital of ' + nom + ' is ') + (p.capital || ['?']).join(L(c, ' y ', ' i ', ' and ')) + '.';
-          else if (x.q === 'gente') r = nom + L(c, ' tiene unos ', ' té uns ', ' has about ') + num(c, p.population / 1e6, p.population < 1e7 ? 1 : 0) + L(c, ' millones de habitantes.', ' milions d\'habitants.', ' million people.');
-          else if (x.q === 'moneda') r = L(c, 'En ' + nom + ' usan ', 'A ' + nom + ' fan servir ', 'In ' + nom + ' they use ') + Object.keys(p.currencies || {}).map(function (k) { return nomMon(c, k, 1) + ' (' + (p.currencies[k].symbol || k) + ')'; }).join(L(c, ' y ', ' i ', ' and ')) + '.';
-          else if (x.q === 'prefijo') r = L(c, 'El prefijo de ' + nom + ' es ', 'El prefix de ' + nom + ' és ', 'The calling code for ' + nom + ' is ') + (p.idd.root || '') + ((p.idd.suffixes || []).length === 1 ? p.idd.suffixes[0] : '') + '.';
-          else { var dn = null; try { dn = new Intl.DisplayNames([LOC(c)], { type: 'language' }); } catch (e) {}
-            r = L(c, 'En ' + nom + ' se habla ', 'A ' + nom + ' es parla ', 'In ' + nom + ' people speak ') + Object.keys(p.languages || {}).map(function (k) { var n = p.languages[k]; try { var z = dn && dn.of(k); if (z && z !== k) n = z; } catch (e) {} return n; }).join(', ') + '.'; }
-          return { r: r, e: 'hablando', src: '🗺️ REST Countries' };
+        var A = 'https://www.wikidata.org/w/api.php?format=json&origin=*&', lg = c.lg;
+        function vigentes(l) {   // valores actuales: el «preferido», o los que no tienen fecha de fin
+          l = (l || []).filter(function (z) { return z.mainsnak && z.mainsnak.datavalue && z.rank !== 'deprecated'; });
+          var pr = l.filter(function (z) { return z.rank === 'preferred'; });
+          return pr.length ? pr : l.filter(function (z) { return !(z.qualifiers && z.qualifiers.P582); });
+        }
+        return traer(A + 'action=wbsearchentities&type=item&limit=6&language=' + lg + '&uselang=' + lg + '&search=' + encodeURIComponent(x.pais), 8000).then(function (s) {
+          var ids = (s.search || []).map(function (z) { return z.id; });
+          if (!ids.length) throw new Error('sin');
+          return traer(A + 'action=wbgetentities&props=claims|labels&languages=' + lg + '|es|en&ids=' + ids.join('|'), 8000).then(function (e) {
+            var p = ids.map(function (id) { return e.entities[id]; }).filter(function (en) {
+              var c31 = ((en && en.claims && en.claims.P31) || []).map(function (z) { return z.mainsnak.datavalue && z.mainsnak.datavalue.value.id; });
+              return c31.indexOf('Q6256') >= 0 || c31.indexOf('Q3624078') >= 0 || c31.indexOf('Q7275') >= 0;
+            })[0];
+            if (!p) throw new Error('sin');
+            var cl = p.claims, et = function (en) { var l = en && en.labels || {}; return (l[lg] || l.es || l.en || {}).value || ''; };
+            var cap = vigentes(cl.P36).map(function (z) { return z.mainsnak.datavalue.value.id; }).slice(0, 2);
+            var mon = vigentes(cl.P38).map(function (z) { return z.mainsnak.datavalue.value.id; }).slice(0, 2);
+            var idi = vigentes(cl.P37).map(function (z) { return z.mainsnak.datavalue.value.id; }).slice(0, 4);
+            var pob = vigentes(cl.P1082).map(function (z) { return parseFloat(z.mainsnak.datavalue.value.amount); }).pop();
+            var pre = vigentes(cl.P474).map(function (z) { return z.mainsnak.datavalue.value; })[0];
+            var nom = et(p), falta = x.q === 'capital' ? cap : x.q === 'moneda' ? mon : x.q === 'idioma' ? idi : [];
+            var pl = falta.length ? traer(A + 'action=wbgetentities&props=labels&languages=' + lg + '|es|en&ids=' + falta.join('|'), 8000) : Promise.resolve({ entities: {} });
+            return pl.then(function (e2) {
+              var nombres = falta.map(function (id) { return et(e2.entities[id]); }).filter(Boolean), y = L(c, ' y ', ' i ', ' and '), r;
+              if (x.q === 'capital') r = nombres.length ? L(c, 'La capital de ' + nom + ' es ', 'La capital de ' + nom + ' és ', 'The capital of ' + nom + ' is ') + nombres.join(y) + '.' : null;
+              else if (x.q === 'gente') r = pob ? nom + L(c, ' tiene unos ', ' té uns ', ' has about ') + (pob >= 1e6 ? num(c, pob / 1e6, pob < 1e7 ? 1 : 0) + L(c, ' millones de habitantes.', ' milions d\'habitants.', ' million people.') : num(c, Math.round(pob / 1000) * 1000, 0) + L(c, ' habitantes.', ' habitants.', ' people.')) : null;
+              else if (x.q === 'moneda') r = nombres.length ? L(c, 'En ' + nom + ' usan ', 'A ' + nom + ' fan servir ', 'In ' + nom + ' they use ') + L(c, 'el ', 'el ', 'the ') + nombres.join(y) + '.' : null;
+              else if (x.q === 'prefijo') r = pre ? L(c, 'El prefijo de ' + nom + ' es ', 'El prefix de ' + nom + ' és ', 'The calling code for ' + nom + ' is ') + pre + '.' : null;
+              else r = nombres.length ? L(c, 'En ' + nom + ' se habla ', 'A ' + nom + ' es parla ', 'In ' + nom + ' people speak ') + nombres.join(', ') + '.' : null;
+              if (!r) throw new Error('sin');
+              return { r: r, e: 'hablando', src: '🗺️ Wikidata' };
+            });
+          });
         });
       } },
 
@@ -348,7 +376,7 @@ var CONECTORES = (function () {
           var ev = (j.selected || []).filter(function (e) { return e.text && e.text.length < 220; });
           if (!ev.length) throw new Error('sin');
           var a = ev.sort(function () { return Math.random() - 0.5; }).slice(0, 2).sort(function (x1, x2) { return x1.year - x2.year; });
-          return { r: L(c, 'Un día como hoy: ', 'Un dia com avui: ', 'On this day: ') + a.map(function (e) { return L(c, 'en ', 'el ', 'in ') + e.year + ', ' + e.text.replace(/\.$/, ''); }).join('. ' + L(c, 'Y ', 'I ', 'And ')) + '.', e: 'curiosa', src: '📅 Wikipedia' };
+          return { r: L(c, 'Un día como hoy: ', 'Un dia com avui: ', 'On this day: ') + a.map(function (e) { return L(c, 'en ', 'el ', 'in ') + e.year + ', ' + e.text.replace(/\s*\([^)]*\)/g, '').replace(/\.$/, ''); }).join('. ' + L(c, 'Y ', 'I ', 'And ')) + '.', e: 'curiosa', src: '📅 Wikipedia' };
         });
       } },
 

@@ -315,7 +315,9 @@ function titulares(xml, medio) {
     const t = (m[0].match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/) || [])[1];
     const l = (m[0].match(/<link>(?:<!\[CDATA\[)?\s*(https?:\/\/[^<\s\]]+)/) || [])[1];
     if (!t) continue;
-    const limpio = t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+    const ENT = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', hellip: '…', ndash: '–', mdash: '—', laquo: '«', raquo: '»', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”' };
+    const limpio = t.replace(/<[^>]+>/g, '').replace(/&#(\d{1,6});/g, (x, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]{1,6});/gi, (x, n) => String.fromCodePoint(parseInt(n, 16)))
+      .replace(/&([a-z]+);/gi, (x, n) => ENT[n.toLowerCase()] ?? x).replace(/\s+/g, ' ').trim();
     if (limpio) out.push({ t: limpio.slice(0, 200), l: l || '', m: medio });
     if (out.length >= 6) break;
   }
