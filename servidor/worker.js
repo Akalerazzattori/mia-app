@@ -1,5 +1,5 @@
 /* M.I.A. · servidor (Cloudflare Worker + base de datos D1 «DB» + Workers AI «AI»), en la cuenta de Cloudflare de Mía.
-   - Cuentas: correo + contraseña. La contraseña NUNCA llega aquí: el aparato la convierte antes (PBKDF2, 300.000 vueltas)
+   - Cuentas: correo + contraseña, o Google (que también sirve para recuperar la contraseña). La contraseña NUNCA llega aquí: el aparato la convierte antes (PBKDF2, 300.000 vueltas)
      y aquí se guarda solo un resumen con sal (SHA-256). Sesión en cookie HttpOnly (ningún script la puede leer).
    - Memoria: cada cuenta guarda sus datos (kv) y sus conversaciones (convs, una fila por conversación) para que
      el móvil y el ordenador tengan lo mismo. Las claves de los cerebros de cada usuario llegan ya CIFRADAS por su
@@ -14,7 +14,7 @@ const DIA_SEG = 86400;
 const SES_USUARIO = 30 * DIA_SEG, SES_ADMIN = 8 * 3600;
 const CK_USUARIO = '__Host-mia', CK_ADMIN = '__Host-mia_adm';
 const AJUSTES_DEF = { prueba_dia: '15', plus_dia: '150', tope_global: '150', registro: '1' };
-const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad)$/;
+const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad|conectores)$/;
 
 const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS usuarios(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, hash TEXT NOT NULL, sal TEXT NOT NULL,
@@ -32,9 +32,13 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS adm_ses(h TEXT PRIMARY KEY, exp INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS adm_registro(t INTEGER, accion TEXT)`
 ];
+// columnas añadidas después (una base ya creada no las tiene): se añaden una vez; si ya existen, falla y se ignora
+const COLUMNAS_NUEVAS = ['ALTER TABLE usuarios ADD COLUMN google TEXT', 'ALTER TABLE usuarios ADD COLUMN llave TEXT'];
 let preparado = null;
 function preparar(env) {
-  if (!preparado) preparado = env.DB.batch(ESQUEMA.map((s) => env.DB.prepare(s))).catch((e) => { preparado = null; throw e; });
+  if (!preparado) preparado = env.DB.batch(ESQUEMA.map((s) => env.DB.prepare(s)))
+    .then(() => Promise.all(COLUMNAS_NUEVAS.map((c) => env.DB.prepare(c).run().catch(() => null))))
+    .catch((e) => { preparado = null; throw e; });
   return preparado;
 }
 
@@ -92,7 +96,7 @@ async function abrirSesion(env, uid) {
 async function quienEs(env, req) {
   const tok = galletas(req)[CK_USUARIO];
   if (!tok || !/^[0-9a-f]{64}$/.test(tok)) return null;
-  const u = await env.DB.prepare('SELECT u.id, u.email, u.nombre, u.plan, u.bloqueado, u.visto, u.creado FROM sesiones s JOIN usuarios u ON u.id = s.uid WHERE s.h = ? AND s.exp > ?')
+  const u = await env.DB.prepare("SELECT u.id, u.email, u.nombre, u.plan, u.bloqueado, u.visto, u.creado, u.hash <> '' AS hash, u.google FROM sesiones s JOIN usuarios u ON u.id = s.uid WHERE s.h = ? AND s.exp > ?")
     .bind(await sha(tok), ahora()).first();
   if (!u || u.bloqueado) return null;
   if (!u.visto || ahora() - u.visto > 3600) await env.DB.prepare('UPDATE usuarios SET visto = ? WHERE id = ?').bind(ahora(), u.id).run();
@@ -107,9 +111,56 @@ async function registrarAdmin(env, accion) {
   await env.DB.prepare('INSERT INTO adm_registro(t, accion) VALUES(?, ?)').bind(ahora(), String(accion).slice(0, 200)).run();
 }
 
+/* ---------- «no soy un robot» (Cloudflare Turnstile) ----------
+   Solo si Marc ha puesto TURNSTILE_SITE (variable) y TURNSTILE_SECRET (Secret). Se pide al crear cuenta y tras 3 fallos al entrar.
+   Casi siempre es invisible: Cloudflare solo enseña la casilla si sospecha. */
+const prueba = (env, k) => env.PRUEBAS === '1' ? env[k] : '';   // direcciones falsas, SOLO en las pruebas locales (tools/probar_web.py)
+const robotActivo = (env) => !!(env.TURNSTILE_SITE && env.TURNSTILE_SECRET);
+async function noEsRobot(env, token, ip) {
+  if (!robotActivo(env)) return true;
+  if (!token || String(token).length > 2048) return false;
+  const f = new FormData(); f.append('secret', env.TURNSTILE_SECRET); f.append('response', String(token)); if (ip !== 'x') f.append('remoteip', ip);
+  try { const r = await fetch(prueba(env, 'TURNSTILE_URL') || 'https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: f }); return !!(await r.json()).success; }
+  catch { return false; }
+}
+
+/* ---------- entrar con Google ----------
+   El aparato recibe de Google un «carné» firmado (ID token). Aquí se comprueba la firma con las llaves públicas de Google,
+   que sea para M.I.A. (GOOGLE_CLIENT_ID), que no haya caducado y que Google haya verificado el correo. */
+let LLAVES_G = { t: 0, keys: [] };
+function b64url(t) { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; return Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); }
+async function llavesGoogle(env, forzar) {
+  if (!forzar && LLAVES_G.keys.length && Date.now() - LLAVES_G.t < 3600_000) return LLAVES_G.keys;
+  const r = await fetch(prueba(env, 'GOOGLE_CERTS_URL') || 'https://www.googleapis.com/oauth2/v3/certs', { cf: { cacheTtl: 3600, cacheEverything: true } });
+  LLAVES_G = { t: Date.now(), keys: (await r.json()).keys || [] };
+  return LLAVES_G.keys;
+}
+const errG = (m, st) => Object.assign(new Error(m), { st });
+async function carneGoogle(env, cred) {
+  if (!env.GOOGLE_CLIENT_ID) throw errG('Entrar con Google aún no está activado.', 503);
+  cred = String(cred || '');
+  const partes = cred.split('.');
+  if (partes.length !== 3 || cred.length > 4096) throw errG('Google no ha devuelto un carné válido.', 400);
+  let cab, dat;
+  try { cab = JSON.parse(new TextDecoder().decode(b64url(partes[0]))); dat = JSON.parse(new TextDecoder().decode(b64url(partes[1]))); }
+  catch { throw errG('Carné de Google roto.', 400); }
+  if (cab.alg !== 'RS256') throw errG('Carné de Google no válido.', 400);
+  let jwk = (await llavesGoogle(env)).find((k) => k.kid === cab.kid);
+  if (!jwk) jwk = (await llavesGoogle(env, true)).find((k) => k.kid === cab.kid);
+  if (!jwk) throw errG('Carné de Google no válido.', 401);
+  const llave = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', llave, b64url(partes[2]), enc.encode(partes[0] + '.' + partes[1]));
+  const t = ahora();
+  if (!ok || !['accounts.google.com', 'https://accounts.google.com'].includes(dat.iss) || dat.aud !== env.GOOGLE_CLIENT_ID
+    || !(dat.exp > t) || !(dat.iat < t + 300) || t - dat.iat > 900 || !dat.sub || !dat.email || dat.email_verified !== true)
+    throw errG('Google no ha confirmado tu cuenta. Inténtalo otra vez.', 401);
+  return { sub: String(dat.sub), email: String(dat.email).toLowerCase(), nombre: String(dat.given_name || dat.name || '').replace(/[<>"]/g, '').slice(0, 40) };
+}
+const llaveNueva = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+
 /* ---------- cuentas ---------- */
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
-function datosPublicos(u) { return { email: u.email, nombre: u.nombre, plan: u.plan, creado: u.creado }; }
+function datosPublicos(u) { return { email: u.email, nombre: u.nombre, plan: u.plan, creado: u.creado, tieneClave: !!u.hash, google: !!u.google }; }
 
 async function registro(env, req) {
   const d = await leerJSON(req, 5000), ip = ipDe(req), aj = await ajustes(env);
@@ -119,23 +170,69 @@ async function registro(env, req) {
   if (!EMAIL_RE.test(email)) return json({ error: 'Ese correo no parece válido.' }, 400);
   if (!/^[0-9a-f]{64}$/.test(clave)) return json({ error: 'Contraseña no válida.' }, 400);
   if (d.acepto !== true) return json({ error: 'Para crear la cuenta tienes que aceptar los Términos y la Política de privacidad.' }, 400);
-  if (await env.DB.prepare('SELECT 1 FROM usuarios WHERE email = ?').bind(email).first()) return json({ error: 'Ya hay una cuenta con ese correo. Entra con tu contraseña.' }, 409);
+  if (await env.DB.prepare('SELECT 1 FROM usuarios WHERE email = ?').bind(email).first()) return json({ error: 'Ya hay una cuenta con ese correo. Entra con tu contraseña (o con Google).' }, 409);
+  if (!(await noEsRobot(env, d.robot, ip))) return json({ error: 'Confirma que no eres un robot y vuelve a pulsar.', robot: 1 }, 428);
   await apuntarIntento(env, 'reg:' + ip);
   const id = azar(12), sal = azar(16);
   await env.DB.prepare('INSERT INTO usuarios(id, email, hash, sal, nombre, creado, visto, acepto) VALUES(?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, email, await sha(sal + clave), sal, nombre, ahora(), ahora(), ahora()).run();
-  return json({ ok: 1, uid: id, ...datosPublicos({ email, nombre, plan: 'prueba', creado: ahora() }) }, 200, { 'Set-Cookie': await abrirSesion(env, id) });
+  return json({ ok: 1, uid: id, ...datosPublicos({ email, nombre, plan: 'prueba', creado: ahora(), hash: 1 }) }, 200, { 'Set-Cookie': await abrirSesion(env, id) });
 }
 
 async function entrar(env, req) {
   const d = await leerJSON(req, 5000), ip = ipDe(req);
   const email = String(d.email || '').trim().toLowerCase(), clave = String(d.clave || '');
   if (await frenado(env, 'ent:' + ip, 10, 900) || await frenado(env, 'ent:' + email, 10, 900)) return json({ error: 'Demasiados intentos. Espera 15 minutos.' }, 429);
+  // tras 3 fallos seguidos, «no soy un robot» (si está activado)
+  if (robotActivo(env) && (await frenado(env, 'ent:' + ip, 3, 900) || await frenado(env, 'ent:' + email, 3, 900)) && !(await noEsRobot(env, d.robot, ip)))
+    return json({ error: 'Confirma que no eres un robot y vuelve a pulsar.', robot: 1 }, 428);
   const u = await env.DB.prepare('SELECT * FROM usuarios WHERE email = ?').bind(email).first();
+  if (u && !u.hash) return json({ error: 'Esta cuenta se creó con Google: pulsa «Continuar con Google».' }, 401);
   const ok = u && /^[0-9a-f]{64}$/.test(clave) && await iguales(await sha(u.sal + clave), u.hash);
   if (!ok) { await apuntarIntento(env, 'ent:' + ip); await apuntarIntento(env, 'ent:' + email); return json({ error: 'Correo o contraseña incorrectos.' }, 401); }
   if (u.bloqueado) return json({ error: 'Esta cuenta está bloqueada. Escribe al soporte de M.I.A.' }, 403);
   return json({ ok: 1, uid: u.id, ...datosPublicos(u) }, 200, { 'Set-Cookie': await abrirSesion(env, u.id) });
+}
+
+/* Entrar (o crear la cuenta) con Google. Con «nueva» (la contraseña nueva ya convertida en el aparato) sirve también
+   para RECUPERAR la contraseña o ponerle una a una cuenta de Google: Google demuestra que el correo es tuyo. Al cambiarla
+   se cierran las demás sesiones y se borran las claves de cerebros guardadas (iban cifradas con la llave vieja; la memoria no se toca). */
+async function conGoogle(env, req) {
+  const d = await leerJSON(req, 10000), ip = ipDe(req);
+  if (await frenado(env, 'goo:' + ip, 30, 900)) return json({ error: 'Demasiados intentos. Espera 15 minutos.' }, 429);
+  await apuntarIntento(env, 'goo:' + ip);
+  const g = await carneGoogle(env, d.credential);
+  const nueva = d.nueva ? String(d.nueva) : '';
+  if (nueva && !/^[0-9a-f]{64}$/.test(nueva)) return json({ error: 'Contraseña no válida.' }, 400);
+  let u = await env.DB.prepare('SELECT * FROM usuarios WHERE google = ?').bind(g.sub).first()
+    || await env.DB.prepare('SELECT * FROM usuarios WHERE email = ?').bind(g.email).first();
+  if (!u) {
+    if (nueva) return json({ error: 'No hay ninguna cuenta de M.I.A. con ' + g.email + '. Crea una nueva.' }, 404);
+    if ((await ajustes(env)).registro !== '1') return json({ error: 'Ahora mismo no se pueden crear cuentas nuevas.' }, 403);
+    if (d.acepto !== true) return json({ error: 'Para crear la cuenta tienes que aceptar los Términos y la Política de privacidad.' }, 400);
+    if (await frenado(env, 'reg:' + ip, 5, 3600)) return json({ error: 'Demasiadas cuentas desde aquí. Prueba dentro de un rato.' }, 429);
+    await apuntarIntento(env, 'reg:' + ip);
+    const id = azar(12);
+    await env.DB.prepare("INSERT INTO usuarios(id, email, hash, sal, nombre, creado, visto, acepto, google, llave) VALUES(?, ?, '', '', ?, ?, ?, ?, ?, ?)")
+      .bind(id, g.email, g.nombre, ahora(), ahora(), ahora(), g.sub, llaveNueva()).run();
+    u = await env.DB.prepare('SELECT * FROM usuarios WHERE id = ?').bind(id).first();
+    return json({ ok: 1, nueva_cuenta: 1, uid: u.id, llave: u.llave, ...datosPublicos(u) }, 200, { 'Set-Cookie': await abrirSesion(env, u.id) });
+  }
+  if (u.bloqueado) return json({ error: 'Esta cuenta está bloqueada. Escribe al soporte de M.I.A.' }, 403);
+  if (u.google && u.google !== g.sub) return json({ error: 'Esta cuenta de M.I.A. está unida a otra cuenta de Google.' }, 409);
+  const ps = [];
+  if (!u.google) ps.push(env.DB.prepare('UPDATE usuarios SET google = ? WHERE id = ?').bind(g.sub, u.id));   // correo verificado por Google: se unen
+  if (!u.llave) { u.llave = llaveNueva(); ps.push(env.DB.prepare('UPDATE usuarios SET llave = ? WHERE id = ?').bind(u.llave, u.id)); }
+  if (nueva) {
+    const sal = azar(16);
+    ps.push(env.DB.prepare('UPDATE usuarios SET hash = ?, sal = ? WHERE id = ?').bind(await sha(sal + nueva), sal, u.id),
+      env.DB.prepare("DELETE FROM kv WHERE uid = ? AND k = 'conex_cifradas'").bind(u.id),
+      env.DB.prepare('DELETE FROM sesiones WHERE uid = ?').bind(u.id));
+    u.hash = 1;
+  }
+  if (ps.length) await env.DB.batch(ps);
+  u.google = g.sub;
+  return json({ ok: 1, uid: u.id, llave: u.llave, ...datosPublicos(u) }, 200, { 'Set-Cookie': await abrirSesion(env, u.id) });
 }
 
 async function salir(env, req) {
@@ -145,9 +242,12 @@ async function salir(env, req) {
 }
 
 async function borrarCuenta(env, req, u) {
-  const d = await leerJSON(req, 5000);
-  const x = await env.DB.prepare('SELECT hash, sal FROM usuarios WHERE id = ?').bind(u.id).first();
-  if (!/^[0-9a-f]{64}$/.test(String(d.clave || '')) || !(await iguales(await sha(x.sal + d.clave), x.hash))) return json({ error: 'Contraseña incorrecta.' }, 401);
+  const d = await leerJSON(req, 10000);
+  const x = await env.DB.prepare('SELECT hash, sal, google FROM usuarios WHERE id = ?').bind(u.id).first();
+  if (d.credential) {   // con Google: se confirma volviendo a pasar por Google
+    const g = await carneGoogle(env, d.credential);
+    if (g.sub !== x.google) return json({ error: 'Esa no es la cuenta de Google de esta cuenta.' }, 401);
+  } else if (!x.hash || !/^[0-9a-f]{64}$/.test(String(d.clave || '')) || !(await iguales(await sha(x.sal + d.clave), x.hash))) return json({ error: 'Contraseña incorrecta.' }, 401);
   await env.DB.batch(['convs', 'kv', 'sesiones', 'uso'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE uid = ?`).bind(u.id))
     .concat([env.DB.prepare('DELETE FROM usuarios WHERE id = ?').bind(u.id)]));
   return json({ ok: 1 }, 200, { 'Set-Cookie': galleta(CK_USUARIO, '', 0) });
@@ -199,6 +299,39 @@ async function bajar(env, url, u) {
     if (bytes > 1_500_000 && c.rev > convs[0].rev) { hasta = Math.min(hasta, c.rev - 1); break; }
   }
   return json({ kv: kv.filter((x) => x.rev <= hasta), convs: convs.filter((x) => x.rev <= hasta), hasta, mas: hasta < tope });
+}
+
+/* ---------- noticias (conector de Mini Pony) ----------
+   Titulares de las portadas públicas (RSS) de medios conocidos: solo el titular, el medio y el enlace; guardados 20 minutos.
+   No sale nada de la persona hacia los medios: la petición la hace este servidor. */
+const FUENTES = {
+  es: [['RTVE', 'https://api2.rtve.es/rss/temas_noticias.xml'], ['El País', 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada']],
+  ca: [['3Cat', 'https://www.3cat.cat/rss/324/titulars.xml'], ['VilaWeb', 'https://www.vilaweb.cat/feed/']],
+  en: [['BBC', 'https://feeds.bbci.co.uk/news/rss.xml'], ['The Guardian', 'https://www.theguardian.com/world/rss']]
+};
+function titulares(xml, medio) {
+  const out = [];
+  for (const m of xml.matchAll(/<item\b[\s\S]*?<\/item>/g)) {
+    const t = (m[0].match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/) || [])[1];
+    const l = (m[0].match(/<link>(?:<!\[CDATA\[)?\s*(https?:\/\/[^<\s\]]+)/) || [])[1];
+    if (!t) continue;
+    const limpio = t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+    if (limpio) out.push({ t: limpio.slice(0, 200), l: l || '', m: medio });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+async function noticias(env, url) {
+  const lg = /^(es|ca|en)$/.test(url.searchParams.get('lg') || '') ? url.searchParams.get('lg') : 'es';
+  const cache = caches.default, clave = new Request('https://mia-cache.invalid/noticias/' + lg);
+  const hay = await cache.match(clave).catch(() => null);
+  if (hay) return new Response(hay.body, { headers: CABECERAS });
+  const listas = await Promise.all(FUENTES[lg].map(([medio, u]) => fetch(prueba(env, 'RSS_PRUEBA') || u, { headers: { 'User-Agent': 'M.I.A./1.0' }, cf: { cacheTtl: 900 } })
+    .then((r) => r.ok ? r.text() : '').then((x) => titulares(x.slice(0, 600_000), medio)).catch(() => [])));
+  const items = []; for (let i = 0; i < 6; i++) listas.forEach((l) => { if (l[i]) items.push(l[i]); });
+  const cuerpo = JSON.stringify({ items: items.slice(0, 8), lg });
+  if (items.length) await cache.put(clave, new Response(cuerpo, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=1200' } })).catch(() => null);
+  return new Response(cuerpo, { headers: CABECERAS });
 }
 
 /* ---------- cerebro de prueba (Gemma 4 en Workers AI, cuenta de Mía) ---------- */
@@ -272,7 +405,7 @@ async function adminApi(env, req, url) {
   }
   if (req.method === 'GET' && p === 'usuario') {
     const id = String(q.get('id') || '');
-    const u = await env.DB.prepare('SELECT id, email, nombre, plan, bloqueado, creado, visto FROM usuarios WHERE id = ?').bind(id).first();
+    const u = await env.DB.prepare("SELECT id, email, nombre, plan, bloqueado, creado, visto, google IS NOT NULL AS con_google, hash <> '' AS con_clave FROM usuarios WHERE id = ?").bind(id).first();
     if (!u) return json({ error: 'no existe' }, 404);
     const kv = (await env.DB.prepare("SELECT k, v, t FROM kv WHERE uid = ? AND k <> 'conex_cifradas'").bind(id).all()).results;
     const convs = (await env.DB.prepare('SELECT conv, fuente, n, ts FROM convs WHERE uid = ? ORDER BY ts DESC LIMIT 500').bind(id).all()).results;
@@ -334,7 +467,10 @@ export default {
       // contra peticiones desde otras webs: lo que cambia algo tiene que venir de aquí mismo
       if (m !== 'GET' && m !== 'HEAD') { const o = req.headers.get('Origin'); if (!o || o !== url.origin) return json({ error: 'origen' }, 403); }
       await preparar(env);
-      if (p === '/api/estado' && m === 'GET') { const aj = await ajustes(env); return json({ registro: aj.registro === '1', google: !!env.GOOGLE_CLIENT_ID }); }
+      if (p === '/api/estado' && m === 'GET') { const aj = await ajustes(env);
+        return json({ registro: aj.registro === '1', google: env.GOOGLE_CLIENT_ID || '', robot: robotActivo(env) ? env.TURNSTILE_SITE : '' }); }
+      if (p === '/api/google' && m === 'POST') return await conGoogle(env, req);
+      if (p === '/api/prueba/limpiar' && env.PRUEBAS === '1') { await env.DB.prepare('DELETE FROM intentos').run(); return json({ ok: 1 }); }   // solo pruebas locales
       if (p === '/api/registro' && m === 'POST') return await registro(env, req);
       if (p === '/api/entrar' && m === 'POST') return await entrar(env, req);
       if (p === '/api/salir' && m === 'POST') return await salir(env, req);
@@ -347,6 +483,7 @@ export default {
         const tope = parseInt(u.plan === 'plus' ? aj.plus_dia : aj.prueba_dia, 10) || 0;
         return json({ uid: u.id, ...datosPublicos(u), cerebro: { tope, usadas: us?.n || 0 } }); }
       if (p === '/api/sync' && m === 'GET') return await bajar(env, url, u);
+      if (p === '/api/noticias' && m === 'GET') return await noticias(env, url);
       if (p === '/api/sync' && m === 'POST') return await subir(env, req, u);
       if (p === '/api/pensar' && m === 'POST') return await pensar(env, req, u);
       if (p === '/api/borrar-memoria' && m === 'POST') return await borrarMemoria(env, u);

@@ -105,11 +105,13 @@ html{background:#050305}
 <script src="pony.js"></script>
 <script src="importar.js"></script>
 <script src="cuenta.js"></script>
+<script src="acceso.js"></script>
+<script src="conectores.js"></script>
 <script src="mia_web.js"></script>
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v77</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v78</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -488,11 +490,15 @@ function conTono(text,tono){ // aplica el tono a la última frase si quedó como
  var ult=text.slice(i<0?0:i+2).replace(/\.$/,'');ult=ult.charAt(0).toLowerCase()+ult.slice(1);
  return (i<0?'':text.slice(0,i+2))+frase(ult,tono)}
 var brainWarned=false,rt=0,rtN=0;
+function ctxConector(raw){return {lg:LG(),privado:PRIV.local,ciudad:lsGet('mia_ciudad',null),email:((window.CUENTA&&CUENTA.datos())||{}).email,
+ repetir:function(){reply(raw,1)},decir:function(m){say(m,'curiosa',followUp)}}}
 function reply(raw,reint){
  if(!reint){clearTimeout(rt);rtN=0}
  if(!reint&&ordenPausa(raw))return;
  var t=norm(raw).replace(/[¿?¡!.,]/g,'').trim();
  if(!t)return followUp();
+ var cz=window.CONECTORES&&CONECTORES.buscar(raw,ctxConector(raw));   // conectores: moneda, festivos, noticias, calendario… (ver src/web/conectores.js)
+ if(cz){info('🐴 Mini Pony · mirando…'+tonoTxt());setEmo('pensando');status('Pensando…');cz.then(function(x){usarHerr(raw,x)});return}
  var ent=entender(raw);if(['hora','fecha','momento','calculo','despedida'].indexOf(ent.id)>=0&&pony(raw,ULTONO)){info('🐴 Mini Pony · aquí mismo, sin gastar nada'+tonoTxt());return scripted(raw)}
  var hz=herramienta(raw),mc=!PRIV.local&&limpia(raw).match(/^(?:mi ciudad es|cambia mi ciudad a|mi ciudad ahora es) ([a-zñ ]{2,30})$/);
  if(mc)hz=ponerCiudad(mc[1]);
@@ -629,7 +635,7 @@ setInterval(mirarRecs,5000);
 function herramienta(raw){
  var r=recordatorio(raw);if(r)return Promise.resolve(r);   // va también en 🤫: no usa internet
  if(PRIV.local)return null;                                    // 🤫 = sin internet
- if(TIEMPO_RE.test(limpia(raw)))return tiempo(raw);
+ if(TIEMPO_RE.test(limpia(raw))&&(!window.CONECTORES||CONECTORES.activo('tiempo')))return tiempo(raw);
  return null}
 function ponerCiudad(c){return fetchT('https://geocoding-api.open-meteo.com/v1/search?count=1&language=es&format=json&name='+encodeURIComponent(c),7000).then(function(r){return r.json()}).then(function(d){var x=(d.results||[])[0];if(!x)return {r:'No encuentro esa ciudad. Prueba con otro nombre.',e:'curiosa'};
  lsSet('mia_ciudad',{n:x.name,lat:x.latitude,lon:x.longitude});return {r:'Apuntado: cuando me preguntes el tiempo, miraré '+x.name+'.',e:'contenta',src:'🌦️ ciudad para el tiempo'}}).catch(function(){return {r:'No he podido buscar esa ciudad ahora.',e:'curiosa'}})}
@@ -639,11 +645,11 @@ function usarHerr(raw,x){info((x.src||'🐴 Mini Pony')+' · sin gastar cerebro'
 // Sin cerebro grande: Mini Pony contesta lo que sabe, busca en Wikipedia, y si no, lo dice claro. Nunca «mi cerebro descansa».
 function sinCerebro(raw,d){d=d||{};
  if(pony(raw,ULTONO)){info('🐴 Mini Pony'+(d.caido?' · sin el ordenador de casa':' · sin cerebro en la nube')+tonoTxt());return scripted(raw)}
- var tema=PRIV.local?null:saberDe(raw);
+ var tema=PRIV.local||(window.CONECTORES&&!CONECTORES.activo('wikipedia'))?null:saberDe(raw);
  if(tema){info('📚 Buscando en Wikipedia…');setEmo('pensando');wiki(tema).then(function(x){if(x)usarHerr(raw,x);else sinCerebroFrase(raw,d)});return}
  sinCerebroFrase(raw,d)}
 function sinCerebroFrase(raw,d){
- var basico=brainWarned?'':L(' Lo que sí sé hacer sola: la hora, la fecha, cuentas, el tiempo, recordatorios, chistes y buscar en Wikipedia si me preguntas «¿quién es…?» o «¿qué es…?».',' El que sí que sé fer sola: l\'hora, la data, comptes, el temps, recordatoris, acudits i buscar a la Viquipèdia si em preguntes «qui és…?» o «què és…?».',' What I can do on my own: the time, the date, sums, the weather, reminders, jokes, and look things up on Wikipedia if you ask «who is…?» or «what is…?».');
+ var basico=brainWarned?'':L(' Lo que sí sé hacer sola: la hora, cuentas, el tiempo, el cambio de moneda, festivos, noticias, traducir, recordatorios, chistes y buscar en Wikipedia si me preguntas «¿quién es…?».',' El que sí que sé fer sola: l\'hora, comptes, el temps, el canvi de moneda, festius, notícies, traduir, recordatoris, acudits i buscar a la Viquipèdia si em preguntes «qui és…?».',' What I can do on my own: the time, sums, the weather, exchange rates, holidays, news, translations, reminders, jokes, and Wikipedia if you ask «who is…?».');
  var seg=Math.max(60,d.espera||90),min=Math.max(1,Math.round(seg/60)),r,NO=L(' Eso no lo sé hacer sola.',' Això no ho sé fer sola.',' I can\'t do that on my own.');
  if(d.caido)r=L('No llego al ordenador de casa, ¿está apagado? Mientras tanto voy en modo básico.','No arribo a l\'ordinador de casa, està apagat? Mentrestant vaig en mode bàsic.','I can\'t reach the home computer. Is it off? Meanwhile I\'m on basics.')+NO+basico;
  else if(d.lento)r=L('Mi cerebro grande está tardando demasiado. Pregúntamelo otra vez en un momento.','El meu cervell gran tarda massa. Pregunta-m\'ho una altra vegada d\'aquí a un moment.','My big brain is taking too long. Ask me again in a moment.');
@@ -783,7 +789,7 @@ function pony(raw,tono){
   case 'despedida':r=h>=21||h<6?L('Buenas noches'+C()+'. Descansa, yo me quedo vigilando.','Bona nit'+C()+'. Descansa, jo em quedo vigilant.','Good night'+C()+'. Rest well, I\'ll keep watch.'):L('Hasta luego. Aquí estaré cuando vuelvas.','Fins després. Aquí seré quan tornis.','See you later. I\'ll be here when you\'re back.');e='cansada';sleep=true;break;
   case 'gracias':r=L(['De nada. Para eso estoy.','Nada, hombre.','A mandar.'][h%3],'De res. Per això hi soc.','You\'re welcome. That\'s what I\'m here for.');e='contenta';break;
   case 'quien':r=L('Soy Mía, tu asistente. Ahora mismo voy con lo básico, sin cerebro grande.','Soc la Mía, la teva assistent. Ara mateix vaig amb el bàsic, sense el cervell gran.','I\'m Mía, your assistant. Right now I\'m on basics, without my big brain.');e='contenta';break;
-  case 'quehaces':r=L('Sin cerebro grande sé decirte la hora, el día, hacer cuentas, el tiempo, recordatorios, contarte un chiste y escucharte. Con mi cerebro grande, casi de todo.','Sense el cervell gran sé dir-te l\'hora, el dia, fer comptes, el temps, recordatoris, explicar-te un acudit i escoltar-te. Amb el cervell gran, gairebé de tot.','Without my big brain I can tell you the time and date, do sums, check the weather, set reminders, tell you a joke and listen. With my big brain, almost anything.');e='curiosa';break;
+  case 'quehaces':r=L('Sin cerebro grande sé la hora y el día, cuentas y medidas, el tiempo, el cambio de moneda, festivos, noticias, la luna y el sol, traducir frases, datos de países, recordatorios y chistes. Con el cerebro grande, casi de todo.','Sense el cervell gran sé l\'hora i el dia, comptes i mesures, el temps, el canvi de moneda, festius, notícies, la lluna i el sol, traduir frases, dades de països, recordatoris i acudits. Amb el cervell gran, gairebé de tot.','Without my big brain I know the time and date, sums and units, the weather, exchange rates, public holidays, news, the moon and sun, translations, country facts, reminders and jokes. With my big brain, almost anything.');e='curiosa';break;
   case 'chiste':var J=JOKES[LG()]||JOKES.es;r=J[Math.floor(Math.random()*J.length)];e='riendo';break;
   case 'cumplido':r=L('Yo también, pero no te lo creas tanto.','Jo també, però no t\'ho creguis tant.','Me too, but don\'t let it go to your head.');e='enamorada';break;
   case 'insulto':r=L('Oye, un respeto. Que soy tu IA, no tu saco de boxeo.','Ei, una mica de respecte. Soc la teva IA, no el teu sac de boxa.','Hey, a little respect. I\'m your AI, not your punching bag.');e='enfadada';break;

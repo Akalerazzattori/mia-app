@@ -19,23 +19,45 @@ input[type=email],input[type=password],input[type=text]{width:100%;padding:12px;
 a{color:#9db4ff}button.pri{width:100%;margin-top:18px;padding:13px;border:0;border-radius:11px;background:var(--a);color:#fff;font-size:16px;font-weight:600;cursor:pointer}
 button.pri:disabled{opacity:.6;cursor:wait}#msg{min-height:1.3em;margin-top:12px;color:var(--m);font-size:14px;text-align:center}
 .nota{font-size:13px;color:var(--s);margin-top:14px;line-height:1.45}.oculto{display:none}
+.gbtn{display:flex;justify-content:center;min-height:44px}.sep{display:flex;align-items:center;gap:10px;color:var(--s);font-size:13px;margin:16px 0 4px}
+.sep:before,.sep:after{content:"";flex:1;height:1px;background:var(--b)}.chica{font-size:12px;color:var(--s);text-align:center;margin:8px 0 0;line-height:1.4}
+.enlace{background:none;border:0;color:#9db4ff;font-size:14px;cursor:pointer;padding:0;margin-top:14px;text-decoration:underline}
+#robot{display:flex;justify-content:center;margin-top:10px}#robot:empty{display:none}.ok{color:#7fe0a8}
 </style></head>
 <body><main><div class="caja">
  <div class="ojos"><i></i><i></i></div>
  <h1>M.I.A.</h1><p class="sub">Tu asistente personal de voz</p>
+ <div id="principal">
  <div class="tabs"><button id="tEntrar" class="on" type="button">Entrar</button><button id="tCrear" type="button">Crear cuenta</button></div>
+ <div id="conGoogle" class="oculto"><div class="gbtn" id="gbtn"></div>
+  <p class="chica">Al continuar con Google aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a> y la <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> de M.I.A.</p>
+  <div class="sep">o con tu correo</div></div>
  <form id="f" autocomplete="on">
   <div id="filaNombre" class="oculto"><label for="nombre">¿Cómo quieres que te llame?</label><input type="text" id="nombre" maxlength="40" autocomplete="nickname"></div>
   <label for="email">Correo electrónico</label><input type="email" id="email" required autocomplete="username" inputmode="email">
   <label for="pass">Contraseña</label><input type="password" id="pass" required minlength="8" autocomplete="current-password">
   <div id="filaRep" class="oculto"><label for="pass2">Repite la contraseña</label><input type="password" id="pass2" minlength="8" autocomplete="new-password"></div>
   <div id="filaAcepto" class="acepto oculto"><input type="checkbox" id="acepto"><label for="acepto" style="margin:0">He leído y acepto los <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a> y la <a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>.</label></div>
+  <div id="robot"></div>
   <button class="pri" id="boton">Entrar</button>
   <div id="msg" role="alert"></div>
  </form>
- <p class="nota" id="notaCrear">Tu cuenta guarda tu memoria y tus conversaciones para que M.I.A. sea la misma en el móvil y en el ordenador. Tu contraseña nunca sale de tu aparato tal cual. <b>Apúntala bien</b>: por ahora no se puede recuperar por correo.</p>
+ <button class="enlace" id="olvido" type="button">¿Has olvidado la contraseña?</button>
+ <p class="nota" id="notaCrear">Tu cuenta guarda tu memoria y tus conversaciones para que M.I.A. sea la misma en el móvil y en el ordenador. Tu contraseña nunca sale de tu aparato tal cual.</p>
+ </div>
+ <div id="recuperar" class="oculto">
+  <h2 style="margin:6px 0 8px;font-size:19px">Recuperar la contraseña</h2>
+  <p class="nota" style="margin-top:0">Elige una contraseña nueva y confirma con Google que el correo es tuyo (tiene que ser el mismo correo de tu cuenta de M.I.A.).
+   Tu memoria y tus conversaciones se quedan. Las claves de cerebros que hubieras conectado se borran y las vuelves a poner.</p>
+  <label for="np1">Contraseña nueva</label><input type="password" id="np1" minlength="8" autocomplete="new-password">
+  <label for="np2">Repítela</label><input type="password" id="np2" minlength="8" autocomplete="new-password">
+  <div style="margin-top:16px" class="gbtn" id="gbtn2"></div>
+  <p class="nota oculto" id="sinGoogle">Recuperar con Google aún no está activado. Escríbenos a <a href="mailto:akale.razzattori@gmail.com">akale.razzattori@gmail.com</a> desde el correo de tu cuenta.</p>
+  <div id="msg2" role="alert" style="min-height:1.3em;margin-top:12px;color:var(--m);font-size:14px;text-align:center"></div>
+  <button class="enlace" id="volver" type="button">← Volver</button>
+ </div>
 </div></main>
-<script src="memoria.js"></script><script src="conexiones.js"></script><script src="pony.js"></script><script src="cuenta.js"></script>
+<script src="memoria.js"></script><script src="conexiones.js"></script><script src="pony.js"></script><script src="cuenta.js"></script><script src="acceso.js"></script>
 <script>
 (function () {
   'use strict';
@@ -44,7 +66,27 @@ button.pri:disabled{opacity:.6;cursor:wait}#msg{min-height:1.3em;margin-top:12px
     crear = c; $('tEntrar').classList.toggle('on', !c); $('tCrear').classList.toggle('on', c);
     ['filaNombre', 'filaRep', 'filaAcepto'].forEach(function (i) { $(i).classList.toggle('oculto', !c); });
     $('boton').textContent = c ? 'Crear cuenta' : 'Entrar'; $('pass').autocomplete = c ? 'new-password' : 'current-password'; $('msg').textContent = '';
+    $('olvido').classList.toggle('oculto', c);
   }
+  function irA() { return CUENTA.sincronizar().then(function () { location.replace('./'); }); }
+  // Google: entrar o crear la cuenta en un paso
+  ACCESO.botonGoogle($('gbtn'), function (cred) {
+    var m = $('msg'); m.className = ''; m.textContent = 'Entrando con Google…';
+    CUENTA.google(cred, { acepto: true }).then(irA, function (e) { m.textContent = e.message || 'No se ha podido entrar con Google.'; });
+  }).then(function (si) { $('conGoogle').classList.toggle('oculto', !si); });
+  // recuperar la contraseña con Google
+  function recuperar(si) {
+    $('principal').classList.toggle('oculto', si); $('recuperar').classList.toggle('oculto', !si); $('msg2').textContent = '';
+    if (!si) return;
+    ACCESO.botonGoogle($('gbtn2'), function (cred) {
+      var a = $('np1').value, b = $('np2').value, m = $('msg2');
+      if (a.length < 8) { m.textContent = 'La contraseña nueva tiene que tener al menos 8 caracteres. Escríbela y vuelve a pulsar.'; return; }
+      if (a !== b) { m.textContent = 'Las dos contraseñas no coinciden. Corrígelas y vuelve a pulsar.'; return; }
+      m.textContent = 'Cambiando la contraseña…';
+      CUENTA.google(cred, { nueva: a }).then(irA, function (e) { m.textContent = e.message || 'No se ha podido.'; });
+    }, 'continue_with').then(function (ok) { $('gbtn2').classList.toggle('oculto', !ok); $('sinGoogle').classList.toggle('oculto', ok); });
+  }
+  $('olvido').onclick = function () { recuperar(true); }; $('volver').onclick = function () { recuperar(false); };
   $('tEntrar').onclick = function () { modo(false); }; $('tCrear').onclick = function () { modo(true); };
   if (location.hash === '#crear') modo(true);
   // si ya hay sesión, directo a M.I.A.
@@ -60,8 +102,14 @@ button.pri:disabled{opacity:.6;cursor:wait}#msg{min-height:1.3em;margin-top:12px
       if (!$('acepto').checked) { m.textContent = 'Para crear la cuenta tienes que aceptar los Términos y la Política de privacidad.'; return; }
     }
     $('boton').disabled = true; $('boton').textContent = crear ? 'Creando tu cuenta…' : 'Entrando…';
-    var p = crear ? CUENTA.registrar(email, pass, $('nombre').value.trim(), true) : CUENTA.entrar(email, pass);
-    p.then(function () { return CUENTA.sincronizar(); }).then(function () { location.replace('./'); }, function (e) {
+    function intentar(robot) { return crear ? CUENTA.registrar(email, pass, $('nombre').value.trim(), true, robot) : CUENTA.entrar(email, pass, robot); }
+    // «no soy un robot»: al crear cuenta siempre; al entrar, solo si el servidor lo pide (tras varios fallos)
+    (crear ? ACCESO.robot($('robot')).then(intentar) : intentar()).catch(function (e) {
+      if (e.http !== 428) throw e;
+      m.textContent = 'Un segundo: compruebo que no eres un robot…';
+      return ACCESO.robot($('robot')).then(function (t) { m.textContent = ''; return intentar(t); });
+    }).then(function () { ACCESO.robotGastado(); return irA(); }, function (e) {
+      ACCESO.robotGastado();
       m.textContent = e.message || 'No se ha podido.'; $('boton').disabled = false; $('boton').textContent = crear ? 'Crear cuenta' : 'Entrar';
     });
   };

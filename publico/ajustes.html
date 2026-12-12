@@ -30,6 +30,9 @@ ul.lista li button{padding:2px 9px}
 label.sw{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
 label.sw input{width:22px;height:22px;flex:none;margin-top:2px}
 details summary{cursor:pointer;color:#5eebff}
+.con{display:flex;gap:10px;align-items:flex-start;border-top:1px solid #2c2128;padding:10px 0}.con:first-child{border-top:0}
+.con .ic{font-size:22px;line-height:1.2;width:28px;text-align:center}.con .tx{flex:1}.con input{width:22px;height:22px;flex:none;margin-top:2px}
+.sale{font-size:13px;color:#8f89a0}
 </style>
 </head>
 <body>
@@ -42,9 +45,16 @@ details summary{cursor:pointer;color:#5eebff}
  <h2>👤 Tu cuenta</h2>
  <div id="cuentaInfo" class="res"></div>
  <div class="fila"><button id="sincro">Sincronizar ahora</button><button id="salir">Cerrar sesión en este aparato</button></div>
+ <div class="peq av" id="avisoPrestada" hidden>En este aparato entraste con Google y tu cuenta tiene contraseña: tus claves de cerebros guardadas no se pueden abrir aquí. Para traerlas, cierra sesión y entra con tu contraseña.</div>
+ <details id="detClave" hidden><summary>Ponerle contraseña a mi cuenta</summary>
+  <div class="peq">Tu cuenta entra con Google. Si le pones contraseña, podrás entrar también con tu correo y tus claves de cerebros irán cifradas con ella (nadie más las podrá abrir). Se cerrará la sesión en tus otros aparatos.</div>
+  <input type="password" id="np1" autocomplete="new-password" placeholder="Contraseña nueva (8 o más)" style="margin-top:6px"><input type="password" id="np2" autocomplete="new-password" placeholder="Repítela" style="margin-top:6px">
+  <div class="fila" id="gClave"></div><div class="res" id="claveRes"></div>
+ </details>
  <details><summary>Borrar mi cuenta</summary>
-  <div class="peq">Se borran para siempre tu cuenta, tu memoria y tus conversaciones de M.I.A. en el servidor y en este aparato. Escribe tu contraseña para confirmarlo.</div>
-  <div class="fila"><input type="password" id="passBorrar" autocomplete="current-password" placeholder="Tu contraseña" style="flex:1"><button class="rojo" id="borrarCuenta">Borrar mi cuenta</button></div>
+  <div class="peq">Se borran para siempre tu cuenta, tu memoria y tus conversaciones de M.I.A. en el servidor y en este aparato. <span id="borrarComo">Escribe tu contraseña para confirmarlo.</span></div>
+  <div class="fila" id="filaPassBorrar"><input type="password" id="passBorrar" autocomplete="current-password" placeholder="Tu contraseña" style="flex:1"><button class="rojo" id="borrarCuenta">Borrar mi cuenta</button></div>
+  <div class="fila" id="gBorrar" hidden></div>
   <div class="res" id="borrarRes"></div>
  </details>
 </div>
@@ -55,6 +65,12 @@ details summary{cursor:pointer;color:#5eebff}
  <div id="cerebros"></div>
  <div class="fila"><button id="probarTodos">Probar todos</button></div>
  <div class="res" id="probarRes"></div>
+</div>
+
+<div class="sec" id="s-conectores">
+ <h2>🔌 Conectores</h2>
+ <div class="peq">Lo que M.I.A. sabe mirar por su cuenta, gratis y sin gastar cerebro. Todos son de solo leer. Debajo de cada uno ves qué datos salen y a quién. Apaga los que no quieras.</div>
+ <div id="conectores"></div>
 </div>
 
 <div class="sec">
@@ -104,7 +120,8 @@ details summary{cursor:pointer;color:#5eebff}
  <h2>🔒 Privacidad</h2>
  <ul style="padding-left:20px;margin:4px 0" class="peq">
   <li><b>Tu cuenta</b> guarda tu memoria y tus conversaciones en los servidores de M.I.A. (Cloudflare) para que estén en todos tus aparatos. Las protegemos y no las vendemos. El personal autorizado de M.I.A. puede revisarlas para dar soporte, mantener la seguridad y mejorar el servicio.</li>
-  <li><b>Tus claves de cerebros</b> van cifradas con tu contraseña: nadie de M.I.A. las puede leer.</li>
+  <li><b>Tus claves de cerebros</b> van cifradas con tu contraseña: nadie de M.I.A. las puede leer. Si tu cuenta entra solo con Google, van cifradas con una llave que guarda M.I.A. y no se enseñan en ningún panel.</li>
+  <li><b>Conectores</b>: cada uno dice arriba qué datos salen y a quién. El de Google Calendar lee tu calendario desde tu aparato con tu permiso; lo que M.I.A. te conteste queda en la conversación, como todo lo demás.</li>
   <li><b>Al contestar</b>, tu pregunta (con tu nombre y lo que M.I.A. sabe de ti) va a la empresa del cerebro que conteste: M.I.A. (Cloudflare), Google, Groq, OpenRouter o Pollinations.</li>
   <li><b>Tu voz</b> la convierte en texto tu propio teléfono o navegador (en iPhone, Apple; en Chrome, Google).</li>
   <li><b>🔒 Modo privado</b> (botón de la cara): contesta solo Mini Pony, no se pregunta a ningún cerebro de fuera y esa conversación se queda en este aparato, sin subirse a tu cuenta.</li>
@@ -118,6 +135,8 @@ details summary{cursor:pointer;color:#5eebff}
 <script src="pony.js"></script>
 <script src="importar.js"></script>
 <script src="cuenta.js"></script>
+<script src="acceso.js"></script>
+<script src="conectores.js"></script>
 <script>
 (function () {
 'use strict';
@@ -244,6 +263,25 @@ $('restaurar').onchange = function () {
     .catch(function (e) { $('copiaRes').textContent = '✗ ' + ((e && e.message) || e); });
 };
 
+/* ---------- conectores ---------- */
+function pintarConectores() {
+  var h = '';
+  CONECTORES.LISTA.forEach(function (k) {
+    var on = CONECTORES.activo(k.id), extra = '';
+    if (k.google && on) { var t = ACCESO.pase(k.google); extra = t ? '<div class="peq ok">✓ Permiso de Google activo en este aparato</div>' : '<div class="fila"><button class="pri" data-pase="' + k.id + '">Dar permiso a Google</button></div>'; }
+    h += '<label class="con"><span class="ic">' + k.icono + '</span><span class="tx"><b>' + esc(k.nombre) + '</b>' + (k.red ? '' : ' <span class="peq ok">sin internet</span>') +
+      '<div class="peq">' + esc(k.que) + '</div><div class="sale">Qué sale: ' + esc(k.salen) + '</div>' + extra + '<div class="res" id="cr_' + k.id + '"></div></span>' +
+      '<input type="checkbox" data-con="' + k.id + '"' + (on ? ' checked' : '') + '></label>';
+  });
+  $('conectores').innerHTML = h;
+  ACCESO.estado().then(function (e) { if (!e.google) { var b = document.querySelector('[data-pase]'); if (b) { b.disabled = true; $('cr_' + b.dataset.pase).textContent = 'Google aún no está activado en M.I.A.'; } } });
+}
+$('conectores').addEventListener('change', function (ev) { var i = ev.target.dataset.con; if (!i) return; CONECTORES.poner(i, ev.target.checked); pintarConectores(); });
+$('conectores').addEventListener('click', function (ev) {
+  var id = ev.target.dataset && ev.target.dataset.pase; if (!id) return; ev.preventDefault();
+  ACCESO.pedirPase(CONECTORES.INFO[id].google, (CUENTA.datos() || {}).email).then(pintarConectores, function (e) { $('cr_' + id).textContent = '✗ ' + e.message; });
+});
+
 /* ---------- cuenta ---------- */
 function pintarCuenta() {
   var d = CUENTA.datos(), c = CUENTA.cerebro(), u = CUENTA.ultima();
@@ -254,13 +292,36 @@ function pintarCuenta() {
 }
 $('sincro').onclick = function () { this.textContent = 'Sincronizando…'; var b = this; CUENTA.sincronizar().then(function () { b.textContent = 'Sincronizar ahora'; pintarTodo(); }); };
 $('salir').onclick = function () { if (confirm('¿Cerrar sesión? Tu memoria se queda en tu cuenta y se borra de este aparato.')) CUENTA.salir(); };
+function pintarCuentaGoogle() {
+  var d = CUENTA.datos(); if (!d) return;
+  $('avisoPrestada').hidden = !CUENTA.clavesPrestadas();
+  var soloG = d.tieneClave === false;
+  $('detClave').hidden = !soloG; $('filaPassBorrar').hidden = soloG; $('gBorrar').hidden = !soloG;
+  $('borrarComo').textContent = soloG ? 'Confirma con Google para borrarla.' : 'Escribe tu contraseña para confirmarlo.';
+  if (!soloG) return;
+  ACCESO.botonGoogle($('gBorrar'), function (cred) {
+    if (!confirm('Última pregunta: ¿borrar tu cuenta de M.I.A. para siempre?')) return;
+    CUENTA.borrarCuenta(null, cred).then(function () { location.replace('entrar.html'); }, function (e) { $('borrarRes').textContent = '✗ ' + e.message; });
+  }, 'continue_with');
+  $('detClave').ontoggle = function () {
+    if (!this.open) return;
+    ACCESO.botonGoogle($('gClave'), function (cred) {
+      var a = $('np1').value, b = $('np2').value;
+      if (a.length < 8) { $('claveRes').textContent = 'La contraseña tiene que tener al menos 8 caracteres.'; return; }
+      if (a !== b) { $('claveRes').textContent = 'Las dos contraseñas no coinciden.'; return; }
+      $('claveRes').textContent = 'Guardando…';
+      CUENTA.google(cred, { nueva: a }).then(function () { return CUENTA.yo(); }).then(function () { $('claveRes').textContent = '✓ Hecho: ya puedes entrar también con tu correo y contraseña.'; pintarTodo(); },
+        function (e) { $('claveRes').textContent = '✗ ' + e.message; });
+    }, 'continue_with');
+  };
+}
 $('borrarCuenta').onclick = function () {
   var p = $('passBorrar').value; if (!p) { $('borrarRes').textContent = 'Escribe tu contraseña.'; return; }
   if (!confirm('Última pregunta: ¿borrar tu cuenta de M.I.A. para siempre?')) return;
   CUENTA.borrarCuenta(p).then(function () { location.replace('entrar.html'); }, function (e) { $('borrarRes').textContent = '✗ ' + e.message; });
 };
 
-function pintarTodo() { pintarCuenta(); pintarCerebros(); pintarEstado(); pintarTu(); pintarMem(); }
+function pintarTodo() { pintarCuenta(); pintarCuentaGoogle(); pintarConectores(); pintarCerebros(); pintarEstado(); pintarTu(); pintarMem(); }
 MEM.listo.then(CUENTA.exigir).then(function () {
   var q = new URLSearchParams(location.search), code = q.get('code');
   if (code) {   // vuelta de OpenRouter

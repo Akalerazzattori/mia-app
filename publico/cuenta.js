@@ -4,11 +4,13 @@
      · «cifra»: una llave que se queda en los aparatos de la persona y cifra sus claves de cerebros (AES-GCM).
        Así sus claves viajan a sus otros aparatos sin que el servidor (ni el administrador) las pueda leer.
    - Sincronizar: lo que cambia en la memoria (MEM) se marca y se sube por tandas; luego se baja lo nuevo de la cuenta.
+   - Con Google: no hay contraseña, así que la llave de cifrado la guarda el servidor (cifrado en reposo; el panel no la enseña).
+     Si la cuenta tiene contraseña y se entra con Google, las claves de cerebros no se tocan en ese aparato (hace falta la contraseña).
    - Sin internet, M.I.A. sigue funcionando con lo que hay en el aparato y sube los cambios al volver. */
 var CUENTA = (function () {
   'use strict';
   var VUELTAS = 300000, YO = null, CEREBRO = null;
-  var SINCRO_KV = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube)$/;
+  var SINCRO_KV = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conectores)$/;
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
   function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
@@ -42,26 +44,40 @@ var CUENTA = (function () {
   }
 
   /* ---------- entrar / crear cuenta / salir ---------- */
-  function empezar(d, cl) {   // al entrar en un aparato: si tenía datos de otra cuenta (o de antes de las cuentas), se borran
+  function empezar(d, cl, prestada) {   // al entrar en un aparato: si tenía datos de otra cuenta (o de antes de las cuentas), se borran
     var antes = lsGet('mia_uid', null), p = Promise.resolve();
     if (antes !== d.uid) p = MEM.listo.then(function () { return MEM.borrarTodo(); }).then(function () { lsSet('mia_sync_rev', 0); lsSet('mia_sync_sucio', null); });
-    return p.then(function () { lsSet('mia_uid', d.uid); lsSet('mia_cifra', cl.cifra); lsSet('mia_sesion', 1); YO = d; return d; });
+    return p.then(function () { lsSet('mia_uid', d.uid); lsSet('mia_cifra', cl.cifra); lsSet('mia_cifra_g', prestada ? 1 : null); lsSet('mia_sesion', 1); YO = d; return d; });
   }
-  function entrar(email, pass) { return derivar(email, pass).then(function (cl) { return api('/api/entrar', { email: cl.email, clave: cl.acceso }).then(function (d) { return empezar(d, cl); }); }); }
-  function registrar(email, pass, nombre, acepto) {
-    return derivar(email, pass).then(function (cl) { return api('/api/registro', { email: cl.email, clave: cl.acceso, nombre: nombre, acepto: !!acepto }).then(function (d) {
+  function entrar(email, pass, robot) { return derivar(email, pass).then(function (cl) { return api('/api/entrar', { email: cl.email, clave: cl.acceso, robot: robot || undefined }).then(function (d) { return empezar(d, cl); }); }); }
+  function emailDe(cred) { try { var p = String(cred).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(atob(p)))).email || ''; } catch (e) { return ''; } }
+  // Google: entrar, crear la cuenta, o (con «nueva») recuperar / poner contraseña
+  function google(cred, op) {
+    op = op || {};
+    var pc = op.nueva ? derivar(emailDe(cred), op.nueva) : Promise.resolve(null);
+    return pc.then(function (cl) {
+      return api('/api/google', { credential: cred, acepto: !!op.acepto, nueva: cl ? cl.acceso : undefined }).then(function (d) {
+        var prestada = !cl && d.tieneClave;   // cuenta con contraseña: en este aparato las claves de cerebros no se pueden abrir
+        return empezar(d, cl || { cifra: d.llave }, prestada).then(function (x) {
+          if (cl) marcar('kv', 'conex_cifradas');   // contraseña nueva: se vuelven a subir las claves con la llave nueva
+          if (d.nueva_cuenta && d.nombre && window.PONY && PONY.ponerNombre(d.nombre)) marcar('kv', 'perfil');
+          return x; }); }); });
+  }
+  function registrar(email, pass, nombre, acepto, robot) {
+    return derivar(email, pass).then(function (cl) { return api('/api/registro', { email: cl.email, clave: cl.acceso, nombre: nombre, acepto: !!acepto, robot: robot || undefined }).then(function (d) {
       return empezar(d, cl).then(function (x) { if (nombre && window.PONY && PONY.ponerNombre(nombre)) marcar('kv', 'perfil'); return x; }); }); });
   }
   function olvidarAparato() {
-    ['mia_uid', 'mia_cifra', 'mia_sesion', 'mia_sync_rev', 'mia_sync_sucio'].forEach(function (k) { lsSet(k, null); });
+    ['mia_uid', 'mia_cifra', 'mia_cifra_g', 'mia_sesion', 'mia_sync_rev', 'mia_sync_sucio'].forEach(function (k) { lsSet(k, null); });
     return MEM.listo.then(function () { return MEM.borrarTodo(); });
   }
   function salir() {   // al salir, se borra todo de este aparato (está a salvo en la cuenta): así nadie más lo ve aquí
     return subir().catch(function () {}).then(function () { return api('/api/salir', {}).catch(function () {}); }).then(olvidarAparato)
       .then(function () { location.href = 'entrar.html'; });
   }
-  function borrarCuenta(pass) {
-    return derivar(YO.email, pass).then(function (cl) { return api('/api/borrar-cuenta', { clave: cl.acceso }); }).then(olvidarAparato);
+  function borrarCuenta(pass, cred) {   // con contraseña, o con un carné de Google recién pedido
+    var p = cred ? Promise.resolve({ credential: cred }) : derivar(YO.email, pass).then(function (cl) { return { clave: cl.acceso }; });
+    return p.then(function (b) { return api('/api/borrar-cuenta', b); }).then(olvidarAparato);
   }
   function borrarMemoria() { return api('/api/borrar-memoria', {}).then(function () { lsSet('mia_sync_sucio', null); }); }
 
@@ -92,7 +108,7 @@ var CUENTA = (function () {
   function sucio() { return lsGet('mia_sync_sucio', null) || { kv: {}, c: {} }; }
   function marcar(tipo, k) {
     var s = sucio();
-    if (tipo === 'kv') { if (!SINCRO_KV.test(k) && k !== 'conex_cifradas') return; s.kv[k] = Date.now(); }
+    if (tipo === 'kv') { if (!SINCRO_KV.test(k) && k !== 'conex_cifradas') return; if (k === 'conex_cifradas' && lsGet('mia_cifra_g', null)) return; s.kv[k] = Date.now(); }
     else { if (/^(priv-|mia-prueba)/.test(k)) return; s.c[k] = Date.now(); }
     lsSet('mia_sync_sucio', s); programar(4000);
   }
@@ -180,7 +196,7 @@ var CUENTA = (function () {
     programar(300);
   }
 
-  return { derivar: derivar, entrar: entrar, registrar: registrar, salir: salir, yo: yo, exigir: exigir, datos: function () { return YO; },
+  return { derivar: derivar, entrar: entrar, registrar: registrar, google: google, emailDe: emailDe, clavesPrestadas: function () { return !!lsGet('mia_cifra_g', null); }, salir: salir, yo: yo, exigir: exigir, datos: function () { return YO; },
     cerebro: cerebro, usoCerebro: usoCerebro, sincronizar: sincronizar, ultima: function () { return ULTIMA; },
     borrarCuenta: borrarCuenta, borrarMemoria: borrarMemoria, olvidarAparato: olvidarAparato };
 })();
