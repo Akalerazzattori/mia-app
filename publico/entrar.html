@@ -47,11 +47,13 @@ button.pri:disabled{opacity:.6;cursor:wait}#msg{min-height:1.3em;margin-top:12px
  </div>
  <div id="recuperar" class="oculto">
   <h2 style="margin:6px 0 8px;font-size:19px">Recuperar la contraseña</h2>
-  <p class="nota" style="margin-top:0">Elige una contraseña nueva y confirma con Google que el correo es tuyo (tiene que ser el mismo correo de tu cuenta de M.I.A.).
+  <p class="nota" style="margin-top:0">Primero confirma con Google que el correo es tuyo (tiene que ser el mismo correo de tu cuenta de M.I.A.); después eliges la contraseña nueva.
    Tu memoria y tus conversaciones se quedan. Las claves de cerebros que hubieras conectado se borran y las vuelves a poner.</p>
+  <div style="margin-top:16px" class="gbtn" id="gbtn2"></div>
+  <div id="paso2" class="oculto"><p class="nota ok" style="margin-top:0">✓ Google confirma que eres tú. Ahora elige la contraseña nueva.</p>
   <label for="np1">Contraseña nueva</label><input type="password" id="np1" minlength="8" autocomplete="new-password">
   <label for="np2">Repítela</label><input type="password" id="np2" minlength="8" autocomplete="new-password">
-  <div style="margin-top:16px" class="gbtn" id="gbtn2"></div>
+  <button class="pri" id="guardarNueva" type="button">Guardar la contraseña nueva</button></div>
   <p class="nota oculto" id="sinGoogle">Recuperar con Google aún no está activado. Escríbenos a <a href="mailto:akale.razzattori@gmail.com">akale.razzattori@gmail.com</a> desde el correo de tu cuenta.</p>
   <div id="msg2" role="alert" style="min-height:1.3em;margin-top:12px;color:var(--m);font-size:14px;text-align:center"></div>
   <button class="enlace" id="volver" type="button">← Volver</button>
@@ -70,27 +72,37 @@ button.pri:disabled{opacity:.6;cursor:wait}#msg{min-height:1.3em;margin-top:12px
   }
   function irA() { return CUENTA.sincronizar().then(function () { location.replace('./'); }); }
   // Google: entrar o crear la cuenta en un paso
-  ACCESO.botonGoogle($('gbtn'), function (cred) {
-    var m = $('msg'); m.className = ''; m.textContent = 'Entrando con Google…';
-    CUENTA.google(cred, { acepto: true }).then(irA, function (e) { m.textContent = e.message || 'No se ha podido entrar con Google.'; });
-  }).then(function (si) { $('conGoogle').classList.toggle('oculto', !si); });
-  // recuperar la contraseña con Google
+  ACCESO.botonGoogle($('gbtn'), 'entrar').then(function (si) { $('conGoogle').classList.toggle('oculto', !si); });
+  // recuperar la contraseña con Google: 1) Google confirma el correo, 2) se elige la contraseña nueva
+  var CRED = '';
   function recuperar(si) {
     $('principal').classList.toggle('oculto', si); $('recuperar').classList.toggle('oculto', !si); $('msg2').textContent = '';
     if (!si) return;
-    ACCESO.botonGoogle($('gbtn2'), function (cred) {
-      var a = $('np1').value, b = $('np2').value, m = $('msg2');
-      if (a.length < 8) { m.textContent = 'La contraseña nueva tiene que tener al menos 8 caracteres. Escríbela y vuelve a pulsar.'; return; }
-      if (a !== b) { m.textContent = 'Las dos contraseñas no coinciden. Corrígelas y vuelve a pulsar.'; return; }
-      m.textContent = 'Cambiando la contraseña…';
-      CUENTA.google(cred, { nueva: a }).then(irA, function (e) { m.textContent = e.message || 'No se ha podido.'; });
-    }, 'continue_with').then(function (ok) { $('gbtn2').classList.toggle('oculto', !ok); $('sinGoogle').classList.toggle('oculto', ok); });
+    $('paso2').classList.toggle('oculto', !CRED); $('gbtn2').classList.toggle('oculto', !!CRED);
+    if (CRED) return;
+    ACCESO.botonGoogle($('gbtn2'), 'recuperar', 'continue_with').then(function (ok) { $('gbtn2').classList.toggle('oculto', !ok); $('sinGoogle').classList.toggle('oculto', ok); });
+  }
+  $('guardarNueva').onclick = function () {
+    var a = $('np1').value, b = $('np2').value, m = $('msg2');
+    if (a.length < 8) { m.textContent = 'La contraseña nueva tiene que tener al menos 8 caracteres.'; return; }
+    if (a !== b) { m.textContent = 'Las dos contraseñas no coinciden.'; return; }
+    m.className = ''; m.textContent = 'Cambiando la contraseña…'; this.disabled = true; var bt = this;
+    CUENTA.google(CRED, { nueva: a }).then(irA, function (e) { bt.disabled = false; m.textContent = e.message || 'No se ha podido.'; });
+  };
+  // ¿venimos de Google?
+  var V = ACCESO.vuelta();
+  if (V && V.espera) return;
+  if (V && V.error) $('msg').textContent = V.error;
+  else if (V && V.accion === 'recuperar') { CRED = V.cred; recuperar(true); }
+  else if (V) {
+    $('msg').className = 'ok'; $('msg').textContent = 'Entrando con Google…';
+    CUENTA.google(V.cred, { acepto: true }).then(irA, function (e) { $('msg').className = ''; $('msg').textContent = e.message || 'No se ha podido entrar con Google.'; });
   }
   $('olvido').onclick = function () { recuperar(true); }; $('volver').onclick = function () { recuperar(false); };
   $('tEntrar').onclick = function () { modo(false); }; $('tCrear').onclick = function () { modo(true); };
   if (location.hash === '#crear') modo(true);
   // si ya hay sesión, directo a M.I.A.
-  fetch('/api/yo', { credentials: 'same-origin' }).then(function (r) { if (r.ok && localStorage.getItem('mia_cifra')) location.replace('./'); }).catch(function () {});
+  if (!V) fetch('/api/yo', { credentials: 'same-origin' }).then(function (r) { if (r.ok && localStorage.getItem('mia_cifra')) location.replace('./'); }).catch(function () {});
   fetch('/api/estado').then(function (r) { return r.json(); }).then(function (d) { if (!d.registro) { $('tCrear').disabled = true; $('tCrear').title = 'Ahora mismo no se pueden crear cuentas nuevas'; } }).catch(function () {});
   $('f').onsubmit = function (ev) {
     ev.preventDefault();

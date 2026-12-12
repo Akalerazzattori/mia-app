@@ -197,6 +197,16 @@ async function entrar(env, req) {
 /* Entrar (o crear la cuenta) con Google. Con «nueva» (la contraseña nueva ya convertida en el aparato) sirve también
    para RECUPERAR la contraseña o ponerle una a una cuenta de Google: Google demuestra que el correo es tuyo. Al cambiarla
    se cierran las demás sesiones y se borran las claves de cerebros guardadas (iban cifradas con la llave vieja; la memoria no se toca). */
+async function vueltaGoogle(req) {
+  const fuera = (dest) => new Response(null, { status: 303, headers: { Location: dest, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+  if (Number(req.headers.get('Content-Length') || 0) > 8000) return fuera('/entrar');
+  let f; try { f = await req.formData(); } catch (e) { return fuera('/entrar'); }
+  const cred = String(f.get('credential') || ''), tok = String(f.get('g_csrf_token') || '');
+  const galleta = (req.headers.get('Cookie') || '').match(/(?:^|;\s*)g_csrf_token=([^;]+)/);
+  if (galleta && tok && galleta[1] !== tok) return fuera('/entrar');          // la cookie de Google no coincide
+  if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(cred) || cred.length > 6000) return fuera('/entrar');
+  return fuera('/entrar#g=' + cred);
+}
 async function conGoogle(env, req) {
   const d = await leerJSON(req, 10000), ip = ipDe(req);
   if (await frenado(env, 'goo:' + ip, 30, 900)) return json({ error: 'Demasiados intentos. Espera 15 minutos.' }, 429);
@@ -467,6 +477,9 @@ export default {
       if (p === '/admin' || p === '/admin/') { await preparar(env); return paginaAdmin((await esAdmin(env, req)) ? ADMIN_HTML : ENTRAR_ADMIN); }
       if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
       // contra peticiones desde otras webs: lo que cambia algo tiene que venir de aquí mismo
+      // vuelta de Google (modo «ir y volver»): Google envía aquí el carné con un formulario desde accounts.google.com.
+      // No se entra aquí: solo se devuelve el carné a la página (tras #, que no viaja a ningún servidor) y ella lo comprueba (nonce) y lo manda a /api/google.
+      if (p === '/api/google/vuelta' && m === 'POST') return await vueltaGoogle(req);
       if (m !== 'GET' && m !== 'HEAD') { const o = req.headers.get('Origin'); if (!o || o !== url.origin) return json({ error: 'origen' }, 403); }
       await preparar(env);
       if (p === '/api/estado' && m === 'GET') { const aj = await ajustes(env);

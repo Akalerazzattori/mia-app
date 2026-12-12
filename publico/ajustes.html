@@ -48,8 +48,11 @@ details summary{cursor:pointer;color:#5eebff}
  <div class="peq av" id="avisoPrestada" hidden>En este aparato entraste con Google y tu cuenta tiene contraseña: tus claves de cerebros guardadas no se pueden abrir aquí. Para traerlas, cierra sesión y entra con tu contraseña.</div>
  <details id="detClave" hidden><summary>Ponerle contraseña a mi cuenta</summary>
   <div class="peq">Tu cuenta entra con Google. Si le pones contraseña, podrás entrar también con tu correo y tus claves de cerebros irán cifradas con ella (nadie más las podrá abrir). Se cerrará la sesión en tus otros aparatos.</div>
+  <div class="fila" id="gClave"></div>
+  <div id="claveP2" hidden><div class="peq ok">✓ Google confirma que eres tú. Elige la contraseña:</div>
   <input type="password" id="np1" autocomplete="new-password" placeholder="Contraseña nueva (8 o más)" style="margin-top:6px"><input type="password" id="np2" autocomplete="new-password" placeholder="Repítela" style="margin-top:6px">
-  <div class="fila" id="gClave"></div><div class="res" id="claveRes"></div>
+  <div class="fila"><button class="pri" id="guardarClave" type="button">Guardar contraseña</button></div></div>
+  <div class="res" id="claveRes"></div>
  </details>
  <details><summary>Borrar mi cuenta</summary>
   <div class="peq">Se borran para siempre tu cuenta, tu memoria y tus conversaciones de M.I.A. en el servidor y en este aparato. <span id="borrarComo">Escribe tu contraseña para confirmarlo.</span></div>
@@ -299,21 +302,27 @@ function pintarCuentaGoogle() {
   $('detClave').hidden = !soloG; $('filaPassBorrar').hidden = soloG; $('gBorrar').hidden = !soloG;
   $('borrarComo').textContent = soloG ? 'Confirma con Google para borrarla.' : 'Escribe tu contraseña para confirmarlo.';
   if (!soloG) return;
-  ACCESO.botonGoogle($('gBorrar'), function (cred) {
+  ACCESO.botonGoogle($('gBorrar'), 'borrar', 'continue_with');
+  $('detClave').ontoggle = function () { if (this.open && !CRED_CLAVE) ACCESO.botonGoogle($('gClave'), 'clave', 'continue_with'); };
+}
+var CRED_CLAVE = '';
+$('guardarClave').onclick = function () {
+  var a = $('np1').value, b = $('np2').value;
+  if (a.length < 8) { $('claveRes').textContent = 'La contraseña tiene que tener al menos 8 caracteres.'; return; }
+  if (a !== b) { $('claveRes').textContent = 'Las dos contraseñas no coinciden.'; return; }
+  $('claveRes').textContent = 'Guardando…';
+  CUENTA.google(CRED_CLAVE, { nueva: a }).then(function () { return CUENTA.yo(); }).then(function () { CRED_CLAVE = ''; $('claveP2').hidden = true; $('claveRes').textContent = '✓ Hecho: ya puedes entrar también con tu correo y contraseña.'; pintarTodo(); },
+    function (e) { $('claveRes').textContent = '✗ ' + e.message; });
+};
+// vuelta de Google (borrar la cuenta o ponerle contraseña)
+function vueltaGoogle(V) {
+  if (!V || V.espera) return;
+  if (V.error) { $('borrarRes').textContent = '✗ ' + V.error; return; }
+  if (V.accion === 'clave') { CRED_CLAVE = V.cred; $('detClave').open = true; $('gClave').hidden = true; $('claveP2').hidden = false; $('detClave').scrollIntoView({ block: 'center' }); }
+  if (V.accion === 'borrar') setTimeout(function () {
     if (!confirm('Última pregunta: ¿borrar tu cuenta de M.I.A. para siempre?')) return;
-    CUENTA.borrarCuenta(null, cred).then(function () { location.replace('entrar.html'); }, function (e) { $('borrarRes').textContent = '✗ ' + e.message; });
-  }, 'continue_with');
-  $('detClave').ontoggle = function () {
-    if (!this.open) return;
-    ACCESO.botonGoogle($('gClave'), function (cred) {
-      var a = $('np1').value, b = $('np2').value;
-      if (a.length < 8) { $('claveRes').textContent = 'La contraseña tiene que tener al menos 8 caracteres.'; return; }
-      if (a !== b) { $('claveRes').textContent = 'Las dos contraseñas no coinciden.'; return; }
-      $('claveRes').textContent = 'Guardando…';
-      CUENTA.google(cred, { nueva: a }).then(function () { return CUENTA.yo(); }).then(function () { $('claveRes').textContent = '✓ Hecho: ya puedes entrar también con tu correo y contraseña.'; pintarTodo(); },
-        function (e) { $('claveRes').textContent = '✗ ' + e.message; });
-    }, 'continue_with');
-  };
+    CUENTA.borrarCuenta(null, V.cred).then(function () { location.replace('entrar.html'); }, function (e) { $('borrarRes').textContent = '✗ ' + e.message; });
+  }, 300);
 }
 $('borrarCuenta').onclick = function () {
   var p = $('passBorrar').value; if (!p) { $('borrarRes').textContent = 'Escribe tu contraseña.'; return; }
@@ -322,7 +331,9 @@ $('borrarCuenta').onclick = function () {
 };
 
 function pintarTodo() { pintarCuenta(); pintarCuentaGoogle(); pintarConectores(); pintarCerebros(); pintarEstado(); pintarTu(); pintarMem(); }
+var VG = ACCESO.vuelta();
 MEM.listo.then(CUENTA.exigir).then(function () {
+  setTimeout(function () { vueltaGoogle(VG); }, 0);
   var q = new URLSearchParams(location.search), code = q.get('code');
   if (code) {   // vuelta de OpenRouter
     history.replaceState(null, '', location.pathname);

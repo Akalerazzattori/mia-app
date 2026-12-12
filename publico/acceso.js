@@ -19,29 +19,52 @@ var ACCESO = (function () {
   }
   function lang() { var l = (navigator.language || 'es').slice(0, 2); return l === 'ca' || l === 'en' ? l : 'es'; }
 
-  /* ---------- Google: botón de entrar ---------- */
-  var ALLAMAR = null, INICIADO = '';
+  /* ---------- Google: botón de entrar ----------
+     Modo «ir y volver» (redirect): Google se abre en la misma pestaña y devuelve el carné a /api/google/vuelta,
+     que lo deja en la dirección (#g=…) de entrar.html. Así funciona también en Safari del iPhone y en la app instalada,
+     donde la ventanita (popup) se quedaba en blanco. Un «nonce» guardado en esta pestaña evita que alguien nos cuele su carné. */
+  var INICIADO = '', ACC = {};
+  function nonce() {
+    var n = sessionStorage.getItem('mia_g_nonce');
+    if (!n) { var a = new Uint8Array(16); crypto.getRandomValues(a); n = Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); sessionStorage.setItem('mia_g_nonce', n); }
+    return n;
+  }
   function iniciarGoogle(id) {
     return cargar('https://accounts.google.com/gsi/client').then(function () {
       if (INICIADO !== id) {
-        google.accounts.id.initialize({ client_id: id, callback: function (r) { if (ALLAMAR) ALLAMAR(r.credential); },
-          ux_mode: 'popup', auto_select: false, cancel_on_tap_outside: true, itp_support: true, use_fedcm_for_button: true });
+        google.accounts.id.initialize({ client_id: id, ux_mode: 'redirect', login_uri: location.origin + '/api/google/vuelta',
+          nonce: nonce(), auto_select: false, itp_support: true, callback: function () {} });
         INICIADO = id;
       }
     });
   }
-  // pinta el botón de Google en «div»; cada vez que alguien lo pulsa y acepta, llama a fn(carné). Devuelve false si no está activado.
-  function botonGoogle(div, fn, texto) {
+  // pinta el botón de Google en «div». «accion» dice qué hacer al volver de Google (la página llama a vuelta()).
+  function botonGoogle(div, accion, texto) {
     return estado().then(function (e) {
       if (!e.google) return false;
       return iniciarGoogle(e.google).then(function () {
-        ALLAMAR = fn;
         div.innerHTML = '';
         google.accounts.id.renderButton(div, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill', text: texto || 'continue_with',
-          logo_alignment: 'center', locale: lang(), width: Math.min(360, Math.max(220, div.clientWidth || 320)) });
+          logo_alignment: 'center', locale: lang(), width: Math.min(360, Math.max(220, div.clientWidth || 320)),
+          click_listener: function () { sessionStorage.setItem('mia_g_accion', accion); sessionStorage.setItem('mia_g_pag', location.pathname); } });
         return true;
       });
     }).catch(function () { return false; });
+  }
+  function b64(t) { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; return decodeURIComponent(escape(atob(t))); }
+  // al cargar la página: si venimos de Google, devuelve {accion, cred}; si no, null. Si el carné era para otra página, la abre.
+  function vuelta() {
+    var h = location.hash;
+    if (h.indexOf('#g=') !== 0) return null;
+    var cred = decodeURIComponent(h.slice(3));
+    history.replaceState(null, '', location.pathname + location.search);   // el carné no se queda en la dirección
+    var acc = sessionStorage.getItem('mia_g_accion') || 'entrar', pag = sessionStorage.getItem('mia_g_pag') || '';
+    if (pag && pag !== location.pathname && /^\/[\w.-]*$/.test(pag)) { location.replace(pag + '#g=' + encodeURIComponent(cred)); return { espera: true }; }
+    var bien = false;
+    try { bien = JSON.parse(b64(cred.split('.')[1])).nonce === sessionStorage.getItem('mia_g_nonce'); } catch (e) {}
+    sessionStorage.removeItem('mia_g_accion'); sessionStorage.removeItem('mia_g_pag'); sessionStorage.removeItem('mia_g_nonce');
+    if (!bien) return { error: 'Google no ha confirmado bien. Vuelve a pulsar «Continuar con Google».' };
+    return { accion: acc, cred: cred };
   }
 
   /* ---------- «no soy un robot» ----------
@@ -96,5 +119,5 @@ var ACCESO = (function () {
     if (t && window.google && google.accounts && google.accounts.oauth2) try { google.accounts.oauth2.revoke(t, function () {}); } catch (e) {}
   }
 
-  return { estado: estado, botonGoogle: botonGoogle, robot: robot, robotGastado: robotGastado, pase: pase, pedirPase: pedirPase, quitarPase: quitarPase };
+  return { estado: estado, botonGoogle: botonGoogle, vuelta: vuelta, robot: robot, robotGastado: robotGastado, pase: pase, pedirPase: pedirPase, quitarPase: quitarPase };
 })();
