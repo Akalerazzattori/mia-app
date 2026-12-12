@@ -316,7 +316,7 @@ function titulares(xml, medio) {
     const l = (m[0].match(/<link>(?:<!\[CDATA\[)?\s*(https?:\/\/[^<\s\]]+)/) || [])[1];
     if (!t) continue;
     const ENT = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', hellip: '…', ndash: '–', mdash: '—', laquo: '«', raquo: '»', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”' };
-    const limpio = t.replace(/<[^>]+>/g, '').replace(/&#(\d{1,6});/g, (x, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]{1,6});/gi, (x, n) => String.fromCodePoint(parseInt(n, 16)))
+    const limpio = t.replace(/<[^>]+>/g, '').replace(/&amp;(?=#?[a-z0-9]+;)/gi, '&').replace(/&#(\d{1,6});/g, (x, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]{1,6});/gi, (x, n) => String.fromCodePoint(parseInt(n, 16)))
       .replace(/&([a-z]+);/gi, (x, n) => ENT[n.toLowerCase()] ?? x).replace(/\s+/g, ' ').trim();
     if (limpio) out.push({ t: limpio.slice(0, 200), l: l || '', m: medio });
     if (out.length >= 6) break;
@@ -325,7 +325,7 @@ function titulares(xml, medio) {
 }
 async function noticias(env, url) {
   const lg = /^(es|ca|en)$/.test(url.searchParams.get('lg') || '') ? url.searchParams.get('lg') : 'es';
-  const cache = caches.default, clave = new Request('https://mia-cache.invalid/noticias/' + lg);
+  const cache = caches.default, clave = new Request('https://mia-cache.invalid/noticias2/' + lg);
   const hay = await cache.match(clave).catch(() => null);
   if (hay) return new Response(hay.body, { headers: CABECERAS });
   const listas = await Promise.all(FUENTES[lg].map(([medio, u]) => fetch(prueba(env, 'RSS_PRUEBA') || u, { headers: { 'User-Agent': 'M.I.A./1.0' }, cf: { cacheTtl: 900 } })

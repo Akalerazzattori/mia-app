@@ -247,8 +247,13 @@ var CONECTORES = (function () {
           var cc = (g && g.cc) || 'ES', reg = region(g);
           return Promise.all([festivosDe(hoy.getFullYear(), cc), festivosDe(hoy.getFullYear() + 1, cc).catch(function () { return []; })]).then(function (ls) {
             var l = ls[0].concat(ls[1]).filter(function (f) { return f.global || (reg && (f.counties || []).indexOf(reg) >= 0); });
-            var TRAD = { 'Feast of Saint Stephen': ['San Esteban', 'Sant Esteve'] };
-            function nombre(f) { return c.lg === 'en' ? f.name : (TRAD[f.localName] ? TRAD[f.localName][c.lg === 'ca' ? 1 : 0] : f.localName); }
+            var TRAD = [['saint stephen', 'San Esteban', 'Sant Esteve'], ['ano nuevo', 'Año Nuevo', 'Any Nou'], ['reyes', 'Día de Reyes', 'Reis'], ['jueves santo', 'Jueves Santo', 'Dijous Sant'],
+              ['viernes santo', 'Viernes Santo', 'Divendres Sant'], ['lunes de pascua', 'Lunes de Pascua', 'Dilluns de Pasqua'], ['trabajo', 'Fiesta del Trabajo', 'Festa del Treball'], ['san juan', 'San Juan', 'Sant Joan'],
+              ['asuncion', 'La Asunción', 'L\'Assumpció'], ['cataluna', 'Diada de Cataluña', 'Diada'], ['fiesta nacional', 'Fiesta Nacional de España', 'Festa Nacional d\'Espanya'], ['todos los santos', 'Todos los Santos', 'Tots Sants'],
+              ['constitucion', 'Día de la Constitución', 'Dia de la Constitució'], ['inmaculada', 'La Inmaculada', 'La Immaculada'], ['navidad', 'Navidad', 'Nadal']];
+            function nombre(f) { if (c.lg === 'en') return f.name; var n = plano(f.localName + ' ' + f.name);
+              for (var i = 0; i < TRAD.length; i++) if (n.indexOf(TRAD[i][0]) >= 0) return TRAD[i][c.lg === 'ca' ? 2 : 1];
+              return f.localName; }
             if (x.dia !== null) {
               var d = new Date(hoy.getTime() + x.dia * 864e5), iso = d.toLocaleDateString('en-CA'), f = l.filter(function (z) { return z.date === iso; })[0];
               var cuando = [L(c, 'Hoy', 'Avui', 'Today'), L(c, 'Mañana', 'Demà', 'Tomorrow'), L(c, 'Pasado mañana', 'Demà passat', 'The day after tomorrow')][x.dia];
