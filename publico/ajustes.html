@@ -38,8 +38,8 @@ details summary{cursor:pointer;color:#5eebff}
 <body>
 <main>
 <a class="vuelta" href="./">← Volver a M.I.A.</a>
-<h1>Ajustes</h1>
-<div class="peq">Lo que ves aquí se guarda en <b>tu cuenta</b> y en tus aparatos: M.I.A. es la misma en el móvil y en el ordenador.</div>
+<h1>Tus ajustes</h1>
+<div class="peq">Lo que ves aquí es tuyo y se guarda en <b>tu cuenta</b> y en tus aparatos: M.I.A. es la misma en el móvil y en el ordenador.</div>
 
 <div class="sec" id="s-cuenta">
  <h2>👤 Tu cuenta</h2>
@@ -77,9 +77,12 @@ details summary{cursor:pointer;color:#5eebff}
 </div>
 
 <div class="sec">
- <h2>⚡ Energía y estado</h2>
- <div id="estado" class="res"></div>
- <div class="fila"><button id="olvidar">Olvidar esperas</button></div>
+ <h2>⚡ Tu energía de hoy</h2>
+ <div id="energiaSimple"></div>
+ <details style="margin-top:8px"><summary>Ver detalle por cerebro</summary>
+  <div id="estado" class="res"></div>
+  <div class="fila"><button id="olvidar" title="Si un cerebro se quedó en pausa por un error, vuelve a probarlo ya">Volver a probar los cerebros en pausa</button></div>
+ </details>
 </div>
 
 <div class="sec">
@@ -198,6 +201,8 @@ $('probarTodos').onclick = function () {
 /* ---------- energía ---------- */
 function pintarEstado() {
   var e = PONY.energia(), L = [];
+  $('energiaSimple').textContent = e.sin ? 'Sin cerebro: contesta Mini Pony, que sabe lo básico.' : e.todos ? 'Se ha acabado por hoy: contesta Mini Pony' + (e.vuelve ? ' hasta las ' + e.vuelve : '') + '.' :
+    e.pct === null ? 'Aún aprendiendo cuánto aguantan tus cerebros.' : e.pct + '% · te quedan unas ' + (e.quedan || 0) + ' respuestas hoy.';
   if (e.sin) L.push('Sin cerebros conectados: contesta Mini Pony.');
   else if (e.pct === null) L.push('⚡ Energía: aún aprendiendo. Necesito ver un día en que se acabe el cupo para saber cuánto aguanta.');
   else L.push('⚡ Energía ahora: ' + e.pct + '%' + (e.quedan ? ' (~' + e.quedan + ' respuestas)' : '') + ' · estimación ' + e.conf);

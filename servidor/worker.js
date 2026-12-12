@@ -388,11 +388,12 @@ async function oir(env, req, u, url) {
   if (buf.length < 800) return json({ texto: '' });
   if (buf.length > 1_600_000) return json({ error: 'demasiado largo' }, 413);
   await env.DB.batch([k, 'oir:*'].map((x) => env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, 1) ON CONFLICT(uid, dia) DO UPDATE SET n = n + 1').bind(x, dia)));
-  const lg = ({ es: 'es', ca: 'ca', en: 'en' })[url.searchParams.get('lg')] || 'es';
+  const lgq = url.searchParams.get('lg'), lg = lgq === 'auto' ? '' : (({ es: 'es', ca: 'ca', en: 'en' })[lgq] || 'es');   // auto: Whisper adivina el idioma (Mía entiende cualquiera)
   if (!env.AI) { if (env.PRUEBAS === '1') return json({ texto: 'qué hora es' }); return json({ error: 'sin oído' }, 503); }
   let b64 = ''; for (let i = 0; i < buf.length; i += 0x8000) b64 += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
   try {
-    const r = await env.AI.run(OIDO_MODELO, { audio: btoa(b64), language: lg, task: 'transcribe', vad_filter: true });
+    const ent = { audio: btoa(b64), task: 'transcribe', vad_filter: true }; if (lg) ent.language = lg;
+    const r = await env.AI.run(OIDO_MODELO, ent);
     return json({ texto: String(r?.text || '').trim().slice(0, 1000) });
   } catch (e) {
     const m = String(e && e.message || e);
@@ -429,14 +430,15 @@ async function adminSalir(env, req) {
 async function adminApi(env, req, url) {
   const p = url.pathname.slice('/api/admin/'.length), q = url.searchParams;
   if (req.method === 'GET' && p === 'resumen') {
-    const dia = hoy(), [us, act, cv, uso, aj, reg] = await Promise.all([
+    const dia = hoy(), [us, act, cv, uso, oido, aj, reg] = await Promise.all([
       env.DB.prepare('SELECT COUNT(*) AS n FROM usuarios').first(),
       env.DB.prepare('SELECT COUNT(*) AS n FROM usuarios WHERE visto > ?').bind(ahora() - DIA_SEG).first(),
       env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(n), 0) AS m FROM convs').first(),
       env.DB.prepare("SELECT n FROM uso WHERE uid = '*' AND dia = ?").bind(dia).first(),
+      env.DB.prepare("SELECT n FROM uso WHERE uid = 'oir:*' AND dia = ?").bind(dia).first(),
       ajustes(env),
       env.DB.prepare('SELECT t, accion FROM adm_registro ORDER BY t DESC LIMIT 15').all()]);
-    return json({ usuarios: us.n, activos_hoy: act.n, conversaciones: cv.n, mensajes: cv.m, cerebro_hoy: uso?.n || 0, ajustes: aj, registro: reg.results });
+    return json({ usuarios: us.n, activos_hoy: act.n, conversaciones: cv.n, mensajes: cv.m, cerebro_hoy: uso?.n || 0, oido_hoy: oido?.n || 0, ajustes: aj, registro: reg.results });
   }
   if (req.method === 'GET' && p === 'usuarios') {
     const b = '%' + String(q.get('q') || '').toLowerCase().replace(/[%_]/g, '') + '%';

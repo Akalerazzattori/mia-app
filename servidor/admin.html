@@ -17,9 +17,10 @@ tr.fila{cursor:pointer}tr.fila:hover{background:var(--c)}input,select{background
 pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font-size:13px}.oculto{display:none}.ancho{width:min(380px,100%)}.sep{margin-top:14px}.arriba{margin-top:0}
 </style></head>
 <body>
-<header><h1>🔐 M.I.A. · administración</h1><span class="peq" id="hora"></span><button id="salir">Salir</button></header>
-<nav><button data-v="resumen" class="on">Resumen</button><button data-v="usuarios">Usuarios</button><button data-v="ajustes">Ajustes</button></nav>
+<header><h1>🔐 Panel del administrador</h1><span class="peq" id="hora"></span><button id="salir">Salir</button></header>
+<nav><button data-v="resumen" class="on">Resumen</button><button data-v="usuarios">Usuarios</button><button data-v="ajustes">Servicio</button></nav>
 <main>
+<p class="peq">Solo para quien gestiona M.I.A. Lo de cada persona (voz, cerebros propios, memoria) está en sus <b>Ajustes ⚙</b> dentro de la app.</p>
  <section id="v-resumen"></section>
  <section id="v-usuarios" class="oculto">
   <input id="buscar" class="ancho" placeholder="Buscar por correo o nombre"> <button id="bbuscar">Buscar</button>
@@ -42,7 +43,7 @@ setInterval(function(){$('hora').textContent=new Date().toLocaleTimeString('es-E
 function resumen(){api('resumen').then(function(d){var a=d.ajustes,pc=Math.min(100,Math.round(100*d.cerebro_hoy/Math.max(1,+a.tope_global)));
  $('v-resumen').innerHTML='<div class="cajas">'+
   caja('Usuarios',d.usuarios)+caja('Activos (24 h)',d.activos_hoy)+caja('Conversaciones',d.conversaciones)+caja('Mensajes',d.mensajes)+
-  '<div class="caja">Cerebro de M.I.A. hoy<b>'+d.cerebro_hoy+' / '+esc(a.tope_global)+'</b><div class="barra"><i id="bar"></i></div><span class="peq">Se reinicia a la 01:00 (hora de España)</span></div></div>'+
+  '<div class="caja">Cerebro de M.I.A. hoy<b>'+d.cerebro_hoy+' / '+esc(a.tope_global)+'</b><div class="barra"><i id="bar"></i></div><span class="peq">Se reinicia a la 01:00 (hora de España)</span></div>'+caja('Oído de reserva hoy (frases)',(d.oido_hoy||0)+' / 4000')+'</div>'+
   '<h3>Lo último que se ha hecho en este panel</h3><table>'+(d.registro.map(function(r){return '<tr><td class="peq">'+fecha(r.t)+'</td><td>'+esc(r.accion)+'</td></tr>'}).join('')||'<tr><td class="peq">Nada todavía.</td></tr>')+'</table>';
  var b=$('bar');b.style.width=pc+'%';b.style.background=pc>80?'var(--m)':pc>50?'var(--w)':'var(--ok)';   // la política de seguridad no deja estilos escritos en el HTML: se ponen desde aquí
 })}

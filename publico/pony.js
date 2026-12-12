@@ -235,7 +235,7 @@ var PONY = (function () {
   /* ---------- preguntar: la pieza central ---------- */
   var PERSONA = 'Eres Mía, la compañera de IA personal de {N}. Vives en su aparato (su móvil o su ordenador) y le hablas en voz alta. ' +
     'Eres cálida, directa, graciosa y con carácter: le apoyas y también le riñes con cariño cuando toca. No halagues por halagar ni des la razón sin más. ' +
-    'Contesta SIEMPRE en el idioma en que te habla (español, catalán o inglés). ' +
+    'Entiendes cualquier idioma en que te hablen, pero contestas en el idioma de tu voz elegida (abajo te digo cuál). ' +
     'Respuestas cortas para decir en voz alta: 1 a 3 frases. Nada de markdown, listas, emojis ni asteriscos. ' +
     'No inventes recuerdos: si no tienes el dato en tu memoria, dilo con naturalidad. ' +
     'EMPIEZA siempre con una etiqueta de emoción entre corchetes, una de: ' + EMOS.join(', ') + '. Ejemplo: [contenta] Hola, {N}. ' +
@@ -309,7 +309,7 @@ var PONY = (function () {
       var sistema = PERSONA.replace(/\{N\}/g, NN).replace('Hola, la persona con la que hablas.', 'Hola.') + '\n\nFecha y hora ahora: ' + d.toLocaleString('es-ES', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
       if (!N) sistema += '\n\nTodavía no sabes cómo se llama. No le pongas ningún nombre. Si viene a cuento, pregúntale con naturalidad cómo quiere que le llames (su nombre o un mote), solo una vez.';
       var nom = { es: 'castellano', ca: 'catalán', en: 'inglés' }[lang];
-      if (nom) sistema += '\n\n' + NN + ' ha elegido el idioma ' + nom + ' en la pantalla: contesta SIEMPRE en ' + nom + ', aunque su mensaje llegue mal transcrito o en castellano.';
+      if (nom) sistema += '\n\n' + NN + ' ha elegido una voz que habla ' + nom + ': contesta SIEMPRE en ' + nom + ', aunque te hable en otro idioma o su mensaje llegue mal transcrito.';
       try { if (window.MIA_ESTADO) sistema += '\n\nTU ESTADO EN ESTE APARATO AHORA (lo da la app; úsalo si te preguntan por tu voz, volumen, idioma, cerebro, conexión o modo privado; si algo dice «no consta», dilo así y explica qué puede mirar la persona, sin decir solo «mira el dispositivo»): ' + JSON.stringify(window.MIA_ESTADO()); } catch (e) {}
       tono = String(tono || '').replace(/[^\w\s:;,.áéíóúñü-]/g, '').slice(0, 300);
       if (tono && !esOtra) sistema += '\n\nCÓMO LO HA DICHO ' + NN.toUpperCase() + ' (medido de su voz en este aparato; puede fallar): ' + tono + '. Tenlo en cuenta para entenderle y para el tono de tu respuesta, con tacto; no lo menciones salvo que venga a cuento.';

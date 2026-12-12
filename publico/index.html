@@ -126,7 +126,7 @@ html{background:#050305}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v89</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v90</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -159,12 +159,13 @@ html{background:#050305}
  </div>
  <div id="more">
   <input id="typed" placeholder="Escríbele aquí y pulsa Enter">
-  <select id="perfil" title="Voz e idioma de Mía"></select>
+  <select id="perfil" style="display:none"></select>
   <select id="lang" style="display:none"><option value="es-ES">Español</option><option value="ca-ES">Català</option><option value="en-US">English</option></select>
-  <select id="voice" title="Voz"></select>
+  <select id="voice" title="Voz de Mía (cada voz habla su idioma; Mía te entiende igual)"></select>
+  <button id="pruebason" type="button" title="Si no oyes a Mía, púlsalo hasta que la oigas bien: se guarda la manera que funcione">🔊 Prueba de sonido</button>
   <label title="Cuánto silencio espera Mía para saber que has terminado de hablar">Espera al callarte <input id="pause" type="range" min="1" max="4" step=".5" value="2" style="width:90px;padding:0"> <span id="pv">2 s</span></label>
   <label id="smw" title="En modo privado, que no guarde nada de lo que habláis"><input type="checkbox" id="sinmem" style="width:auto"> 🔒 Sin memoria: no guardo lo que hablamos</label>
-  <details><summary>Probar todas las emociones</summary><div id="emos"></div></details>
+  <details id="emosdet"><summary>Probar todas las emociones</summary><div id="emos"></div></details>
  </div>
 </div>
 <script>
@@ -298,9 +299,14 @@ function saludoTxt(){var h=new Date().getHours(),n=NOMBRE?', '+NOMBRE:'';
   h<13?L('Buenos días'+n+'. ¿En qué te ayudo?','Bon dia'+n+'. En què et puc ajudar?','Good morning'+n+'. How can I help?'):
   L('Buenas tardes'+n+'. ¿En qué te ayudo?','Bona tarda'+n+'. En què et puc ajudar?','Good afternoon'+n+'. How can I help?');}
 // si no le hablas en un rato, se duerme sola (y suelta el micro)
-// iPhone: con el micro abierto, iOS manda el sonido al altavoz de llamadas (muy bajo). Mientras Mía habla, sesión de reproducción;
-// mientras escucha, de grabación. (API de Safari 16.4+; en otros navegadores no existe y no hace nada)
-function sesionAudio(t){try{if(IOS&&navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}}
+// iPhone: con el micro abierto, iOS manda el sonido al altavoz de llamadas (muy bajo) y a veces lo deja mudo.
+// Antes de hablar se cierra el micro y se «despierta» la salida de sonido. Hay 3 maneras (Prueba de sonido en ⌨ las va probando):
+//  auto = playback y vuelta a auto (lo normal) · playback = fija reproducción (v88) · nada = no tocar (v87)
+var MODO_AUDIO='auto';try{MODO_AUDIO=localStorage.getItem('mia_audio')||'auto'}catch(e){}
+var ULT_VOZ='todavía no ha hablado';
+function sesionAudio(t){if(!IOS||!navigator.audioSession||MODO_AUDIO==='nada')return;try{var S=navigator.audioSession;
+ if(t==='hablar'){S.type='playback';if(MODO_AUDIO==='auto')S.type='auto'}
+ else if(t==='escuchar'&&MODO_AUDIO==='playback')S.type='play-and-record'}catch(e){}}
 /* ---------- ficha de estado: lo que Mía sabe de sí misma en este aparato (para explicar sus ajustes y para aprender) ----------
    Formato fijo (docs/CEREBRO.md §21). Lo que el navegador no deja saber va como «no consta». */
 var ULT_CEREBRO='';
@@ -311,7 +317,8 @@ function fichaEstado(){var ua=navigator.userAgent,v=null;try{v=mejorVoz($('lang'
   app_instalada:inst,navegador:/CriOS|Chrome/.test(ua)&&!/Edg/.test(ua)?'Chrome':/Edg/.test(ua)?'Edge':/Firefox|FxiOS/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'otro',
   idioma:LG(),voz:VOZ_PERFIL!=='mia'?'Rocío (voz Piper en el aparato)':(v?v.name+' (voz del aparato)':'la del sistema (no consta cuál)'),
   volumen:'no consta (el navegador no deja leer el volumen del aparato)',
-  salida_audio:IOS?(navigator.audioSession?'sesión de audio: '+navigator.audioSession.type:'no consta'):'no consta',
+  salida_audio:IOS?(navigator.audioSession?'sesión de audio: '+navigator.audioSession.type+' · modo '+MODO_AUDIO:'no consta'):'no consta',
+  ultima_voz:ULT_VOZ,
   oido:SR?'reconocimiento de voz del aparato':OIDO_G?'oído de reserva (la frase se pasa a texto en el servidor de M.I.A.)':'ninguno (solo escribir)',
   estado:!active?'dormida':speaking?'hablando':'despierta, escuchando',
   cerebro:PRIV.local?'Mini Pony (modo privado)':(ULT_CEREBRO||'aún no ha contestado ninguno en esta sesión'),
@@ -320,9 +327,9 @@ window.MIA_ESTADO=fichaEstado;
 // preguntas sobre sus propios ajustes: contesta Mini Pony con la ficha, sin gastar cerebro
 function estadoRespuesta(t){var f=fichaEstado();
  if(/\b(suenas|se te oye|te oigo|hablas)\b.*\b(bajo|bajito|flojo|poco)\b|\bvolumen\b|\bno te oigo\b|\b(sones|parles)\b.*\b(baix|fluix)\b|\bvolum\b|\b(quiet|volume)\b/.test(t))
-  return L('No puedo leer el volumen de tu aparato. Uso '+f.voz+'. '+(f.aparato==='iPhone'||f.aparato==='iPad'?'En el iPhone, sube el volumen con los botones mientras hablo (no con el teléfono en silencio) y mira que el sonido no vaya a unos auriculares. Si aun así suena flojo, dímelo: puede ser un fallo mío al usar el micro y el altavoz a la vez.':'Mira el volumen del aparato y que el sonido no vaya a unos auriculares.'),
-   'No puc llegir el volum del teu aparell. Faig servir '+f.voz+'. Apuja el volum mentre parlo i mira que el so no vagi a uns auriculars. Si encara sona fluix, digues-m\'ho.',
-   'I can\'t read your device\'s volume. I\'m using '+f.voz+'. Turn the volume up while I speak and check the sound isn\'t going to headphones.');
+  return L('No puedo leer el volumen de tu aparato. Uso '+f.voz+'. '+(f.aparato==='iPhone'||f.aparato==='iPad'?'En el iPhone: quita el modo silencio (el botón del lateral), sube el volumen con los botones mientras hablo y mira que no vaya a unos auriculares. Si sigues sin oírme, pulsa ⌨ y luego «🔊 Prueba de sonido» hasta que me oigas bien: se queda guardada la que funcione.':'Mira el volumen del aparato y que el sonido no vaya a unos auriculares. Si sigues sin oírme, pulsa ⌨ y luego «🔊 Prueba de sonido».'),
+   'No puc llegir el volum del teu aparell. Faig servir '+f.voz+'. Treu el mode silenci, apuja el volum mentre parlo i, si encara no em sents, prem ⌨ i «🔊 Prova de so».',
+   'I can\'t read your device\'s volume. I\'m using '+f.voz+'. Turn off silent mode, turn the volume up while I speak and, if you still can\'t hear me, tap ⌨ and «🔊 Sound test».');
  if(/\b(que|quina|which|what)\b.*\b(voz|veu|voice)\b.*\b(usas|tienes|fas servir|tens|use|using)\b/.test(t))return L('Ahora uso '+f.voz+'. La puedes cambiar en ⌨, en la lista de voces.','Ara faig servir '+f.voz+'. La pots canviar a ⌨.','Right now I use '+f.voz+'. You can change it under ⌨.');
  if(/\b(que|quin|which|what)\b.*\b(cerebro|cervell|brain)\b/.test(t))return L('Mi último cerebro ha sido: '+f.cerebro+'.','El meu últim cervell ha estat: '+f.cerebro+'.','My last brain was: '+f.cerebro+'.');
  return ''}
@@ -449,12 +456,11 @@ var VOZ_PERFIL='mia';   // 'mia' = voz normal; si no, el id de la voz Piper eleg
 function perfilDe(id){return PERFILES.filter(function(p){return p.id===id})[0]||PERFILES[0]}
 function vozElegida(l){try{return localStorage.getItem('mia_voz_'+l)||''}catch(e){return''}}
 function calcVozPerfil(){var l=$('lang').value.slice(0,2),e=vozElegida(l);VOZ_PERFIL=(e.indexOf('piper:')===0&&(PIPER[l]||[]).length)?e.slice(6):'mia';return VOZ_PERFIL}
-(function(){var s=$('perfil'),g='';try{g=localStorage.getItem('mia_perfil')||''}catch(e){}
+(function(){var g='';try{g=localStorage.getItem('mia_perfil')||''}catch(e){}
  // antes Rocío era un perfil aparte: pasa a ser una voz de Mía · Español
  if(g==='es-AND'){g='es-ES';try{localStorage.setItem('mia_perfil',g);localStorage.setItem('mia_voz_es','piper:rocio')}catch(e){}}
- PERFILES.forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=p.n;s.appendChild(o)});
  if(!PERFILES.some(function(p){return p.id===g}))g='es-ES';
- s.value=g;$('lang').value=perfilDe(g).lang;calcVozPerfil();
+ $('lang').value=perfilDe(g).lang;calcVozPerfil();
  if(VOZ_PERFIL!=='mia'&&window.VozPiper)VozPiper.preparar(VOZ_PERFIL).catch(function(){})})();
 // En la app las voces Piper están siempre en la lista (se calculan en el aparato). En el servidor viejo del Fujitsu, solo si están instaladas.
 var PIPER_OK=!!window.VozPiper;
@@ -465,29 +471,36 @@ function pedirVoz(v,siNo){var f=document.createElement('input');f.type='file';f.
   VozPiper.instalar(v.id,f.files).then(function(){info('✓ Voz '+v.n+' guardada en este aparato');say(v.saludo,'contenta',null,'es')})
   .catch(function(e){info('No he podido guardar la voz: '+((e&&e.message)||e));status(textoReposo());siNo()})};
  f.click()}
-$('perfil').onchange=function(){var v=this.value,pf=perfilDe(v);$('lang').value=pf.lang;try{localStorage.setItem('mia_perfil',v)}catch(e){}
- calcVozPerfil();fillVoices();if(active)startSR();
- sayFijo('Hola, soy Mía. ¿Te gusta cómo sueno?','Hola, sóc la Mía. T\'agrada com sono?','contenta',null,'Hi, I\'m Mía. Do you like how I sound?')};
 // (van antes de fillVoices: el iPhone da las voces al momento y fillVoices las necesita ya)
 var VOZ_MUJER=/female|mujer|femenina|dona|woman|helena|laura|elvira|monica|mónica|paulina|sabina|montserrat|marisol|lucia|lucía|elena|ximena|dalia|abril|irene|alba|isabela|carmen|sofia|joana|nuria|núria|samantha|karen|moira|tessa|serena|victoria|fiona|kate|susan|zira|aria|jenny|sonia|libby|emma|ava|allison|google español|google us english|google uk english female/;
-var VOZ_HOMBRE=/\bmale\b|hombre|home\b|\bman\b|jorge|diego|juan|carlos|pablo|enrique|alvaro|álvaro|raul|raúl|jordi|pau|david|mark|daniel|alex|fred|tom\b|guy|george|arthur|oliver|james|ryan|thomas|rishi|aaron|google uk english male|espeak|festival|mbrola/;
-/* ---------- voces ---------- */
+var VOZ_HOMBRE=/\b(male|hombre|home|man|jorge|diego|juan|carlos|pablo|enrique|alvaro|álvaro|raul|raúl|jordi|pau|david|mark|daniel|alex|fred|tom|guy|george|arthur|oliver|james|ryan|thomas|rishi|aaron)\b|google uk english male|espeak|festival|mbrola/;
+/* ---------- voces: un solo selector. Cada voz lleva su idioma; Mía te entiende y te contesta en el idioma de la voz elegida ---------- */
+// voces de broma o de hombre que trae el iPhone/Mac y no pegan con Mía
+var VOZ_RARA=/albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical|grandpa|grandma|eddy|reed|rocko|fred|junior|ralph|espeak/i;
+var REGION={'es-es':'España','es-mx':'México','es-us':'EE. UU.','es-ar':'Argentina','es-co':'Colombia','es-cl':'Chile','ca-es':'','en-us':'EE. UU.','en-gb':'Reino Unido','en-au':'Australia','en-ie':'Irlanda','en-in':'India','en-za':'Sudáfrica','en-ca':'Canadá','en-nz':'Nueva Zelanda'};
+function vocesDe(l){var vs=(('speechSynthesis' in window&&speechSynthesis.getVoices())||[]).filter(function(v){return v.lang.toLowerCase().replace('_','-').indexOf(l)===0&&!VOZ_RARA.test(v.name)}),vistos={};
+ vs=vs.filter(function(v){var k=v.name+'|'+v.lang;if(vistos[k])return false;vistos[k]=1;return true});
+ var muj=vs.filter(function(v){return !VOZ_HOMBRE.test(v.name.toLowerCase())});return muj.length?muj:vs}
+function nombreVoz(v){var n=v.name.replace(/^(Microsoft|Google)\s+/,'').replace(/\s*-\s*(Spanish|Catalan|English).*$/i,'').replace(/\s*Online\s*\(Natural\)/i,' (natural)').trim(),r=REGION[v.lang.toLowerCase().replace('_','-')];return n+(r?' · '+r:'')}
 function fillVoices(){
- var l=$('lang').value.slice(0,2).toLowerCase(),vs=(speechSynthesis.getVoices()||[]).filter(function(v){return v.lang.toLowerCase().replace('_','-').indexOf(l)===0&&!/espeak/i.test(v.name)});
- var mej=mejorVoz(l),sel=$('voice');sel.innerHTML='';
- vs.sort(function(a,b){return (b===mej)-(a===mej)||a.name.localeCompare(b.name)});
- var pp=PIPER_OK?(PIPER[l]||[]):[];
- pp.forEach(function(v){var o=document.createElement('option');o.value='piper:'+v.id;o.textContent=v.n;sel.appendChild(o)});
- vs.forEach(function(v){var o=document.createElement('option');o.value=v.name;o.textContent=v.name+(v===mej?' ✓':'');sel.appendChild(o)});
- if(!vs.length){var o=document.createElement('option');o.value='';o.textContent='(voz del sistema)';sel.appendChild(o)}
- var el=vozElegida(l);sel.value=(el.indexOf('piper:')===0&&pp.some(function(v){return 'piper:'+v.id===el}))?el:(mej?mej.name:'');
- sel.onchange=function(){var val=this.value,ant=vozElegida(l);
-  function fija(x){try{localStorage.setItem('mia_voz_'+l,x)}catch(e){}calcVozPerfil()}
-  if(val.indexOf('piper:')===0){var v=pp.filter(function(x){return 'piper:'+x.id===val})[0];fija(val);
+ var sel=$('voice');if(!sel)return;sel.innerHTML='';var actual=LG();
+ PERFILES.forEach(function(pf){var l=pf.id.slice(0,2),g=document.createElement('optgroup');g.label={es:'Español',ca:'Català',en:'English'}[l];
+  var pp=PIPER_OK?(PIPER[l]||[]):[],vs=vocesDe(l),mej=mejorVoz(l);
+  vs.sort(function(a,b){return (b===mej)-(a===mej)||a.name.localeCompare(b.name)});
+  pp.forEach(function(v){var o=document.createElement('option');o.value=l+'|piper:'+v.id;o.textContent=v.n;g.appendChild(o)});
+  vs.forEach(function(v){var o=document.createElement('option');o.value=l+'|'+v.name;o.textContent=nombreVoz(v);g.appendChild(o)});
+  if(!vs.length){var o=document.createElement('option');o.value=l+'|';o.textContent=g.label+' · '+L('voz del aparato','veu de l\'aparell','device voice');g.appendChild(o)}
+  sel.appendChild(g);
+  if(l===actual){var el=vozElegida(l);sel.value=(el.indexOf('piper:')===0&&pp.some(function(v){return 'piper:'+v.id===el}))?l+'|'+el:(mej?l+'|'+mej.name:l+'|')}});
+ sel.onchange=function(){var x=this.value.split('|'),l=x[0],val=x.slice(1).join('|'),ant=vozElegida(l),cambia=l!==LG(),pf=PERFILES.filter(function(p){return p.id.slice(0,2)===l})[0]||PERFILES[0];
+  $('lang').value=pf.lang;try{localStorage.setItem('mia_perfil',pf.id)}catch(e){}
+  function fija(y){try{localStorage.setItem('mia_voz_'+l,y)}catch(e){}calcVozPerfil()}
+  if(cambia&&active)startSR();   // el oído escucha en el idioma de la voz
+  if(val.indexOf('piper:')===0){var v=(PIPER[l]||[]).filter(function(z){return 'piper:'+z.id===val})[0];fija(val);
    if(!window.VozPiper){say(v.saludo,'contenta',null,'es');return}
    VozPiper.hay(v.id).then(function(h){if(h){status('Preparando la voz…');VozPiper.preparar(v.id).catch(function(){});say(v.saludo,'contenta',null,'es')}
     else{info('Para oír a '+v.n.split(' ')[0]+' en este aparato, elige sus dos archivos: '+v.id+'.onnx y '+v.id+'.onnx.json');pedirVoz(v,function(){fija(ant);fillVoices()})}});return}
-  fija(val);fillVoices();sayFijo('Así sueno ahora.','Ara sono així.','contenta',null,'This is how I sound now.')}
+  fija(val);fillVoices();sayFijo('Hola, así sueno ahora.','Hola, ara sono així.','contenta',null,'Hi, this is how I sound now.')}
 }
 if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=fillVoices;fillVoices()}
 var VP={hablando:['+4%','+2Hz'],reposo:['+4%','+2Hz'],pensando:['-4%','+0Hz'],contenta:['+10%','+6Hz'],riendo:['+14%','+10Hz'],triste:['-14%','-8Hz'],llorando:['-16%','-6Hz'],enfadada:['+8%','-6Hz'],sorprendida:['+6%','+12Hz'],picara:['+0%','+4Hz'],cansada:['-18%','-10Hz'],cantando:['-4%','+8Hz'],asustada:['+16%','+10Hz'],curiosa:['+2%','+6Hz'],enamorada:['-8%','+4Hz'],dormida:['-20%','-10Hz'],escuchando:['+2%','+2Hz'],reojo:['+0%','+0Hz']};
@@ -501,12 +514,12 @@ function hookAmp(){
 function sayFijo(es,ca,emo,after,en){var l=$('lang').value.slice(0,2);if(l==='ca')say(ca,emo,after,'ca');else if(l==='en'&&en)say(en,emo,after,'en');else say(es,emo,after,'es')}
 // La mejor voz del navegador para un idioma (nunca eSpeak, que suena a hombre robótico)
 // La voz de M.I.A. es de mujer: primero la que elijas tú en la lista; si no, la mejor voz femenina del aparato.
-function mejorVoz(lang){var l=lang.slice(0,2).toLowerCase(),todas=speechSynthesis.getVoices()||[],vs=todas.filter(function(v){return v.lang.toLowerCase().replace('_','-').indexOf(l)===0&&!/espeak/i.test(v.name)});
+function mejorVoz(lang){var l=lang.slice(0,2).toLowerCase(),vs=vocesDe(l);
  var elegida='';try{elegida=localStorage.getItem('mia_voz_'+l)||''}catch(e){}
  if(elegida){var x=vs.filter(function(v){return v.name===elegida})[0];if(x)return x}
  function sc(v){var n=v.name.toLowerCase(),s=0;if(VOZ_MUJER.test(n))s+=8;if(VOZ_HOMBRE.test(n))s-=10;if(/natural|neural|online|premium|enhanced|mejorada/.test(n))s+=5;if(/google/.test(n))s+=3;if(!v.localService)s+=1;
   if(l==='es'&&/es-es/i.test(v.lang))s+=1;return s}
- vs.sort(function(a,b){return sc(b)-sc(a)});return vs[0]||null}
+ vs=vs.slice().sort(function(a,b){return sc(b)-sc(a)});return vs[0]||null}
 var SAYN=0;
 var ultimaFrase='';
 function say(text,emotion,after,forzar,reanudar){ultimaFrase=text;
@@ -516,7 +529,7 @@ function say(text,emotion,after,forzar,reanudar){ultimaFrase=text;
  var emo2=emotion||'hablando';
  CUR={text:text,emo:emo2,after:after,lang:forzar,pos:0,audio:false};pausaUI(false,true);
  if(emo2!==ultRx&&!reanudar)sfx(emo2);ultRx='';
- speaking=true;status(L('Hablando…','Parlant…','Speaking…'));if(IOS){try{rec&&(rec.onend=null,rec.abort())}catch(e){}}if(OIDO_G){if(IOS)OIDO_G.apagar();else OIDO_G.parar()}sesionAudio('playback');
+ speaking=true;status(L('Hablando…','Parlant…','Speaking…'));if(IOS){try{rec&&(rec.onend=null,rec.abort())}catch(e){}}if(OIDO_G){if(IOS)OIDO_G.apagar();else OIDO_G.parar()}sesionAudio('hablar');
  clearTimeout(endTimer);$('stopb').style.display='';
  var done=false;
  function fin(){if(done)return;done=true;if(my!==SAYN)return;graceUntil=Date.now()+25000;curFin=null;CUR=null;$('stopb').style.display='none';pausaUI(false);speaking=false;talking=false;ampExt=-1;committed='';interim='';ignoreUntil=Date.now()+1200;if(active)setTimeout(function(){if(active&&!speaking)startSR()},300);after&&after()}
@@ -525,11 +538,27 @@ function say(text,emotion,after,forzar,reanudar){ultimaFrase=text;
   if(!('speechSynthesis' in window)){fin();return}
   if(my!==SAYN){done=true;return}
   setEmo(emo2);try{au.pause()}catch(e){}speechSynthesis.cancel();
-  var u=new SpeechSynthesisUtterance(text);u.lang=forzar?({ca:'ca-ES',en:'en-US'}[forzar]||'es-ES'):$('lang').value;
-  var v=mejorVoz(u.lang);if(PRIV.local&&!window.MIA_WEB){v=vozLocal(u.lang);if(!v){talking=false;setTimeout(fin,1200+text.length*55);return}}if(v)try{u.voice=v}catch(e){}
-  u.rate=1.04;u.pitch=1.08;talking=true;u.onend=u.onerror=fin;u.onboundary=function(ev){if(CUR&&my===SAYN)CUR.pos=ev.charIndex};
-  setTimeout(function(){if(!done&&!speechSynthesis.speaking)fin()},800+text.length*140);
-  speechSynthesis.speak(u);
+  var lgU=forzar?({ca:'ca-ES',en:'en-US'}[forzar]||'es-ES'):$('lang').value,v=mejorVoz(lgU);
+  if(PRIV.local&&!window.MIA_WEB){v=vozLocal(lgU);if(!v){talking=false;setTimeout(fin,1200+text.length*55);return}}
+  function hablarU(conVoz){
+   if(my!==SAYN||done)return;
+   var u=new SpeechSynthesisUtterance(text),empezo=false;u.lang=lgU;if(conVoz&&v)try{u.voice=v}catch(e){}
+   u.rate=1.04;u.pitch=1.08;u.volume=1;talking=true;
+   u.onstart=function(){empezo=true;ULT_VOZ='ok ('+(conVoz&&v?v.name:'voz del sistema')+')'};
+   u.onend=fin;
+   u.onerror=function(ev){var c=ev&&ev.error||'?';if(c==='interrupted'||c==='canceled'){fin();return}
+    ULT_VOZ='error: '+c;
+    if(c==='not-allowed'){AUDIO_OK=false;SALUDO_PEND=text;status(textoEstado());diag(L('Toca la pantalla para oírme','Toca la pantalla per sentir-me','Tap the screen to hear me'),1)}
+    else if(conVoz&&v){u.onend=u.onerror=null;hablarU(false);return}   // la voz elegida falla: probar con la del sistema
+    else diag(L('La voz del aparato ha fallado','La veu de l\'aparell ha fallat','The device voice failed')+' ('+c+')',1);
+    fin()};
+   u.onboundary=function(ev){if(CUR&&my===SAYN)CUR.pos=ev.charIndex};
+   speechSynthesis.speak(u);
+   // si la voz elegida no arranca (en iPhone pasa con voces no descargadas), vuelve a probar con la del sistema
+   if(conVoz&&v)setTimeout(function(){if(!empezo&&!done&&my===SAYN&&!speechSynthesis.speaking){ULT_VOZ='no arrancó con '+v.name;u.onend=u.onerror=null;try{speechSynthesis.cancel()}catch(e){}hablarU(false)}},2500);
+   setTimeout(function(){if(!done&&my===SAYN&&!speechSynthesis.speaking)fin()},3000+text.length*120)}
+  // en iPhone, un momento para que el sonido deje el altavoz de llamadas tras cerrar el micro
+  if(IOS)setTimeout(function(){hablarU(true)},350);else hablarU(true);
  }
  // Voz Piper del propio aparato (Rocío…): frase a frase, la siguiente se calcula mientras suena la anterior
  var lgP=forzar||$('lang').value.slice(0,2);
@@ -791,12 +820,13 @@ function escucharLocal(){if(ESC_L||!active)return;ESC_L=true;var n0=null,t0=Date
  fetch('/oido/frase',{method:'POST'}).then(function(r){return r.json()}).then(function(d){n0=d.n;status('Te escucho (aquí, en casa)');poll()}).catch(function(){ESC_L=false})}
 function avisoEne(){var k='mia_ene_'+new Date().toDateString();try{if(localStorage.getItem(k))return false;localStorage.setItem(k,'1')}catch(e){}return true}
 function ene(e){if(!e)return;try{var f=$('enef'),t=$('enet');
+ if(e.sin){f.style.width='0';t.textContent='🐴';$('ene').title=L('Sin cerebro conectado: contesta Mini Pony','Sense cervell connectat: contesta Mini Pony','No brain connected: Mini Pony answers');return}
  if(e.todos){f.style.width='0';t.textContent='🐴';$('ene').title='Sin energía: contesta Mini Pony'+(e.vuelve?'. Vuelve sobre las '+e.vuelve:'');return}
  if(e.pct===null){f.style.width='100%';f.style.background='#4b5a7a';t.textContent='?';$('ene').title='Energía: aún aprendiendo cuánto aguanta cada cerebro (necesito ver un día en que se agote)';return}
  f.style.width=e.pct+'%';f.style.background=e.pct>50?'#5fd39a':e.pct>15?'#e5c35a':'#ff7a6b';t.textContent=e.pct+'%';
  $('ene').title='Energía de hoy: ~'+(e.quedan||0)+' respuestas · estimación '+e.conf+' (aprendida de los días anteriores)'}catch(er){}}
 function eneMirar(){fetch('/energia').then(function(r){return r.json()}).then(ene).catch(function(){})}
-privMirar();eneMirar();setInterval(privMirar,15000);setInterval(eneMirar,60000);
+privMirar();eneMirar();setTimeout(eneMirar,3000);setTimeout(eneMirar,9000);setInterval(privMirar,15000);setInterval(eneMirar,60000);   // la cuenta tarda un poco en decir cuántas respuestas quedan
 try{$('privb').onclick=function(){desbloquearAudio();privPoner(!PRIV.local,false,true)};$('sinmem').onchange=function(){privPoner(true,this.checked,false)}}catch(e){}
 var NOMBRE='';function C(){return NOMBRE?', '+NOMBRE:''}fetch('/perfil').then(function(r){return r.json()}).then(function(d){if(d&&d.nombre)NOMBRE=d.nombre}).catch(function(){});
 /* ---------- Mini Pony: entender aunque se diga de mil maneras (sin internet). Ver docs/PONY.md ---------- */
@@ -972,7 +1002,7 @@ function startSR(){
   else if(c==='network'){diag('Chrome no llega al servicio de voz de Google. ¿Hay internet?',1)}
   else diag('Error de voz: '+c,1);
  };
- sesionAudio('play-and-record');
+ sesionAudio('escuchar');
  try{rec.start()}catch(e){diag('No he podido arrancar la voz: '+e.message,1)}
 }
 
@@ -986,11 +1016,11 @@ var OIDO_G=(!SR&&window.MIA_WEB&&navigator.mediaDevices&&navigator.mediaDevices.
   else if(oye){if(!silDesde)silDesde=t;if(t-silDesde>1300||t-ini>15000){oye=false;vivo=false;try{mr.stop()}catch(e){}return}}
   tm=setTimeout(bucle,60)}
  function enviar(b){if(b.size<1500){O.empezar();return}status(L('Pensando…','Pensant…','Thinking…'));setEmo('pensando');
-  fetch('/api/oir?lg='+LG(),{method:'POST',body:b,headers:{'Content-Type':b.type||'audio/mp4'},credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){
+  fetch('/api/oir?lg=auto',{method:'POST',body:b,headers:{'Content-Type':b.type||'audio/mp4'},credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){
    if(d.texto){$('me').textContent=L('Tú','Tu','You')+': '+d.texto;ULTONO=null;reply(fmt(d.texto));return}
    if(d.error)diag(d.error==='cupo_usuario'||d.error==='cupo_global'?L('Hoy ya no puedo oírte más por aquí: escríbeme con ⌨','Avui ja no et puc sentir més: escriu-me amb ⌨','I can\'t listen any more today: type to me'):L('No te he entendido bien','No t\'he entès bé','I didn\'t catch that'),1);
    rest();status(textoEstado());O.empezar()}).catch(function(){diag(L('Sin internet: no te puedo oír','Sense internet: no et puc sentir','No internet: I can\'t hear you'),1);rest();O.empezar()})}
- var O={empezar:function(){if(vivo||!active||speaking)return;vivo=true;sesionAudio('play-and-record');
+ var O={empezar:function(){if(vivo||!active||speaking)return;vivo=true;sesionAudio('escuchar');
    (st?Promise.resolve(st):navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})).then(function(s){
     if(!vivo){return}st=s;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
     if(!an){an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(s).connect(an);try{meter(s)}catch(e){}}
@@ -1005,6 +1035,7 @@ var OIDO_G=(!SR&&window.MIA_WEB&&navigator.mediaDevices&&navigator.mediaDevices.
 var LOCAL=false,oidoN=-1,oidoT=null;
 var REMOTO=!!window.MIA_WEB||!/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 if(REMOTO){try{$('aj').style.display='none'}catch(e){}}
+if(window.MIA_WEB){try{$('emosdet').style.display='none'}catch(e){}}   // probar emociones: solo para pruebas en casa, no para quien usa la app
 function empezarOido(){
  if(REMOTO){LOCAL=false;clearInterval(oidoT);hablarTrasActivar=false;DESPERTADAS++;diag(SORDA?L('En este aparato no puedo oírte: escríbeme con ⌨','En aquest aparell no et puc sentir: escriu-me amb ⌨','I can\'t hear you on this device: type to me'):L('Lista ✓','Llesta ✓','Ready ✓'),SORDA);despiertaLocal();
   var sal=saludoTxt();if(!AUDIO_OK){SALUDO_PEND=sal;$('mia').textContent=sal;status(textoEstado())}else say(sal,'contenta',followUp);return}
@@ -1135,6 +1166,12 @@ $('typed').onkeydown=function(e){if(e.key==='Enter'&&this.value.trim()){var v=th
 /* ---------- probar emociones ---------- */
 var box=$('emos');
 Object.keys(EMO).forEach(function(k){var b=document.createElement('button');b.textContent=k;b.onclick=function(){setEmo(k);talking=(k==='hablando'||k==='riendo');clearTimeout(box._t);box._t=setTimeout(function(){talking=false;rest()},3800)};box.appendChild(b)});
+// Prueba de sonido: cada toque prueba otra manera de sacar el sonido (sobre todo para iPhone) y la deja guardada
+try{$('pruebason').onclick=function(){desbloquearAudio();var M=['auto','playback','nada'],i=(M.indexOf(MODO_AUDIO)+1)%M.length;
+ if(!PRUEBA_N)i=M.indexOf(MODO_AUDIO);PRUEBA_N++;MODO_AUDIO=M[i];try{localStorage.setItem('mia_audio',MODO_AUDIO)}catch(e){}
+ info('🔊 '+L('Prueba de sonido ','Prova de so ','Sound test ')+(i+1)+'/3 · '+L('si no me oyes, vuelve a pulsar','si no em sents, torna a prémer','if you can\'t hear me, tap again'));
+ sayFijo('Prueba '+(i+1)+'. Si me oyes bien, ya está: me quedo así.','Prova '+(i+1)+'. Si em sents bé, ja està: em quedo així.','contenta',null,'Test '+(i+1)+'. If you can hear me well, that\'s it: I\'ll stay like this.')}}catch(e){}
+var PRUEBA_N=0;
 window.__mia={estado:function(){return {active:active,awake:awake,speaking:speaking,saludo:SALUDO_PEND,oidoReserva:!!OIDO_G,sorda:SORDA,audio:AUDIO_OK}},dormirEn:function(ms){DORMIR_MS=ms;vigilar()},say:say,pausar:pausar,onResult:onResult,followUp:followUp,cur:function(){return CUR},noServerVoice:function(){serverVoice=false},pausa:function(){return {hablando:speaking,pausa:!!PAUSA,sigo:!!SIGO}},halo:function(){return +document.getElementById("halo").style.opacity},setEmo:setEmo,setTalking:function(v){talking=v},fmt:fmt,stop:stopSpeaking,STOP:STOP,state:function(){return {speaking:speaking}}};
 if(location.protocol==='file:')diag('Abierto como archivo (si Chrome vuelve a pedir el micrófono, es normal)');
 if(!SR){$('mia').textContent='Para usar la voz abre esta página con Google Chrome. Mientras, escríbeme abajo.'}
