@@ -118,7 +118,7 @@ html{background:#050305}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v85</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v86</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -153,7 +153,7 @@ html{background:#050305}
   <input id="typed" placeholder="Escríbele aquí y pulsa Enter">
   <select id="perfil" title="Voz e idioma de Mía"></select>
   <select id="lang" style="display:none"><option value="es-ES">Español</option><option value="ca-ES">Català</option><option value="en-US">English</option></select>
-  <select id="voice" style="display:none"></select>
+  <select id="voice" title="Voz"></select>
   <label title="Cuánto silencio espera Mía para saber que has terminado de hablar">Espera al callarte <input id="pause" type="range" min="1" max="4" step=".5" value="2" style="width:90px;padding:0"> <span id="pv">2 s</span></label>
   <label id="smw" title="En modo privado, que no guarde nada de lo que habláis"><input type="checkbox" id="sinmem" style="width:auto"> 🔒 Sin memoria: no guardo lo que hablamos</label>
   <details><summary>Probar todas las emociones</summary><div id="emos"></div></details>
@@ -387,39 +387,48 @@ function tonoLeer(texto){ // cómo has hablado, comparado con cómo hablas norma
  return r}
 /* ---------- perfiles (voz + idioma en un solo selector) ---------- */
 var PERFILES=[{id:'es-ES',lang:'es-ES',n:'Mía · Español'},{id:'ca-ES',lang:'ca-ES',n:'Mía · Català'},{id:'en-US',lang:'en-US',n:'Mía · English'}];
-var ROCIO={id:'es-AND',lang:'es-ES',voz:'rocio',n:'Rocío · Andaluz (beta)',saludo:'Hola, soy Rocío, de Cádiz. ¿Qué tal suena mi acento?'},VOZ_PERFIL='mia';
+// Voces Piper que van DENTRO de un idioma (se calculan en el propio aparato). Rocío = Mía · Español con acento andaluz.
+var PIPER={es:[{id:'rocio',n:'Rocío (andaluz · beta)',saludo:'Hola, soy Rocío, de Cádiz. ¿Qué tal suena mi acento?'}]};
+var VOZ_PERFIL='mia';   // 'mia' = voz normal; si no, el id de la voz Piper elegida (solo castellano)
 function perfilDe(id){return PERFILES.filter(function(p){return p.id===id})[0]||PERFILES[0]}
+function vozElegida(l){try{return localStorage.getItem('mia_voz_'+l)||''}catch(e){return''}}
+function calcVozPerfil(){var l=$('lang').value.slice(0,2),e=vozElegida(l);VOZ_PERFIL=(e.indexOf('piper:')===0&&(PIPER[l]||[]).length)?e.slice(6):'mia';return VOZ_PERFIL}
 (function(){var s=$('perfil'),g='';try{g=localStorage.getItem('mia_perfil')||''}catch(e){}
+ // antes Rocío era un perfil aparte: pasa a ser una voz de Mía · Español
+ if(g==='es-AND'){g='es-ES';try{localStorage.setItem('mia_perfil',g);localStorage.setItem('mia_voz_es','piper:rocio')}catch(e){}}
  PERFILES.forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=p.n;s.appendChild(o)});
  if(!PERFILES.some(function(p){return p.id===g}))g='es-ES';
- s.value=g;$('lang').value=perfilDe(g).lang})();
-// Las voces Piper que haya en el Fujitsu (~/Mia/voces/<id>/) aparecen solas en el selector
-function anadeRocio(){if(PERFILES.indexOf(ROCIO)>=0)return;PERFILES.push(ROCIO);var o=document.createElement('option');o.value=ROCIO.id;o.textContent=ROCIO.n;$('perfil').appendChild(o);
- var g='';try{g=localStorage.getItem('mia_perfil')||''}catch(e){}if(g===ROCIO.id){$('perfil').value=g;VOZ_PERFIL='rocio';if(window.VozPiper)VozPiper.preparar('rocio').catch(function(){})}}
-// En la app (cualquier aparato) Rocío siempre está en la lista: su voz se calcula en el propio aparato.
-// En el servidor viejo del Fujitsu solo sale si está en ~/Mia/voces/rocio/.
-if(window.VozPiper)anadeRocio();
-else fetch('/voces').then(function(r){return r.json()}).then(function(ids){if(Array.isArray(ids)&&ids.indexOf('rocio')>=0)anadeRocio()}).catch(function(){});
+ s.value=g;$('lang').value=perfilDe(g).lang;calcVozPerfil();
+ if(VOZ_PERFIL!=='mia'&&window.VozPiper)VozPiper.preparar(VOZ_PERFIL).catch(function(){})})();
+// En la app las voces Piper están siempre en la lista (se calculan en el aparato). En el servidor viejo del Fujitsu, solo si están instaladas.
+var PIPER_OK=!!window.VozPiper;
+if(!PIPER_OK)fetch('/voces').then(function(r){return r.json()}).then(function(ids){if(Array.isArray(ids)&&ids.indexOf('rocio')>=0){PIPER_OK=true;fillVoices()}}).catch(function(){});
 // Elegir los archivos de la voz (rocio.onnx + rocio.onnx.json) desde este aparato. No se suben a ningún sitio.
-function pedirVoz(id,nombre){var f=document.createElement('input');f.type='file';f.multiple=true;
- f.onchange=function(){status('Guardando la voz de '+nombre+' en este aparato…');
-  VozPiper.instalar(id,f.files).then(function(){info('✓ Voz de '+nombre+' guardada en este aparato');say(ROCIO.saludo,'contenta',null,'es')})
-  .catch(function(e){info('No he podido guardar la voz: '+((e&&e.message)||e));status(textoReposo())})};
+function pedirVoz(v,siNo){var f=document.createElement('input');f.type='file';f.multiple=true;
+ f.onchange=function(){status('Guardando la voz de '+v.n+' en este aparato…');
+  VozPiper.instalar(v.id,f.files).then(function(){info('✓ Voz '+v.n+' guardada en este aparato');say(v.saludo,'contenta',null,'es')})
+  .catch(function(e){info('No he podido guardar la voz: '+((e&&e.message)||e));status(textoReposo());siNo()})};
  f.click()}
-$('perfil').onchange=function(){var v=this.value,pf=perfilDe(v);$('lang').value=pf.lang;VOZ_PERFIL=pf.voz||'mia';try{localStorage.setItem('mia_perfil',v)}catch(e){}
- fillVoices();if(active)startSR();
- if(pf.voz&&window.VozPiper){VozPiper.hay(pf.voz).then(function(h){if(h){status('Preparando la voz…');VozPiper.preparar(pf.voz).catch(function(){});say(pf.saludo,'contenta',null,'es')}else{info('Para oír a Rocío en este aparato, elige sus dos archivos: rocio.onnx y rocio.onnx.json');pedirVoz(pf.voz,'Rocío')}});return}
- if(pf.saludo)return say(pf.saludo,'contenta',null,'es');
+$('perfil').onchange=function(){var v=this.value,pf=perfilDe(v);$('lang').value=pf.lang;try{localStorage.setItem('mia_perfil',v)}catch(e){}
+ calcVozPerfil();fillVoices();if(active)startSR();
  sayFijo('Hola, soy Mía. ¿Te gusta cómo sueno?','Hola, sóc la Mía. T\'agrada com sono?','contenta',null,'Hi, I\'m Mía. Do you like how I sound?')};
 /* ---------- voces ---------- */
 function fillVoices(){
  var l=$('lang').value.slice(0,2).toLowerCase(),vs=(speechSynthesis.getVoices()||[]).filter(function(v){return v.lang.toLowerCase().replace('_','-').indexOf(l)===0&&!/espeak/i.test(v.name)});
  var mej=mejorVoz(l),sel=$('voice');sel.innerHTML='';
  vs.sort(function(a,b){return (b===mej)-(a===mej)||a.name.localeCompare(b.name)});
+ var pp=PIPER_OK?(PIPER[l]||[]):[];
+ pp.forEach(function(v){var o=document.createElement('option');o.value='piper:'+v.id;o.textContent=v.n;sel.appendChild(o)});
  vs.forEach(function(v){var o=document.createElement('option');o.value=v.name;o.textContent=v.name+(v===mej?' ✓':'');sel.appendChild(o)});
- if(mej)sel.value=mej.name;
- if(!vs.length){var o=document.createElement('option');o.textContent='(voz del sistema)';sel.appendChild(o)}
- sel.onchange=function(){try{localStorage.setItem('mia_voz_'+l,this.value)}catch(e){}fillVoices();sayFijo('Así sueno ahora.','Ara sono així.','contenta',null,'This is how I sound now.')}
+ if(!vs.length){var o=document.createElement('option');o.value='';o.textContent='(voz del sistema)';sel.appendChild(o)}
+ var el=vozElegida(l);sel.value=(el.indexOf('piper:')===0&&pp.some(function(v){return 'piper:'+v.id===el}))?el:(mej?mej.name:'');
+ sel.onchange=function(){var val=this.value,ant=vozElegida(l);
+  function fija(x){try{localStorage.setItem('mia_voz_'+l,x)}catch(e){}calcVozPerfil()}
+  if(val.indexOf('piper:')===0){var v=pp.filter(function(x){return 'piper:'+x.id===val})[0];fija(val);
+   if(!window.VozPiper){say(v.saludo,'contenta',null,'es');return}
+   VozPiper.hay(v.id).then(function(h){if(h){status('Preparando la voz…');VozPiper.preparar(v.id).catch(function(){});say(v.saludo,'contenta',null,'es')}
+    else{info('Para oír a '+v.n.split(' ')[0]+' en este aparato, elige sus dos archivos: '+v.id+'.onnx y '+v.id+'.onnx.json');pedirVoz(v,function(){fija(ant);fillVoices()})}});return}
+  fija(val);fillVoices();sayFijo('Así sueno ahora.','Ara sono així.','contenta',null,'This is how I sound now.')}
 }
 if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=fillVoices;fillVoices()}
 var VP={hablando:['+4%','+2Hz'],reposo:['+4%','+2Hz'],pensando:['-4%','+0Hz'],contenta:['+10%','+6Hz'],riendo:['+14%','+10Hz'],triste:['-14%','-8Hz'],llorando:['-16%','-6Hz'],enfadada:['+8%','-6Hz'],sorprendida:['+6%','+12Hz'],picara:['+0%','+4Hz'],cansada:['-18%','-10Hz'],cantando:['-4%','+8Hz'],asustada:['+16%','+10Hz'],curiosa:['+2%','+6Hz'],enamorada:['-8%','+4Hz'],dormida:['-20%','-10Hz'],escuchando:['+2%','+2Hz'],reojo:['+0%','+0Hz']};
