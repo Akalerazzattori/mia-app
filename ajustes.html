@@ -61,6 +61,9 @@ details summary{cursor:pointer;color:#5eebff}
  <div class="fila"><button id="gFicha">Guardar</button><span class="peq" id="fichaOk"></span></div>
  <h3 style="font-size:16px;margin:14px 0 4px">📝 Lo que sé de ti <span class="peq">(lo apunta Mía sola o cuando dices «recuerda que…»)</span></h3>
  <ul class="lista" id="hechos"></ul>
+ <div class="fila"><button id="extraer">🔎 Buscar en mis conversaciones lo que sabe de mí</button></div>
+ <div class="peq">Lo busca aquí mismo en tus conversaciones importadas, sin cerebro y sin enviar nada. Tú marcas lo que es verdad.</div>
+ <div id="extraerRes"></div>
  <h3 style="font-size:16px;margin:14px 0 4px">🙊 Temas que no quieres que saque</h3>
  <ul class="lista" id="vetos"></ul>
  <h3 style="font-size:16px;margin:14px 0 4px">🗣 Cómo prefieres que te hable</h3>
@@ -196,6 +199,17 @@ function pintarTu() {
 }
 $('gNombre').onclick = function () { if (PONY.ponerNombre($('nombre').value)) { this.textContent = 'Guardado ✓'; } };
 $('gFicha').onclick = function () { MEM.set('ficha', $('ficha').value.slice(0, 2500)); $('fichaOk').textContent = 'Guardado ✓'; };
+$('extraer').onclick = function () {
+  var r = $('extraerRes'); r.textContent = 'Buscando…';
+  PONY.extraerDatos().then(function (ds) {
+    if (!ds.length) { r.textContent = 'No he encontrado frases tuyas del tipo «mi perro se llama…», «vivo en…», «trabajo de…». Puedes decírselas a Mía con «recuerda que…» o escribirlas en el cuadro de arriba.'; return; }
+    r.innerHTML = '<div class="peq">Marca solo lo que sea verdad y siga valiendo:</div>' + ds.map(function (x, i) { return '<label style="display:block;margin:4px 0"><input type="checkbox" data-i="' + i + '"> ' + esc(x.texto) + (x.veces > 1 ? ' <span class="peq">(' + x.veces + ' veces)</span>' : '') + '</label>'; }).join('') + '<div class="fila"><button id="extraerOk">Añadir los marcados</button></div>';
+    $('extraerOk').onclick = function () {
+      var n = 0; [].slice.call(r.querySelectorAll('input:checked')).forEach(function (c) { if (PONY._t.apuntarCorrigiendo(ds[+c.dataset.i].texto)[0]) n++; });
+      r.textContent = '✓ Añadidos ' + n + '. Mía ya los tiene en cuenta.'; pintarTu();
+    };
+  }).catch(function () { r.textContent = 'No se pudo buscar.'; });
+};
 $('reflex').onclick = function () { PONY.reflexionar(true).then(pintarTu); };
 
 /* ---------- memoria ---------- */

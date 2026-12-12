@@ -108,6 +108,14 @@ var PONY = (function () {
   }
   var VERBOS_F = ['no le gusta', 'le gusta', 'se llaman', 'se llama', 'llamado', 'llamada', 'viven', 'vive', 'trabajan', 'trabaja', 'estudia', 'nacio', 'cumple', 'tienen', 'tiene', 'odia', 'prefiere'];
   function raicesSet(t) { var o = {}; (st(t).match(/[a-z0-9]{4,}/g) || []).forEach(function (w) { if (!U.STOPW[w]) o[U.raiz(w)] = 1; }); return o; }
+  function chocan(t, hs) {   // los datos de hs que hablan de lo mismo que t (mismo sujeto y verbo)
+    var tn = st(t);
+    for (var i = 0; i < VERBOS_F.length; i++) { var m = tn.match(new RegExp('\\b' + VERBOS_F[i] + '\\b')); if (m) {
+      var suj = raicesSet(tn.slice(0, m.index)), vr = /gusta/.test(VERBOS_F[i]) ? 'gust' : VERBOS_F[i].split(' ').pop().slice(0, 4);
+      if (!Object.keys(suj).length) return [];
+      return hs.filter(function (h) { var hn = st(h), rs = raicesSet(hn); return Object.keys(suj).every(function (k) { return rs[k]; }) && new RegExp('\\b\\w*' + esc(vr)).test(hn) && hn !== tn; }); } }
+    return [];
+  }
   function apuntarCorrigiendo(t) {
     t = String(t || '').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 200); if (t.length < 6) return [false, []];
     var tn = st(t), suj = null, vr = '';
@@ -120,8 +128,8 @@ var PONY = (function () {
     }
     var ok = apuntarHecho(t); return [ok || quitados.length > 0, quitados];
   }
-  var P3 = { mi: 'su', mis: 'sus', tengo: 'tiene', vivo: 'vive', trabajo: 'trabaja', estudio: 'estudia', naci: 'nació', cumplo: 'cumple', odio: 'odia', prefiero: 'prefiere', estoy: 'está', me: 'le', conmigo: 'con él/ella', yo: '' };
-  var P2 = { mi: 'tu', mis: 'tus', tengo: 'tienes', vivo: 'vives', trabajo: 'trabajas', estudio: 'estudias', naci: 'naciste', cumplo: 'cumples', odio: 'odias', prefiero: 'prefieres', estoy: 'estás', me: 'te', conmigo: 'contigo', yo: 'tú' };
+  var P3 = { mi: 'su', mis: 'sus', tengo: 'tiene', vivo: 'vive', trabajo: 'trabaja', estudio: 'estudia', naci: 'nació', cumplo: 'cumple', odio: 'odia', prefiero: 'prefiere', estoy: 'está', soy: 'es', me: 'le', conmigo: 'con él/ella', yo: '' };
+  var P2 = { mi: 'tu', mis: 'tus', tengo: 'tienes', vivo: 'vives', trabajo: 'trabajas', estudio: 'estudias', naci: 'naciste', cumplo: 'cumples', odio: 'odias', prefiero: 'prefieres', estoy: 'estás', soy: 'eres', me: 'te', conmigo: 'contigo', yo: 'tú' };
   var ANTES = { mi: 1, su: 1, tu: 1, el: 1, un: 1, la: 1, una: 1, este: 1, ese: 1, nuevo: 1 };
   function persona(t, tabla) {
     var prev = '', out = (t.match(/[\wáéíóúñüÁÉÍÓÚÑÜ]+|[^\wáéíóúñüÁÉÍÓÚÑÜ]+/g) || []).map(function (tok) {
@@ -306,6 +314,7 @@ var PONY = (function () {
       else {
         var ficha = String(MEM.get('ficha', '') || '').trim(); if (ficha) sistema += '\n\nLO QUE SABES DE ' + NN.toUpperCase() + ' (te lo ha escrito para que lo sepas siempre):\n' + ficha.slice(0, 2500);
         var hs = hechos().filter(function (h) { return !vetado(h, vs); }); if (hs.length) sistema += '\n\nLO QUE HAS IDO APRENDIENDO DE ' + NN.toUpperCase() + ':\n- ' + hs.slice(-40).join('\n- ');
+        if (hs.length < 3 && ficha.length < 40) sistema += '\n\nTodavía sabes muy poco de ' + NN + '. Si te pregunta qué sabes de él, dile con naturalidad lo poco que sabes (sin inventar) y que puede enseñarte diciéndote «recuerda que…» o en Ajustes (⚙) → Tú → «Buscar en mis conversaciones».';
         var ps = prefs(); if (ps.length) sistema += '\n\nCÓMO PREFIERE ' + NN.toUpperCase() + ' QUE LE HABLES (te lo ha pedido: cúmplelo siempre):\n- ' + ps.join('\n- ');
         var rf = MEM.get('reflex', {}); if (rf.habitos) sistema += '\n\nSus costumbres: ' + rf.habitos + '.';
         if (vs.length) sistema += '\n\n' + NN + ' te ha pedido que NO saques estos temas (salvo que lo haga él mismo): ' + vs.slice(-20).map(function (v) { return String(v.texto).slice(0, 60); }).join('; ');
@@ -417,9 +426,64 @@ var PONY = (function () {
     });
     return out;
   }
+
+  /* ---------- «Lo que sé de ti» sacado de tus conversaciones importadas (aquí mismo, sin cerebro, sin enviar nada) ----------
+     Igual que extraer_datos() del servidor del Fujitsu. No apunta nada solo: Ajustes las enseña y la persona marca las buenas. */
+  var FAM = '(?:mujer|marido|esposa|esposo|novia|novio|pareja|hij[oa]s?|madre|padre|mama|papa|herman[oa]s?|abuel[oa]s?|ti[oa]s?|prim[oa]s?|sobrin[oa]s?|suegr[oa]s?|cunad[oa]s?|perr[oa]s?|gat[oa]s?|mascota|soci[oa]s?|jef[ea]|mejor amig[oa]|empresa|negocio|tienda|marca|restaurante)';
+  var EXTR = [
+    ['\\bmis? ' + FAM + ' (?:se llaman?|es|son|tiene|tienen|trabaja|vive|viven|cumple)\\b', 1],
+    ['(?:^|[^\\w])vivo (?:en|a|cerca de) \\w', 1], ['(?:^|[^\\w])trabajo (?:en|de|como|para) \\w', 1],
+    ['\\btengo (?:un|una|dos|tres|cuatro|\\d) (?:perr[oa]s?|gat[oa]s?|hij[oa]s?|nietos?|empresa|negocio|tienda|restaurante|bar|furgoneta)\\b', 1],
+    ['\\btengo \\d{1,2} anos\\b', 1], ['\\bnaci (?:en|el)\\b', 1], ['\\bcumplo anos el\\b', 1],
+    ['\\bsoy (?:alergic[oa]|celiac[oa]|vegetarian[oa]|vegan[oa]|diabetic[oa]|intolerante|autonomo|autonoma|electricista|fontaner[oa]|ingenier[oa]|programador[a]?|disenador[a]?|profesor[a]?|enfermer[oa]|medic[oa]|abogad[oa]|cociner[oa]|camarer[oa]|comercial|emprendedor[a]?)\\b', 1],
+    ['\\bmi (?:comida|color|grupo|cantante|serie|pelicula|libro|deporte|equipo|ciudad|plato) favorit[oa] (?:es|son)\\b', 1],
+    ['\\bme encantan? (?:el|la|los|las|ir|viajar|cocinar|leer|correr|jugar)\\b', 1], ['\\bodio (?:el|la|los|las|que)\\b', 1],
+    ['\\bem dic \\w', 0], ['\\bvisc (?:a|en) \\w', 0], ['\\btreballo (?:a|de|com|per) \\w', 0],
+    ['\\b(?:el meu|la meva) (?:dona|marit|parella|fill|filla|germana?|mare|pare|gos|gossa|gat|gata|empresa) (?:es diu|es|te)\\b', 0],
+    ['\\bmy name is \\w', 0], ['\\bi live in \\w', 0], ['\\bi work (?:at|as|for|in) \\w', 0],
+    ["\\bmy (?:wife|husband|girlfriend|boyfriend|partner|son|daughter|dog|cat|brother|sister|mother|father|company|business)(?:'s name)? is\\b", 0]
+  ].map(function (x) { return [new RegExp(x[0]), x[1]]; });
+  var EXTR_FIN = /[,;:()\[\]"«»]| pero | porque | aunque | y quiero | y necesito | y me gustaria | y no se | but | because /g;
+  var TR = {}, TRa = 'áàâäéèêëíìîïóòôöúùûüñç', TRb = 'aaaaeeeeiiiioooouuuunc'; for (var ti = 0; ti < TRa.length; ti++) TR[TRa[ti]] = TRb[ti];
+  var EXTR_PRE = /\b(?:mis?|vivo|trabajo|tengo|naci|cumplo|soy|me encantan?|odio|em dic|visc|treballo|el meu|la meva|my|i live|i work)\b/;
+  var NO_ANTES = { el: 1, la: 1, mi: 1, su: 1, tu: 1, un: 1, una: 1, este: 1, ese: 1, del: 1, al: 1, buen: 1, nuevo: 1, otro: 1, primer: 1, ultimo: 1 };
+  function extraerTextos(textos) {   // textos: [[texto, ts]] de mensajes de la persona
+    var hsYa = hechos(), vistos = {}, ya = hsYa.map(function (h) { return st(h).replace(/\W+/g, ' ').trim(); });
+    textos.forEach(function (tt) {
+      var texto = tt[0], ts = tt[1] || 0;
+      if (!texto || texto.length > 1200 || /```|\{\s*"|def |function |<\w+>|http/.test(texto)) return;
+      String(texto).normalize('NFC').split(/(?<=[.!?¡¿\n])\s*/).forEach(function (fr) {
+        fr = fr.trim();
+        if (fr.length < 8 || fr.length > 260 || /\?$/.test(fr) || fr[0] === '¿') return;
+        var n = fr.toLowerCase().replace(/[áàâäéèêëíìîïóòôöúùûüñç]/g, function (c) { return TR[c]; });   // sin tildes, misma longitud
+        if (n.length !== fr.length || !EXTR_PRE.test(n)) return;
+        for (var i = 0; i < EXTR.length; i++) {
+          var m = EXTR[i][0].exec(n); if (!m) continue;
+          var ini = m.index + (/[^a-z0-9]/.test(n.charAt(m.index)) ? 1 : 0), antes = n.slice(0, ini).match(/\w+/g);
+          if (antes && NO_ANTES[antes[antes.length - 1]]) continue;   // «el trabajo de mi vida»: no habla de sí
+          EXTR_FIN.lastIndex = m.index + m[0].length; var f = EXTR_FIN.exec(n);
+          var trozo = fr.slice(ini, f ? f.index : fr.length).replace(/^[ .!¡]+|[ .!¡]+$/g, '');
+          if (trozo.length > 110) trozo = trozo.slice(0, 110).replace(/\s+\S*$/, '');
+          if (trozo.length < 8) break;
+          var dato = EXTR[i][1] ? persona(trozo, P3) : 'Dijo: «' + trozo + '»'; dato = cap1(dato);
+          var k = st(dato).replace(/\W+/g, ' ').trim();
+          if (ya.some(function (h) { return h.length > 6 && (k.indexOf(h) >= 0 || h.indexOf(k) >= 0); }) || chocan(dato, hsYa).length) break;   // ya lo sabe, o sabe algo más nuevo de eso
+          var igual = Object.keys(vistos).filter(function (x) { return k.indexOf(x + ' ') === 0 || x.indexOf(k + ' ') === 0; })[0];   // el mismo dato, más largo o más corto
+          if (igual && k.length < igual.length) { vistos[k] = vistos[igual]; delete vistos[igual]; vistos[k].texto = dato; } else if (igual) k = igual;
+          var v = vistos[k] || (vistos[k] = { texto: dato, veces: 0, ts: 0 }); v.veces++; v.ts = Math.max(v.ts, ts);
+          break;
+        }
+      });
+    });
+    return Object.keys(vistos).map(function (k) { return vistos[k]; }).sort(function (a, b) { return b.veces - a.veces || b.ts - a.ts; }).slice(0, 40);
+  }
+  function extraerDatos() {
+    var tx = [];
+    return MEM.recorrer(function (m) { if (m.rol === 'user' && m.fuente !== 'mia' && m.texto && m.texto.length <= 1200) tx.push([m.texto, m.ts]); }).then(function () { return extraerTextos(tx); });
+  }
   function olvidarEsperas() { var e = EST(); e.cool = {}; e.motivo = {}; e.sondeo = {}; guardarEst(); }
 
   return { preguntar: preguntar, energia: energia, estado: estado, olvidarEsperas: olvidarEsperas, reflexionar: reflexionar,
-    nombre: nombre, ponerNombre: ponerNombre, hechos: hechos, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, hoyConv: hoyConv,
-    _t: { persona: persona, P2: P2, P3: P3, esPreferencia: esPreferencia, esCorreccion: esCorreccion, analizar429: analizar429, apuntarCorrigiendo: apuntarCorrigiendo, otraPersona: otraPersona, confirmarNombre: confirmarNombre, ordenesMemoria: ordenesMemoria } };
+    nombre: nombre, ponerNombre: ponerNombre, hechos: hechos, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, hoyConv: hoyConv, extraerDatos: extraerDatos,
+    _t: { extraerTextos: extraerTextos, persona: persona, P2: P2, P3: P3, esPreferencia: esPreferencia, esCorreccion: esCorreccion, analizar429: analizar429, apuntarCorrigiendo: apuntarCorrigiendo, otraPersona: otraPersona, confirmarNombre: confirmarNombre, ordenesMemoria: ordenesMemoria } };
 })();
