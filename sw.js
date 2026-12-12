@@ -1,5 +1,5 @@
-// Mía web: guarda la app en este aparato (abre sin internet). Versión v73
-const C='mia-web-1fee2b5d85',F=["./", "index.html", "ajustes.html", "manifest.webmanifest", "icono.png", "version.txt", "memoria.js", "conexiones.js", "pony.js", "importar.js", "mia_web.js"];
+// Mía web: guarda la app en este aparato (abre sin internet). Versión v74
+const C='mia-web-38b212d792',F=["./", "index.html", "ajustes.html", "manifest.webmanifest", "icono.png", "version.txt", "memoria.js", "conexiones.js", "pony.js", "importar.js", "mia_web.js"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);
