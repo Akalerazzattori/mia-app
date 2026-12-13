@@ -350,6 +350,67 @@ async function noticias(env, url) {
   return new Response(cuerpo, { headers: CABECERAS });
 }
 
+/* ---------- internet: buscar y leer páginas (v101). Lo hace ESTE servidor: la dirección IP de quien pregunta no sale.
+   Buscar → DuckDuckGo (sin cuenta ni clave). Leer → solo http/https públicas (nada de direcciones internas). Tope diario por cuenta. ---------- */
+const WEB_TOPE = 150;
+function sinEtiquetas(x) {
+  return String(x || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>/gi, ' ').replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&#(\d+);/g, (a, n) => String.fromCharCode(+n)).replace(/\s+/g, ' ').trim();
+}
+function urlPublica(env, s) {
+  let u; try { u = new URL(String(s || '').trim()); } catch (e) { return null; }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null;
+  const h = u.hostname.toLowerCase();
+  if (env.PRUEBAS === '1' && env.WEB_PRUEBA && u.host === new URL(env.WEB_PRUEBA).host) return u;   // solo en las pruebas locales: el «internet» falso está aquí
+  if (h === 'localhost' || /\.(local|internal|localhost|lan|home|corp)$/.test(h) || h.includes(':') || h.startsWith('[') || /^[\d.]+$/.test(h) || !h.includes('.')) return null;
+  if (u.port && u.port !== '80' && u.port !== '443') return null;
+  return u;
+}
+async function cupoWeb(env, u) {
+  const k = u.id + ':web', dia = hoy(), f = await env.DB.prepare('SELECT n FROM uso WHERE uid = ? AND dia = ?').bind(k, dia).first();
+  if ((f?.n || 0) >= WEB_TOPE) return false;
+  await env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, 1) ON CONFLICT(uid, dia) DO UPDATE SET n = n + 1').bind(k, dia).run(); return true;
+}
+async function traer(url, ms, max) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: c.signal, redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MIA-asistente/1.0)', 'Accept-Language': 'es-ES,es;q=0.9,ca;q=0.8,en;q=0.5' } });
+    if (!r.ok) return { st: r.status, txt: '' };
+    const tipo = r.headers.get('content-type') || ''; if (!/text\/html|text\/plain|application\/xhtml/.test(tipo)) return { st: 415, txt: '' };
+    const rd = r.body.getReader(); let n = 0, partes = [];
+    while (true) { const { done, value } = await rd.read(); if (done) break; n += value.length; partes.push(value); if (n > max) { try { rd.cancel(); } catch (e) {} break; } }
+    const b = new Uint8Array(Math.min(n, max)); let o = 0; for (const p of partes) { const q = p.subarray(0, Math.max(0, Math.min(p.length, max - o))); b.set(q, o); o += q.length; if (o >= max) break; }
+    return { st: 200, txt: new TextDecoder().decode(b), final: r.url };
+  } catch (e) { return { st: 504, txt: '' }; } finally { clearTimeout(t); }
+}
+async function webBuscar(env, url, u) {
+  const q = String(url.searchParams.get('q') || '').trim().slice(0, 200), lg = /^(es|ca|en)$/.test(url.searchParams.get('lg') || '') ? url.searchParams.get('lg') : 'es';
+  if (q.length < 2) return json({ error: 'sin pregunta' }, 400);
+  if (!(await cupoWeb(env, u))) return json({ error: 'cupo', tope: WEB_TOPE }, 429);
+  const base = prueba(env, 'WEB_PRUEBA') || 'https://html.duckduckgo.com/html/';
+  const r = await traer(base + '?q=' + encodeURIComponent(q) + '&kl=' + ({ es: 'es-es', ca: 'es-ca', en: 'uk-en' })[lg], 9000, 800_000);
+  if (r.st !== 200) return json({ error: 'buscador', st: r.st }, 502);
+  const items = [], re = /class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?class="result__snippet"[^>]*>([\s\S]*?)<\/(?:a|div|td)>/g;
+  let m; while ((m = re.exec(r.txt)) && items.length < 5) {
+    let h = m[1].replace(/&amp;/g, '&'); const ud = h.match(/[?&]uddg=([^&]+)/); if (ud) h = decodeURIComponent(ud[1]); if (h.startsWith('//')) h = 'https:' + h;
+    if (!/^https?:\/\//.test(h) || /duckduckgo\.com\/y\.js|ad_provider|ad_domain/.test(h)) continue;   // sin anuncios
+    items.push({ t: sinEtiquetas(m[2]).slice(0, 140), u: h.slice(0, 600), s: sinEtiquetas(m[3]).slice(0, 400) });
+  }
+  return json({ items, q });
+}
+async function webLeer(env, url, u) {
+  const d = urlPublica(env, url.searchParams.get('u')); if (!d) return json({ error: 'direccion' }, 400);
+  if (!(await cupoWeb(env, u))) return json({ error: 'cupo', tope: WEB_TOPE }, 429);
+  const r = await traer(d.toString(), 9000, 1_500_000); if (r.st !== 200) return json({ error: 'pagina', st: r.st }, 502);
+  if (r.final && !urlPublica(env, r.final)) return json({ error: 'direccion' }, 400);   // una redirección hacia dentro, tampoco
+  const h = r.txt, titulo = sinEtiquetas((h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1]).slice(0, 200);
+  const desc = sinEtiquetas((h.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)/i) || h.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']*)/i) || [])[1]).slice(0, 400);
+  const cuerpo = (h.match(/<(?:article|main)[\s\S]*?<\/(?:article|main)>/i) || [h])[0], ps = [];
+  const re = /<p[^>]*>([\s\S]*?)<\/p>/gi; let m; while ((m = re.exec(cuerpo)) && ps.join(' ').length < 4000) { const t = sinEtiquetas(m[1]); if (t.length > 40) ps.push(t); }
+  return json({ u: d.toString(), titulo, desc, texto: ps.join('\n').slice(0, 4000) });
+}
+
 /* ---------- cerebro de prueba (Gemma 4 en Workers AI, cuenta de Mía) ---------- */
 async function pensar(env, req, u) {
   const d = await leerJSON(req, 120_000), aj = await ajustes(env), dia = hoy();
@@ -668,6 +729,8 @@ export default {
       if (p.startsWith('/api/voz/') && m === 'GET') return await vozUsuario(env, req, u, url);
       if (p === '/api/sync' && m === 'GET') return await bajar(env, url, u);
       if (p === '/api/noticias' && m === 'GET') return await noticias(env, url);
+      if (p === '/api/web/buscar' && m === 'GET') return await webBuscar(env, url, u);
+      if (p === '/api/web/leer' && m === 'GET') return await webLeer(env, url, u);
       if (p === '/api/sync' && m === 'POST') return await subir(env, req, u);
       if (p === '/api/pensar' && m === 'POST') return await pensar(env, req, u);
       if (p === '/api/oir' && m === 'POST') return await oir(env, req, u, url);

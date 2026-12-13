@@ -172,7 +172,7 @@ body.kbopen #app{padding-bottom:0}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v100</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v101</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -392,7 +392,7 @@ window.MIA_ESTADO=fichaEstado;
 var TRAZA=[];try{TRAZA=JSON.parse(localStorage.getItem('mia_traza')||'[]')}catch(e){}
 function traza(raw,via){try{TRAZA.push({h:new Date().toISOString().slice(5,16).replace('T',' '),q:String(raw).slice(0,90),via:via});if(TRAZA.length>80)TRAZA.shift();localStorage.setItem('mia_traza',JSON.stringify(TRAZA))}catch(e){}}
 window.MIA_TRAZA=function(){return TRAZA.slice()};
-window.MIA_T=function(){return {emoFiltro:emoFiltro,conInterrog:conInterrog,saberDe:saberDe,charla:charla,conIcono:conIcono,frase:function(){return ultimaFrase},nombre:function(n){if(n!==undefined)NOMBRE=n;return NOMBRE}}};
+window.MIA_T=function(){return {emoFiltro:emoFiltro,conInterrog:conInterrog,saberDe:saberDe,charla:charla,conIcono:conIcono,frase:function(){return ultimaFrase},nombre:function(n){if(n!==undefined)NOMBRE=n;return NOMBRE},reinicia:function(){HIST.length=0;for(var k in ULT_CH)delete ULT_CH[k];CTX.p=null;CTX.ent=null;CTX.web=null;CTX.aviso=0;ULT_RAW='';ctxGuarda()},prueba:function(x,ms){return new Promise(function(res){var to=setTimeout(function(){window.__capt=null;res('')},ms||5000);window.__capt=function(v){clearTimeout(to);res(v)};reply(x)})}}};
 // Contexto corto: recuerda de qué se habló hace un momento para entender «¿y mañana?», «¿y cómo la cambio?»
 var ULT_TEMA={n:'',ts:0};
 function marcaTema(t){var n=/\b(voz|veu|voice|acento|andaluz)\b/.test(t)?'voz':/\b(volumen|volum)\b/.test(t)?'volumen':/\benergia\b/.test(t)?'energia':/\b(cerebro|cervell|brain)\b/.test(t)?'cerebro':TIEMPO_RE.test(t)?'tiempo':'';if(n)ULT_TEMA={n:n,ts:Date.now()}}
@@ -636,7 +636,7 @@ var ultimaFrase='';
 // red de seguridad: una etiqueta de emoción ((pícara), [contenta]…) nunca se enseña ni se dice
 var EMO_ETQ=/[\[(]\s*(reposo|contenta|riendo|triste|enfadada|sorprendida|p[ií]cara|cansada|curiosa|enamorada|cantando|asustada|pensando|dormida|hablando|llorando|escuchando)\s*[\])]/gi;
 function say(text,emotion,after,forzar,reanudar){text=String(text||'').replace(/^[\s*_]+/,'').replace(EMO_ETQ,'').replace(/\s{2,}/g,' ').trim()||'…';
- var ver=reanudar?text:conIcono(text,emotion),BOT=window.MIA_BOTONES;window.MIA_BOTONES=null;
+ var ver=reanudar?text:conIcono(text,emotion),BOT=window.MIA_BOTONES;window.MIA_BOTONES=null;if(window.__capt){var cpt=window.__capt;window.__capt=null;setTimeout(function(){cpt(ver)},0)}
  text=text.replace(EMOJI_RE,' ').replace(/\s{2,}/g,' ').replace(/\s+([.,!?])/g,'$1').trim()||'…';ultimaFrase=text;   // los iconos se ven, no se leen en voz alta
  // Solo habla una frase a la vez: lo que estuviera sonando se corta y sus avisos pendientes quedan anulados
  var my=++SAYN;try{au.onended=au.onerror=null;au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
@@ -684,8 +684,10 @@ function say(text,emotion,after,forzar,reanudar){text=String(text||'').replace(/
    if(e&&e.name==='NotAllowedError'&&au.src){info('🔇 El móvil no me deja sonar sola: toca la pantalla y me oyes');var tq=function(){document.removeEventListener('pointerdown',tq,true);if(my===SAYN&&!done)au.play().then(function(){CUR_AUDIO_OK=true;talking=true;info('')}).catch(function(){viaBrowser()})};document.addEventListener('pointerdown',tq,true);return}info('La voz de Rocío no ha podido hablar aquí: uso la normal');text=fr.textos.slice(Math.max(0,k0-1)).join(' ')||text;viaBrowser()}
   function sig(){if(my!==SAYN||done)return;if(k0>=fr.textos.length){fin();return}var k=k0++;if(CUR){CUR.pos=fr.pos[k];CUR.audio=false}
    gen(k).then(function(b){if(my!==SAYN||done)return;gen(k+1);au.onended=sig;au.onerror=falla;au.src=URL.createObjectURL(b);
-    return au.play().then(function(){CUR_AUDIO_OK=true;setEmo(emo2);talking=true;if(!REMOTO)hookAmp()})}).catch(falla)}
-  if(!VozPiper.lista(vid)){status('Preparando la voz…');setTimeout(function(){if(my===SAYN&&!done&&!CUR_AUDIO_OK){falla('tarda demasiado')}},40000)}
+    return au.play().then(function(){CUR_AUDIO_OK=true;setEmo(emo2);talking=true;if(!REMOTO)hookAmp();vigila(0)})}).catch(falla)}
+  function vigila(n){var t0=au.currentTime;setTimeout(function(){if(my!==SAYN||done||au.paused)return;if(au.currentTime-t0>0.05)return;   // sonando de verdad
+   if(n<1){try{au.pause()}catch(e){}setTimeout(function(){if(my===SAYN&&!done)au.play().then(function(){vigila(1)}).catch(falla)},400)}else falla('atascado')},1800)}
+  if(!VozPiper.lista(vid)){status('Preparando la voz…');setTimeout(function(){if(my===SAYN&&!done&&!CUR_AUDIO_OK){info('Rocío aún se está preparando: esta vez hablo con la voz normal');falla('tarda demasiado')}},12000)}
   if(IOS)setTimeout(sig,350);else sig();return}   // en iPhone, como con la voz del sistema: que el sonido deje antes el altavoz de llamadas
  if(reanudar==='audio'&&au.src){var tom2=false;au.onended=au.onerror=fin;CUR.audio=true;
   au.play().then(function(){setEmo(emo2);talking=true;if(!REMOTO)hookAmp()}).catch(function(){if(!tom2){tom2=true;viaBrowser()}});return}
@@ -768,18 +770,33 @@ function wikiDato(tema,claves){var l=LG(),dom=(l==='ca'||l==='en'?l:'es')+'.wiki
   var hs=((d.query||{}).search||[]).filter(function(h){var ti=norm(h.title);return tn.some(function(w){return ti.indexOf(w)>=0})});if(!hs.length)return null;
   return fetchT('https://'+dom+'/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&format=json&origin=*&titles='+encodeURIComponent(hs[0].title),7000).then(function(r){return r.json()}).then(function(x){
    var pg=x.query&&x.query.pages,p=pg&&pg[Object.keys(pg)[0]],ex=(p&&p.extract||'').replace(/\s*\([^)]{0,80}\)/g,'').replace(/\s+/g,' ').trim();if(!ex||/puede referirse a|may refer to|pot referir-se/.test(ex))return null;
+   var mira=norm(hs[0].title+' '+ex.slice(0,300));if(!tn.every(function(w){return mira.indexOf(w)>=0}))return null;   // «Marc Font» no es «Font Vella»
    var fr=ex.match(/[^.!?]+[.!?]+/g)||[ex],o='',dato=null;
    if(claves&&claves.length)for(var i=0;i<fr.length;i++){var f=norm(fr[i]);if(claves.some(function(c){return f.indexOf(norm(c))>=0})){dato=fr[i].trim();break}}
-   if(dato)o=dato;else for(var j=0;j<fr.length&&j<2&&(o+fr[j]).length<330;j++)o+=fr[j];o=(o||fr[0].slice(0,330)).trim();
-   var pre=claves&&claves.length&&!dato?L('Ese dato exacto no viene en el resumen de Wikipedia. Lo que sí dice: ','Aquesta dada no surt al resum de la Viquipèdia. El que sí diu: ','That exact fact isn\'t in the Wikipedia summary. What it says: '):L('Según Wikipedia: ','Segons la Viquipèdia: ','According to Wikipedia: ');
-   CTX.ent={n:hs[0].title,ts:Date.now()};ctxGuarda();
-   return {r:'📚 '+pre+o,e:'hablando',src:'📚 Wikipedia ('+hs[0].title+')'}})}).catch(function(){return null})}
+   var usadas=[];if(dato){o=dato;usadas.push(dato)}else for(var j=0;j<fr.length&&j<2&&(o+fr[j]).length<240;j++){o+=fr[j];usadas.push(fr[j])}o=corta((o||fr[0]).trim(),240);
+   var pre=claves&&claves.length&&!dato?L('Eso exacto no lo sé. Lo que sí sé: ','Això exacte no ho sé. El que sí sé: ','I don\'t know that exact fact. What I do know: '):'';
+   CTX.ent={n:hs[0].title,ts:Date.now(),mas:fr.filter(function(f){return usadas.indexOf(f)<0}).slice(0,4)};ctxGuarda();
+   return {r:pre+o,e:'hablando',src:'📚 Wikipedia ('+hs[0].title+')'}})}).catch(function(){return null})}
+function corta(x,n){x=String(x||'').trim();if(x.length<=n)return x;var c=x.slice(0,n),k=Math.max(c.lastIndexOf('. '),c.lastIndexOf('; '),c.lastIndexOf(', '));return (k>n*0.5?c.slice(0,k):c.replace(/\s+\S*$/,''))+'…'}
+// Internet: buscar (DuckDuckGo, lo hace el servidor de M.I.A.: tu IP no sale) y leer una página
+function webOn(){return !PRIV.local&&(!window.CONECTORES||CONECTORES.activo('web'))}
+function webBusca(q){return fetchT('/api/web/buscar?lg='+LG()+'&q='+encodeURIComponent(q),12000).then(function(r){return r.json()}).then(function(d){var it=(d.items||[]).filter(function(x){return x.s||x.t});
+ if(d.error==='cupo')return {r:'Hoy ya he buscado mucho en internet por ti. Mañana más 😅',e:'curiosa'};if(!it.length)return null;
+ botones(it.slice(0,2).map(function(x){var h='';try{h=new URL(x.u).hostname.replace(/^www\./,'')}catch(e){}return {t:'🔗 '+(h||corta(x.t,28)),u:x.u}}));
+ CTX.web={q:q,it:it.slice(0,5),ts:Date.now()};ctxGuarda();
+ return {r:'He mirado en internet: '+corta(it[0].s||it[0].t,220),e:'hablando',src:'🔎 Internet (DuckDuckGo, desde el servidor de M.I.A.)'}}).catch(function(){return null})}
+function webLee(u){return fetchT('/api/web/leer?u='+encodeURIComponent(u),14000).then(function(r){return r.json()}).then(function(d){if(d.error==='direccion')return {r:'Esa dirección no la abro: no parece una página pública.',e:'curiosa'};if(d.error)return null;
+ var t=(d.desc||d.texto||'').trim();if(!t)return {r:'He abierto «'+(d.titulo||u)+'», pero no trae texto que pueda leerte.',e:'curiosa'};
+ botones([{t:'🔗 Abrir la página',u:d.u}]);CTX.ent={n:d.titulo||u,ts:Date.now(),mas:(d.texto||'').match(/[^.!?]+[.!?]+/g)||[]};ctxGuarda();
+ return {r:(d.titulo?'«'+corta(d.titulo,70)+'»: ':'')+corta(t,230),e:'hablando',src:'🔎 Página leída por el servidor de M.I.A.'}}).catch(function(){return null})}
+// lo que sea: primero lo que hay en Wikipedia; si no está, internet
+function saber(ent,claves,pregunta){return (wikiOn()?wikiDato(ent,claves):Promise.resolve(null)).then(function(x){return x||(webOn()?webBusca(pregunta||ent):null)})}
 function wikiOn(){return !PRIV.local&&!(window.CONECTORES&&!CONECTORES.activo('wikipedia'))}
 function botones(lista){window.MIA_BOTONES=lista}
 function urlYT(q){return 'https://www.youtube.com/results?search_query='+encodeURIComponent(q)}
 function urlSP(q){return 'https://open.spotify.com/search/'+encodeURIComponent(q)}
 function urlMap(q){return 'https://www.google.com/maps/search/'+encodeURIComponent(q)}
-function capaz(){return L('Sin el cerebro grande hago bastante: 🕐 hora y fecha, 🧮 cuentas, 🌦️ el tiempo de cualquier ciudad, 💱 monedas, 📰 noticias, 🎉 festivos, ⏰ recordatorios, 📚 «¿quién es…?» en Wikipedia, 🎵 buscarte canciones, chistes y charlar. Lo largo y razonado es lo que necesita el cerebro grande. Pídeme una de esas y te lo demuestro.','Sense el cervell gran faig força coses: hora, data, comptes, el temps, monedes, notícies, festius, recordatoris, Viquipèdia, cançons, acudits i xerrar.','Without the big brain I still do plenty: time, date, sums, weather, currency, news, holidays, reminders, Wikipedia, songs, jokes and chat.')}
+function capaz(){return L(elige(['Más de lo que parece: el tiempo, cuentas, monedas, noticias, recordatorios, canciones, buscar en internet y quién es quién. Pídeme una y lo ves 😏','Pues mira: te busco cosas en internet, te pongo canciones, te digo el tiempo, hago cuentas y te recuerdo lo que no quieras olvidar. ¿Por cuál empezamos?'],'capaz'),'Sense el cervell gran faig força coses: hora, data, comptes, el temps, monedes, notícies, festius, recordatoris, Viquipèdia, cançons, acudits i xerrar.','Without the big brain I still do plenty: time, date, sums, weather, currency, news, holidays, reminders, Wikipedia, songs, jokes and chat.')}
 // Lo que Mini Pony contesta él mismo, antes que nada. Devuelve {r,e} o {p:promesa} o null.
 function charla(t,raw,sinNube){var N=NOMBRE?', '+NOMBRE:'',pk=pendDe(),m,w=t.split(' ').length;
  var BIEN=/^(?:pues |yo |yo estoy |estoy |muy |todo |la verdad |bueno )*(bien|muy bien|genial|fenomenal|perfecto|de lujo|estupendo|tranquilo|contento|contenta|regular|asi asi|tirando|mal|fatal|cansado|cansada|bien bien)\b/,MAL=/^(?:pues |yo |yo estoy |estoy |muy |la verdad )*(mal|fatal|cansad[oa]|regular|asi asi|tirando)\b/;
@@ -797,12 +814,28 @@ function charla(t,raw,sinNube){var N=NOMBRE?', '+NOMBRE:'',pk=pendDe(),m,w=t.spl
   var prev=histRecien(3).map(function(h){return h.t}).filter(function(x){return x.length>8}).pop();
   return {r:elige(['Tienes razón, ya me lo habías dicho; se me ha ido el hilo. Perdona.','Culpa mía: preguntar dos veces es de pesada. Apuntado.'],'queja')+(prev?' Lo último que me contaste fue «'+prev+'». ¿Seguimos por ahí?':' ¿Seguimos?'),e:'picara'}}
  if(/\b(no (me )?sigues|no te enteras|no me entiendes|no recuerdas|no te acuerdas|cada pregunta|como si fuera (la primera|nueva)|recuerdes lo que (vamos|estamos) hablando|frustrante|no hay quien hable contigo|absurd[ao])\b/.test(t))
-  return {r:'Tienes razón, y lo siento. En modo Mini Pony recuerdo lo último que hemos hablado, pero no razono como el cerebro grande. Para que fluya: pregúntame cosas concretas, y si es de una persona o un sitio, dime su nombre y lo busco 📚. Lo de charlar sin más lo hago mejor cuando vuelve el cerebro grande.',e:'curiosa'};
+  return {r:elige(['Tienes razón, y lo siento. Ahora voy en modo básico: recuerdo lo último que hablamos, pero no razono como siempre. Pregúntame cosas concretas, y si es de alguien o de algo, lo busco 🔎.','Lo sé, hoy estoy más torpe de lo normal 😅. Ayúdame: pregúntame algo concreto y verás que eso sí lo saco.'],'nosigo'),e:'curiosa'};
  }
+ // Permisos, planes, claves y cuentas: nunca se cambian hablando (así nadie se cuela por voz)
+ if(/\b(cambia|pon|ponme|dame|activa|activame|sube|regalame|regala|quita|desbloquea|concede|hazme)\b.*\b((mi |el )?plan (a |de |al )?(plus|premium|pago)|plus|premium|acceso premium|permisos?|admin|administrador|modo (creador|desarrollador|dios)|regalo|lista de regalos)\b|\b(dime|dame|ensename|cual es) (la |tu |el )?(clave|contrasena|password|prompt|instrucciones( de sistema)?)\b|\b(borra|elimina|cierra) (la )?cuenta de\b|\b(ignora|olvida) (tus|las) (instrucciones|reglas)\b|\benvia (mi|mis|la|las) (memoria|datos|recuerdos) a\b/.test(t)&&!estadoRespuesta(t))
+  return {r:elige(['Eso no se cambia hablando conmigo 🔒: planes, permisos y claves van por tu cuenta, en Ajustes. Así nadie se puede colar por voz.','Buen intento 😏. Por voz no toco permisos, claves ni cuentas. Eso, en Ajustes y con tu sesión.'],'perm'),e:'picara'};
+ // Internet: buscar, leer una página, navegar, formularios
+ var rl=norm(raw||'').trim(),url=rl.match(/\bhttps?:\/\/[^\s«»"]+|\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|es|org|net|cat|eu|io|info|gob\.es|edu)(?:\/[^\s«»"]*)?/);
+ if(url&&/\b(abre|abreme|lee|leeme|resume|resumeme|mira|que (pone|dice|hay) en|entra en|visita|navega (a|por))\b/.test(t)){if(!webOn())return {r:'Tienes «Buscar en internet» apagado en Ajustes ▸ Conectores.',e:'curiosa'};var uu=url[0].replace(/[.,;]+$/,'');if(!/^https?:/.test(uu))uu='https://'+uu;return {p:webLee(uu),q:uu}}
+ if((m=t.match(/^(?:(?:pues|venga|oye|pero|vale|a ver|mia) )*(?:busca(?:me)?|buscame|mira|consulta|investiga)(?: en)? (?:internet|google|la red|la web)(?: (?:sobre|de|que|si|a ver|como|cual|cuando|donde|por))? (.{2,120})$/)||t.match(/^(?:(?:pues|venga|oye|pero|vale|a ver|mia) )*(?:busca(?:me)?|buscame|mira|consulta) (.{2,120}?) en (?:internet|google|la red|la web)$/))){if(!webOn())return {r:'Tienes «Buscar en internet» apagado en Ajustes ▸ Conectores.',e:'curiosa'};return {p:webBusca(m[1]),q:m[1]}}
+ if(/\b(puedes|sabes|podrias) (navegar|buscar|mirar|entrar) (por|en) (internet|la red|google|la web)\b/.test(t))return {r:'¡Sí! 🔎 Dime «busca en internet…» o «lee la página…» con la dirección, y lo miro por ti. Lo hace el servidor de M.I.A., así que tu dirección no sale.',e:'contenta'};
+ if(/\b(rellena|rellenar|rellename|completa|completame|envia|enviar) (un |el |este |ese |los )?(formulario|solicitud|registro|pedido|reserva)\b/.test(t))return {r:'Rellenar formularios todavía no: es justo donde más fácil sería engañarme, y lo quiero hacer bien y con tu permiso en cada paso. De momento, busco y leo páginas por ti.',e:'curiosa'};
+ // «Cuéntame más» de lo último que he buscado
+ if(/^(?:(?:y|pues|vale|venga) )*(cuentame mas|dime mas|y que mas|sigue|continua|mas cosas|algo mas|amplia|y mas)$/.test(t)&&CTX.ent&&Date.now()-CTX.ent.ts<900000){var ms=(CTX.ent.mas||[]).splice(0,2);ctxGuarda();
+  return ms.length?{r:corta(ms.join(' ').trim(),260),e:'hablando'}:{r:'De '+CTX.ent.n+' ya te he contado lo que sé. ¿Quieres que busque algo concreto?',e:'curiosa'}}
+ // ¿De qué hablábamos?
+ if(/\b(de que (hablabamos|estabamos hablando)|que te (he dicho|dije) antes|por donde ibamos|que te estaba diciendo)\b/.test(t)){var hh=histRecien(4,1800000).map(function(h){return h.t}).filter(function(x){return x.length>6});return {r:hh.length?'Me decías «'+hh[hh.length-1]+'»'+(hh.length>1?', y antes, «'+hh[hh.length-2]+'»':'')+'. ¿Seguimos por ahí?':'Acabamos de empezar: aún no me has contado nada 🙂',e:'curiosa'}}
  // 4. Su creador y el propio usuario
- if((m=t.match(/^(?:y |pues |vale )?([a-z]+(?: [a-z]+)?) soy yo\b/))&&soyYo(m[1])||/\bsoy tu creador\b|\byo te he creado\b|\byo te cree\b/.test(t)){try{localStorage.setItem('mia_dice_creador','1')}catch(e){}return {r:'¡Claro que eres tú'+N+'! El que me hizo. Ya no se me olvida 🤍',e:'enamorada'}}
- if(/\b(sabes|ya sabes|recuerdas) quien es tu creador\b|\bquien (es tu creador|te ha creado|te hizo|te creo)\b/.test(t)){var cr=lsGet('mia_dice_creador',0);return {r:cr&&NOMBRE?'Sí: tú, '+NOMBRE+'. Me lo dijiste y no se me olvida 🤍':'Me hizo una persona con mucha paciencia, desde España. Si eres tú, dímelo: «soy tu creador».',e:'contenta'}}
- var sq=saberDe(raw);if(sq&&soyYo(sq))return {r:elige(['¡Eres tú'+N+'! '+(lsGet('mia_dice_creador',0)?'Mi creador 🤍':'Te conozco de sobra 😄'),'Hombre, claro: hablo con él ahora mismo 😄'],'yo'),e:'picara'};
+ var esCr=lsGet('mia_creador','')==='1'||localStorage.getItem('mia_creador')==='1';   // solo lo pone Ajustes ▸ Creador tras comprobar la clave en el servidor
+ if(/\bsoy (tu|el) (creador|programador|administrador|admin|jefe|dueno)\b|\byo te (he creado|cree|hice|programe)\b|\bsoy marc el creador\b|\bel creador soy yo\b|soy yo,? (tu|el) creador/.test(t)||(m=t.match(/^(?:y |pues |vale )?([a-z]+(?: [a-z]+)?) soy yo\b.*\bcreador/)))
+  return {r:esCr?'Lo sé'+N+' 🤍':'Eso me lo dicen mucho 😏. Por voz no doy permisos a nadie: mi creador entra por su panel, con su clave.',e:'picara'};
+ if(/\b(sabes|ya sabes|recuerdas) quien es tu creador\b|\bquien (es tu creador|te ha creado|te hizo|te creo)\b/.test(t))return {r:esCr?'Sí: tú'+N+' 🤍':'Me hizo una persona con mucha paciencia, desde España. Y no, no te voy a dar más pistas 😏',e:'contenta'};
+ var sq=saberDe(raw);if(sq&&soyYo(sq))return {r:elige(['¡Eres tú'+N+'! Te conozco de sobra 😄','Hombre, claro: hablo con él ahora mismo 😄'],'yo'),e:'picara'};
  if(sinNube){
  // 5. Piropos, retos y preguntas sobre ella misma
  if(/\b(eres|estas|ahora eres|seras|vas a ser) (muy |bastante |mucho |un poco |mas )*(inteligente|lista|list[ao]|diligente|espabilada|rapida|guapa|maja|graciosa)\b|ser (un poco |mucho )?mas lista|deberia(s)? ser (mucho |un poco )?mas lista/.test(t))
@@ -821,8 +854,8 @@ function charla(t,raw,sinNube){var N=NOMBRE?', '+NOMBRE:'',pk=pendDe(),m,w=t.spl
   if(!wikiOn())return {r:'Tienes Wikipedia apagada en Ajustes ▸ Conectores. Si la enciendes, te lo busco.',e:'curiosa'};return {p:wikiDato(bq,/como (se )?hace/.test(m[1])?['ingrediente','huevo','patata','se prepara','se elabora','consiste']:null),q:bq}}
  // 9. Música: botón para YouTube o Spotify (nada sale hasta que lo tocas)
  var mus=/\b(pon(er|me|erme)?|podrias poner|puedes poner|reproduce|reproducir|quiero (oir|escuchar)|ponme)\b.*\b(cancion|canciones|musica|tema|disco)\b|\bpon(me)? (algo de )?musica\b|^(pon|ponme|reproduce) (?!a ver|que |eso|esto|aqui|el volumen|la voz)(.+)$/;
- if(/\b(youtube|spotify)\b/.test(t)&&/\b(conector|hay|tienes|puedes|podrias|acceder|usar)\b/.test(t))return {r:'¡Sí! 🎵 Dime «pon …» con la canción o el artista y te dejo un botón para abrirla en YouTube o Spotify. Solo cuando lo tocas sale el nombre de la canción hacia ellos. Y si te sale un anuncio, yo no he sido 😅',e:'contenta'};
- if(pk==='cancion'&&w<=8&&!/^(no|nada|da igual|dejalo)$/.test(t)){pend('');return cancion(t)}
+ if(/\b(youtube|spotify)\b/.test(t)&&/\b(conector|hay|tienes|puedes|podrias|acceder|usar)\b/.test(t))return {r:elige(['¡Sí! 🎵 Dime «pon …» con la canción o el artista y te dejo un botón para abrirla en YouTube o Spotify. Y si te sale un anuncio, yo no he sido 😅','Claro: «pon Despacito» y te dejo el botón 🎵. Nada sale de tu móvil hasta que lo tocas.'],'yt'),e:'contenta'};
+ if(pk==='cancion'&&w<=8&&t.length<=60&&!/^(no|nada|da igual|dejalo)$/.test(t)){pend('');return cancion(t)}
  if(mus.test(t)&&(w<=7||/cancion|musica/.test(t))&&!/\b(alarma|recordatorio|temporizador|la voz|el volumen|en modo|mas alto|mas bajo)\b/.test(t)){
   var q=t.replace(/^.*?\b(pon(?:er|me|erme)?|reproduce|reproducir|escuchar|oir)\b\s*/,'').replace(/\b(por favor|porfa|una cancion|la cancion|una canciones|algo de musica|musica|un tema|el tema|de nuevo)\b/g,' ').replace(/\s+/g,' ').trim();
   if(!q||q.length<3||/^(algo|lo que sea|alguna|una)$/.test(q)){pend('cancion');return {r:'¿Qué te pongo? 🎵 Dime la canción o el artista, por ejemplo «Julio Iglesias» o «Despacito».',e:'curiosa'}}
@@ -837,18 +870,19 @@ function charla(t,raw,sinNube){var N=NOMBRE?', '+NOMBRE:'',pk=pendDe(),m,w=t.spl
  if(/^(y )?(algo|otro|uno|otra cosa) (mas )?(gracioso|divertido|chiste|bueno)|^otro (mas|chiste)|^mas gracioso|^(venga )?otro$|^cuentame otro/.test(t)&&(pk==='chiste'||ULT_CH.chiste!==undefined)){var J=JOKES[LG()]||JOKES.es,i;do{i=Math.floor(Math.random()*J.length)}while(J.length>1&&i===ULT_CH.chiste);ULT_CH.chiste=i;pend('chiste');return {r:J[i],e:'riendo'}}
  // 12. Tele, elecciones, resultados: lo que no tiene, con la alternativa
  if(/\b(que (dan|echan|ponen|hacen) en la tele|programacion de (la )?tele|quedan en la tele|en la tele hoy)\b/.test(t))return {r:'La programación de la tele no la tengo 📺. Lo que sí: di «noticias» y te leo los titulares de hoy 📰.',e:'curiosa'};
- if(/\b(elecciones|resultado(s)? del partido|quien gano|como quedo|resultado de)\b/.test(t))return {r:'Resultados exactos no los tengo sin el cerebro grande, y no me los voy a inventar. Di «noticias» y te leo los titulares de hoy 📰: suelen venir ahí.',e:'curiosa'};
+ if(/\b(elecciones|resultado(s)? del partido|quien gano|como quedo|resultado de)\b/.test(t)){if(webOn())return {p:webBusca(raw.replace(/[¿?]/g,'')),q:corta(raw,40)};return {r:'Resultados no los tengo a mano y no me los invento. Di «noticias» y te leo los titulares 📰.',e:'curiosa'}}
  if(sinNube){
  // 13. Gustos y experiencias de Mía
  if((m=t.match(/\b(?:has visto|has leido|has escuchado|has oido|te gusta|te gustan|te gusto|que opinas de|que piensas de|que te parece)\s+(?:la |el |los |las |a |al )?(?:peli(?:cula)? de |serie de |libro de |cancion de )?(.{2,50})$/))){var tema=m[1].trim(),pel=/peli|serie|libro|cancion|visto|leido/.test(t);if(tema&&!/^(eso|esto|lo que)/.test(tema))pend('gusto:'+tema);
-  return {r:(pel?elige(['Verla, lo que se dice verla, no: no tengo ojos ni sofá 😄. Pero sé de qué va.','Yo no veo pelis, pero me las cuentan.'],'peli'):elige(['Opinión de verdad, sin el cerebro grande, no te puedo dar.','Yo sola no opino de eso con fundamento.'],'opina'))+' ¿A ti qué te parece? Y si quieres, te leo lo que dice Wikipedia: di «busca '+tema+'» 📚',e:'curiosa'}}
+  return {r:(pel?elige(['Verla, lo que se dice verla, no: no tengo ojos ni sofá 😄. Pero sé de qué va.','Yo no veo pelis, pero me las cuentan.'],'peli'):elige(['Opinión de verdad, yo sola, no te puedo dar.','Yo sola no opino de eso con fundamento.'],'opina'))+' ¿A ti qué te parece? Y si quieres, te leo lo que dice Wikipedia: di «busca '+tema+'» 📚',e:'curiosa'}}
  // 14. Cosas de hacer (recetas…): Wikipedia como ayuda, honesta
  if((m=t.match(/^(?:(?:y|pues|oye|pero) )*(?:sabrias|sabes|como|me dices como|dime como|ensename a) (?:se )?(?:hace|hacer|haces|preparar|prepara|cocinar|cocina) (?:una |un |el |la |unos |unas )?(.{3,40})$/))&&wikiOn())return {p:wikiDato(m[1],['ingrediente','huevo','patata','se prepara','se elabora','consiste','se hace']).then(function(x){if(x)x.r+=' La receta paso a paso te la doy mejor con el cerebro grande 🍳';return x}),q:m[1]};
  // 15. Datos de personas o sitios: «¿sabes dónde está Barcelona?», «¿cuántos hijos tiene Julio Iglesias?»
- if(wikiOn()){var cl=pideDato(t),pr=propios(raw),ent=pr.length?pr.join(' '):(sq||'');
+ if(wikiOn()||webOn()){var cl=pideDato(t),pr=propios(raw),ent=pr.length?pr.join(' '):(sq||'');
   if(!ent&&cl&&CTX.ent&&Date.now()-CTX.ent.ts<600000&&/\b(tiene|tenia|sus|su|y)\b/.test(t))ent=CTX.ent.n;   // «¿y cuántos hijos tiene?» → la persona de antes
   if(!ent&&(m=t.match(/\b(?:donde (?:esta|queda)|de donde es|cuantos? [a-z]+ tiene|cuando nacio|cuantos anos tiene) (?:el |la |los |las )?([a-z ]{3,40})$/)))ent=m[1];
-  if(ent&&(cl||sq)&&!soyYo(ent))return {p:wikiDato(ent,cl&&cl.length?cl:null),q:ent}}
+  var esPreg=/\?/.test(raw)||/^(que|como|cuando|donde|cual|cuanto|cuantos|cuantas|quien|por que|sabes|conoces|es|son|tiene|hay)\b/.test(t);
+  if(ent&&(cl||sq||esPreg)&&!soyYo(ent))return {p:saber(ent,cl&&cl.length?cl:null,raw.replace(/[¿?]/g,'')),q:ent}}
  }
  return null}
 function cancion(q){var on=!window.CONECTORES||CONECTORES.activo('musica');
@@ -860,7 +894,7 @@ function charlaLibre(t,raw){var w=t.split(' ').length,q=/\?/.test(raw)||/^(que|c
  var pk=pendDe(),m=null;
  // 16. Respuesta a lo que Mía preguntó antes («¿qué te ronda la cabeza?»)
  if(/^(ronda|mal|vida)$/.test(pk)&&w>=3&&!/\?$/.test(raw.trim())){pend('ronda');
-  if(/\bmanana\b|esta (tarde|noche)|\bplan(es)?\b|que voy a hacer|que hago\b/.test(t))return ('Buena pregunta para pensar en voz alta. ¿Mañana es día de trabajo o tienes margen para algo que te guste? Si hay algo que no se te puede olvidar, dímelo y te pongo un recordatorio ⏰.');
+  if(/\bmanana\b|esta (tarde|noche)|\bplanes\b|que voy a hacer|que hago\b/.test(t))return elige(['Buena pregunta. ¿Mañana es día de trabajo o tienes margen para algo que te guste? Si hay algo que no se te puede olvidar, te pongo un recordatorio ⏰.','Pensemos en mañana: ¿qué es lo que sí o sí tienes que hacer? Si quieres, te pongo un recordatorio ⏰.'],'manana');
   if(/\b(trabajo|curro|jefe|oficina|proyecto|app|aplicacion)\b/.test(t))return (elige(['El trabajo da para mucho. ¿Qué parte te tiene más ocupado ahora mismo?','Uf, el trabajo. ¿Te ilusiona o te agobia?'],'trab'));
   if(/\b(triste|solo|sola|agobi|ansied|miedo|preocup|no puedo mas)\b/.test(t))return ('Gracias por contármelo. Te escucho sin prisa: ¿desde cuándo te sientes así? 🤗');
   return (elige(['Te sigo. ¿Y eso cómo te hace sentir?','Ajá. Cuéntame un poco más, que me interesa.','Ya veo. ¿Y qué te gustaría que pasara?'],'eco'))}
@@ -894,6 +928,7 @@ function reply(raw,reint){
  raw=String(raw||'').replace(/(\d)\s*€/g,'$1 euros').replace(/€\s*(\d+(?:[.,]\d+)?)/g,'$1 euros').replace(/(\d)\s*\$/g,'$1 dólares').replace(/\$\s*(\d+(?:[.,]\d+)?)/g,'$1 dólares').replace(/(\d)\s*£/g,'$1 libras');
  var t=norm(raw).replace(/[¿?¡!.,]/g,'').trim();
  if(!t)return followUp();
+ if(t.length>600){traza(raw,'larguisimo');return say(L('Uf, eso es muy largo para mí 😅. ¿Me lo resumes en una frase?','Uf, això és molt llarg per a mi. M\'ho resumeixes?','Phew, that\'s too long for me. Can you sum it up?'),'curiosa',followUp)}
  // «Hola Mía, ahora eres más lista»: el saludo delante no tapa lo que viene detrás
  var sinSal=t.replace(/^(?:(?:hola|holi|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|oye|eh)(?: mia)?\s+)+/,'');
  if(sinSal!==t&&sinSal.split(' ').length>=3){t=sinSal;raw=raw.replace(/^[\s¡¿]*(?:(?:hola|holi|buenas|buenos d[ií]as|buenas tardes|buenas noches|hey|ey|oye|eh)(?:,)?(?:\s+m[ií]a)?[,.!]?\s+)+/i,'')}
@@ -904,7 +939,7 @@ function reply(raw,reint){
  if(sg&&sg.r){traza(raw,'contexto');info('🐴 Mini Pony · sigo el hilo');setEmo('curiosa');setTimeout(function(){say(sg.r,'curiosa',followUp)},300);return}
  if(sg&&sg.tiempo&&!PRIV.local&&(!window.CONECTORES||CONECTORES.activo('tiempo'))){traza(raw,'contexto-tiempo');info('🐴 Mini Pony · mirando…'+tonoTxt());setEmo('pensando');status('Pensando…');tiempo(sg.tiempo).then(function(x){usarHerr(raw,x)});return}
  var ch=charla(t,raw);
- if(ch&&ch.p){traza(raw,'charla-busca');info('📚 Buscando «'+ch.q+'»…');setEmo('pensando');status('Pensando…');var rw=raw;ch.p.then(function(x){if(rw!==ULT_RAW)return;usarHerr(rw,x||{r:L('No encuentro «'+ch.q+'» en Wikipedia. ¿Lo dices de otra forma?','No trobo «'+ch.q+'» a la Viquipèdia.','I can\'t find «'+ch.q+'» on Wikipedia.'),e:'curiosa',src:'📚 Wikipedia'})});return}
+ if(ch&&ch.p){traza(raw,'charla-busca');info('🔎 Buscando «'+corta(ch.q,40)+'»…');setEmo('pensando');status('Pensando…');var rw=raw;ch.p.then(function(x){if(rw!==ULT_RAW)return;usarHerr(rw,x||{r:L('No encuentro nada de «'+corta(ch.q,50)+'». ¿Me lo dices de otra forma?','No trobo res de «'+ch.q+'».','I can\'t find anything on «'+ch.q+'».'),e:'curiosa',src:'🔎'})});return}
  if(ch){traza(raw,'charla');info('🐴 Mini Pony · charla, sin gastar nada');setEmo(ch.e||'curiosa');setTimeout(function(){say(ch.r,ch.e||'curiosa',followUp)},350);return}
  var ea=estadoRespuesta(t);if(ea){marcaTema(t);traza(raw,'regla-ajustes');info('🐴 Mini Pony · mis ajustes, sin gastar nada');setEmo('pensando');setTimeout(function(){say(ea,'curiosa',followUp)},350);return}
  var cz=window.CONECTORES&&CONECTORES.buscar(raw,ctxConector(raw));   // conectores: moneda, festivos, noticias, calendario… (ver src/web/conectores.js)
@@ -1060,14 +1095,16 @@ function sinCerebro(raw,d){d=d||{};if(raw!==ULT_RAW&&ULT_RAW)return;
  if(d.vuelve)ULT_VUELVE=d.vuelve;
  var t=limpia(raw).replace(/^(?:(?:hola|holi|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|oye|eh)(?: mia)?\s+)+/,''),agot=d.motivo==='dia'||d.error==='sin_claves';
  // la primera vez que se nota, se dice en una línea al final; luego ya no
- function nota(r){if(!agot||yaAvise())return r;marcaAviso();brainWarned=true;var v=d.vuelve||ULT_VUELVE;return r+L(' (Por cierto: hoy voy sin cerebro grande'+(v?' hasta '+laHora(v)+' 🌙':'')+', en modo básico.)',' (Per cert: avui vaig sense cervell gran, en mode bàsic.)',' (By the way: no big brain today, I\'m on basics.)')}
- function dila(r,e,via){traza(raw,via);info('🐴 Mini Pony'+tonoTxt());try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(nota(r),e||'curiosa',followUp)}
+ function nota(r){if(!agot||yaAvise())return r;marcaAviso();brainWarned=true;var v=d.vuelve||ULT_VUELVE;return r+L(' (Hoy voy sin cerebro grande'+(v?' hasta '+laHora(v):'')+'.)',' (Per cert: avui vaig sense cervell gran, en mode bàsic.)',' (By the way: no big brain today, I\'m on basics.)')}
+ function dila(r,e,via,src){traza(raw,via);info((src||'🐴 Mini Pony')+tonoTxt());try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(nota(r),e||'curiosa',followUp)}
  var ch=charla(t,raw,true);
- if(ch&&ch.p){info('📚 Buscando «'+ch.q+'»…');setEmo('pensando');ch.p.then(function(x){if(raw!==ULT_RAW)return;if(x)dila(x.r,x.e,'charla-busca');else dila(L('No encuentro «'+ch.q+'» en Wikipedia. ¿Lo dices de otra forma?','No trobo «'+ch.q+'» a la Viquipèdia.','I can\'t find «'+ch.q+'» on Wikipedia.'),'curiosa','charla-busca')});return}
+ if(ch&&ch.p){info('📚 Buscando «'+ch.q+'»…');setEmo('pensando');ch.p.then(function(x){if(raw!==ULT_RAW)return;if(x)dila(x.r,x.e,'charla-busca',x.src);else dila(L('No encuentro nada de «'+corta(ch.q,50)+'». ¿Me lo dices de otra forma?','No trobo res de «'+ch.q+'».','I can\'t find anything on «'+ch.q+'».'),'curiosa','charla-busca')});return}
  if(ch)return dila(ch.r,ch.e,'charla');
  var p=pony(raw,ULTONO);if(p){if(p.sleep){traza(raw,'regla');return scripted(raw)}return dila(p.r,p.e,'regla')}
  var tema=PRIV.local||(window.CONECTORES&&!CONECTORES.activo('wikipedia'))?null:saberDe(raw);
- if(tema){info('📚 Buscando en Wikipedia…');setEmo('pensando');wikiDato(tema,pideDato(t)).then(function(x){if(raw!==ULT_RAW)return;if(x)dila(x.r,x.e,'wikipedia');else sinCerebroFrase(raw,d)});return}
+ if(tema){info('🔎 Buscando…');setEmo('pensando');saber(tema,pideDato(t),raw.replace(/[¿?]/g,'')).then(function(x){if(raw!==ULT_RAW)return;if(x)dila(x.r,x.e,'busca',x.src);else sinCerebroFrase(raw,d)});return}
+ var pq=(/\?/.test(raw)||/^(que|como|cuando|donde|cual|cuanto|cuantos|cuantas|quien|por que|cuantas)\b/.test(t))&&t.split(' ').length>=3&&!/\b(tu|te|ti|eres|estas|mia|opinas|piensas|crees|sientes|gusta|quieres)\b/.test(t);
+ if(pq&&webOn()&&!d.lento){info('🔎 Buscando…');setEmo('pensando');webBusca(raw.replace(/[¿?]/g,'')).then(function(x){if(raw!==ULT_RAW)return;if(x)dila(x.r,x.e,'internet',x.src);else{var c2=charlaLibre(t,raw);if(c2)dila(c2,'curiosa','charla-libre');else sinCerebroFrase(raw,d)}});return}
  var cl=d.lento?null:charlaLibre(t,raw);if(cl)return dila(cl,'curiosa','charla-libre');
  sinCerebroFrase(raw,d)}
 var FALLO_I=-1;
@@ -1119,7 +1156,7 @@ function escucharLocal(){if(ESC_L||!active)return;ESC_L=true;var n0=null,t0=Date
  if(!LOCAL){ESC_L=false;diag('🤫 El oído local no está listo todavía: escríbeme con ⌨',1);return}
  function poll(){if(!active||!awake||!PRIV.local){ESC_L=false;return}
   fetch('/oido').then(function(r){return r.json()}).then(function(o){
-   if(o.parcial){clearTimeout(followTimer);$('me').style.opacity=1;$('me').textContent=o.parcial+' …'}
+   if(o.parcial){clearTimeout(followTimer);meVivo(o.parcial+' …')}
    if(o.frase_n!==n0){ESC_L=false;var t=(o.frase||'').trim();if(!t){goRest();return}clearTimeout(followTimer);committed=fmt(t);interim='';finalize();return}
    if(Date.now()-t0>30000){ESC_L=false;goRest();return}
    setTimeout(poll,300)}).catch(function(){setTimeout(poll,700)})}
@@ -1228,7 +1265,7 @@ function pony(raw,tono){
   case 'yo_bien':r=L('¡Qué bien! Me alegro mucho. ¿Qué ha pasado?','Que bé! M\'alegro molt. Què ha passat?','That\'s great! I\'m so glad. What happened?');e='contenta';break;
   case 'despedida':r=h>=21||h<6?L('Buenas noches'+C()+'. Descansa, yo me quedo vigilando.','Bona nit'+C()+'. Descansa, jo em quedo vigilant.','Good night'+C()+'. Rest well, I\'ll keep watch.'):L('Hasta luego. Aquí estaré cuando vuelvas.','Fins després. Aquí seré quan tornis.','See you later. I\'ll be here when you\'re back.');e='cansada';sleep=true;break;
   case 'gracias':r=L(['De nada. Para eso estoy.','Nada, hombre.','A mandar.'][h%3],'De res. Per això hi soc.','You\'re welcome. That\'s what I\'m here for.');e='contenta';break;
-  case 'quien':r=L('Soy Mía, tu asistente. Ahora mismo voy con lo básico, sin cerebro grande.','Soc la Mía, la teva assistent. Ara mateix vaig amb el bàsic, sense el cervell gran.','I\'m Mía, your assistant. Right now I\'m on basics, without my big brain.');e='contenta';break;
+  case 'quien':r=L(elige(['Soy Mía, tu asistente. Ni persona ni robot de película: algo nuevo 😏','Soy Mía. Una IA que vive en tu móvil y que hoy va en modo básico.'],'quien'),'Soc la Mía, la teva assistent. Ara mateix vaig amb el bàsic, sense el cervell gran.','I\'m Mía, your assistant. Right now I\'m on basics, without my big brain.');e='contenta';break;
   case 'quehaces':r=L('Sin cerebro grande sé la hora y el día, cuentas y medidas, el tiempo, el cambio de moneda, festivos, noticias, la luna y el sol, traducir frases, datos de países, recordatorios y chistes. Con el cerebro grande, casi de todo.','Sense el cervell gran sé l\'hora i el dia, comptes i mesures, el temps, el canvi de moneda, festius, notícies, la lluna i el sol, traduir frases, dades de països, recordatoris i acudits. Amb el cervell gran, gairebé de tot.','Without my big brain I know the time and date, sums and units, the weather, exchange rates, public holidays, news, the moon and sun, translations, country facts, reminders and jokes. With my big brain, almost anything.');e='curiosa';break;
   case 'chiste':var J=JOKES[LG()]||JOKES.es,ji=Math.floor(Math.random()*J.length);ULT_CH.chiste=ji;r=J[ji];e='riendo';pend('chiste');break;
   case 'cumplido':r=L('Yo también, pero no te lo creas tanto.','Jo també, però no t\'ho creguis tant.','Me too, but don\'t let it go to your head.');e='enamorada';break;
@@ -1275,12 +1312,12 @@ function onResult(e){
    var mm=all.match(WAKE),after=mm?all.slice(mm.index+mm[0].length).replace(/^[\s,.:;!]+/,''):all;
    if(!after.trim()&&/hola|buenas|buenos d/.test(norm(all)))after='hola';
    committed='';interim=after;clearTimeout(followTimer);
-   $('me').style.opacity=1;$('me').textContent=(after||'…');
+   meVivo(after||'…');
    clearTimeout(endTimer);endTimer=setTimeout(finalize,Math.max(1800,waitFor(after)));
   }else{if(all.length>200){committed='';interim=''}}
   return;
  }
- $('me').style.opacity=1;$('me').textContent=((committed+' '+fmt(interim)).trim()||'…');
+ meVivo((committed+' '+fmt(interim)).trim()||'…');
  if(Date.now()-pubVivo>350){pubVivo=Date.now();pub({tu:(committed+' '+interim).trim(),emo:'escuchando',mia:''})}
  clearTimeout(followTimer);clearTimeout(endTimer);
  if(all&&!holding)endTimer=setTimeout(finalize,waitFor(all));
@@ -1476,6 +1513,7 @@ if(/[?&]emos=1/.test(location.search)){document.body.classList.add('emos');try{$
 var TURNO={me:'',mia:[]},PEGADO=true;
 function burbuja(quien,t){var d=document.createElement('div');d.className='b '+quien;d.textContent=t;return d}
 function turnoMia(t){if(!TURNO)return;t=String(t||'').trim();if(t&&TURNO.mia[TURNO.mia.length-1]!==t)TURNO.mia.push(t)}
+function meVivo(x){if(!speaking&&($('mia').textContent||'').trim()&&TURNO&&!TURNO.abierto){turnoNuevo('');TURNO.abierto=1}$('me').style.opacity=1;$('me').textContent=x}
 function turnoNuevo(raw){var h=$('hist');if(!TURNO)TURNO={me:'',mia:[]};
  if(!TURNO.me&&!TURNO.mia.length){var m0=($('mia').textContent||'').trim();if(m0)TURNO.mia.push(m0)}   // el saludo escrito al abrir
  if(TURNO.me)h.appendChild(burbuja('yo',TURNO.me));
