@@ -95,8 +95,9 @@ html{background:#050305}
 #lockhint .pill{width:44px;height:78px;border-radius:22px;background:rgba(26,20,24,.92);border:1px solid #3a2c34;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px 0;font-size:18px}
 #lockhint.on{display:flex}
 #lockhint.listo .pill{border-color:#ff7ab8;color:#ff9cca}
-#stopb{position:absolute;right:calc(50% - 150px);bottom:30px}
-#pausab{position:absolute;right:calc(50% - 210px);bottom:30px}
+#stopb{display:none!important}   /* ✋ sobra: tocar el micro mientras habla ya la calla */
+#pausab{position:absolute;right:max(8px,calc(50% - 175px));bottom:34px;width:44px;height:44px;font-size:18px}
+@media(max-width:340px){#pausab{bottom:96px;right:10px}}
 #more{display:none;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;padding:4px 16px 12px}
 #more.on{display:flex}
 #more select,#more input#typed{background:#1a1418;color:#e8ecff;border:1px solid #3a2c34;border-radius:12px;padding:9px 12px;font-size:15px}
@@ -126,7 +127,7 @@ html{background:#050305}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v92</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v93</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -475,16 +476,19 @@ function calcVozPerfil(){var l=$('lang').value.slice(0,2),e=vozElegida(l);VOZ_PE
  if(g==='es-AND'){g='es-ES';try{localStorage.setItem('mia_perfil',g);localStorage.setItem('mia_voz_es','piper:rocio')}catch(e){}}
  if(!PERFILES.some(function(p){return p.id===g}))g='es-ES';
  $('lang').value=perfilDe(g).lang;calcVozPerfil();
- if(VOZ_PERFIL!=='mia'&&window.VozPiper)VozPiper.preparar(VOZ_PERFIL).catch(function(){})})();
+ if(VOZ_PERFIL!=='mia'&&window.VozPiper){var vp0=VOZ_PERFIL;VozPiper.hay(vp0).then(function(h){PIPER_INST[vp0]=h;if(h)VozPiper.preparar(vp0).catch(function(){});else{try{localStorage.removeItem('mia_voz_es')}catch(e){}calcVozPerfil();fillVoices()}})}})();
 // En la app las voces Piper están siempre en la lista (se calculan en el aparato). En el servidor viejo del Fujitsu, solo si están instaladas.
 var PIPER_OK=!!window.VozPiper;
+if(PIPER_OK)(PIPER.es||[]).forEach(function(v){VozPiper.hay(v.id).then(function(h){PIPER_INST[v.id]=h;try{fillVoices()}catch(e){}})});
 if(!PIPER_OK)fetch('/voces').then(function(r){return r.json()}).then(function(ids){if(Array.isArray(ids)&&ids.indexOf('rocio')>=0){PIPER_OK=true;fillVoices()}}).catch(function(){});
 // Elegir los archivos de la voz (rocio.onnx + rocio.onnx.json) desde este aparato. No se suben a ningún sitio.
 function pedirVoz(v,siNo){var f=document.createElement('input');f.type='file';f.multiple=true;
  f.onchange=function(){status('Guardando la voz de '+v.n+' en este aparato…');
-  VozPiper.instalar(v.id,f.files).then(function(){info('✓ Voz '+v.n+' guardada en este aparato');say(v.saludo,'contenta',null,'es')})
+  VozPiper.instalar(v.id,f.files).then(function(){PIPER_INST[v.id]=true;aplicarIdioma('es-ES');try{localStorage.setItem('mia_voz_es','piper:'+v.id)}catch(e){}calcVozPerfil();fillVoices();info('✓ Voz '+v.n+' guardada en este aparato');say(v.saludo,'contenta',null,'es')})
   .catch(function(e){info('No he podido guardar la voz: '+((e&&e.message)||e));status(textoReposo());siNo()})};
  f.click()}
+var PIPER_INST={};   // qué voces Piper están ya guardadas en ESTE aparato
+function aplicarIdioma(lang){var pf=PERFILES.filter(function(p){return p.lang===lang})[0]||PERFILES[0];$('lang').value=pf.lang;try{localStorage.setItem('mia_perfil',pf.id)}catch(e){}}
 // (van antes de fillVoices: el iPhone da las voces al momento y fillVoices las necesita ya)
 var VOZ_MUJER=/female|mujer|femenina|dona|woman|helena|laura|elvira|monica|mónica|paulina|sabina|montserrat|marisol|lucia|lucía|elena|ximena|dalia|abril|irene|alba|isabela|carmen|sofia|joana|nuria|núria|samantha|karen|moira|tessa|serena|victoria|fiona|kate|susan|zira|aria|jenny|sonia|libby|emma|ava|allison|google español|google us english|google uk english female/;
 var VOZ_HOMBRE=/\b(male|hombre|home|man|jorge|diego|juan|carlos|pablo|enrique|alvaro|álvaro|raul|raúl|jordi|pau|david|mark|daniel|alex|fred|tom|guy|george|arthur|oliver|james|ryan|thomas|rishi|aaron)\b|google uk english male|espeak|festival|mbrola/;
@@ -501,20 +505,22 @@ function fillVoices(){
  PERFILES.forEach(function(pf){var l=pf.id.slice(0,2),g=document.createElement('optgroup');g.label={es:'Español',ca:'Català',en:'English'}[l];
   var pp=PIPER_OK?(PIPER[l]||[]):[],vs=vocesDe(l),mej=mejorVoz(l);
   vs.sort(function(a,b){return (b===mej)-(a===mej)||a.name.localeCompare(b.name)});
-  pp.forEach(function(v){var o=document.createElement('option');o.value=l+'|piper:'+v.id;o.textContent=v.n;g.appendChild(o)});
+  pp.forEach(function(v){var o=document.createElement('option');o.value=l+'|piper:'+v.id;o.textContent=v.n+(PIPER_INST[v.id]===false?' · sin archivos aquí':'');g.appendChild(o)});
   vs.forEach(function(v){var o=document.createElement('option');o.value=l+'|'+v.name;o.textContent=nombreVoz(v);g.appendChild(o)});
   if(!vs.length){var o=document.createElement('option');o.value=l+'|';o.textContent=g.label+' · '+L('voz del aparato','veu de l\'aparell','device voice');g.appendChild(o)}
   sel.appendChild(g);
   if(l===actual){var el=vozElegida(l);sel.value=(el.indexOf('piper:')===0&&pp.some(function(v){return 'piper:'+v.id===el}))?l+'|'+el:(mej?l+'|'+mej.name:l+'|')}});
  sel.onchange=function(){var x=this.value.split('|'),l=x[0],val=x.slice(1).join('|'),ant=vozElegida(l),cambia=l!==LG(),pf=PERFILES.filter(function(p){return p.id.slice(0,2)===l})[0]||PERFILES[0];
-  $('lang').value=pf.lang;try{localStorage.setItem('mia_perfil',pf.id)}catch(e){}
   function fija(y){try{localStorage.setItem('mia_voz_'+l,y)}catch(e){}calcVozPerfil()}
-  if(cambia&&active)startSR();   // el oído escucha en el idioma de la voz
-  if(val.indexOf('piper:')===0){var v=(PIPER[l]||[]).filter(function(z){return 'piper:'+z.id===val})[0];fija(val);
-   if(!window.VozPiper){say(v.saludo,'contenta',null,'es');return}
-   VozPiper.hay(v.id).then(function(h){if(h){status('Preparando la voz…');VozPiper.preparar(v.id).catch(function(){});say(v.saludo,'contenta',null,'es')}
-    else{info('Para oír a '+v.n.split(' ')[0]+' en este aparato, elige sus dos archivos: '+v.id+'.onnx y '+v.id+'.onnx.json');pedirVoz(v,function(){fija(ant);fillVoices()})}});return}
-  fija(val);fillVoices();sayFijo('Hola, así sueno ahora.','Hola, ara sono així.','contenta',null,'Hi, this is how I sound now.')}
+  function aplica(){aplicarIdioma(pf.lang);if(cambia&&active)startSR()}   // el oído escucha en el idioma de la voz
+  if(val.indexOf('piper:')===0){var v=(PIPER[l]||[]).filter(function(z){return 'piper:'+z.id===val})[0];
+   if(!window.VozPiper){aplica();fija(val);say(v.saludo,'contenta',null,'es');return}
+   VozPiper.hay(v.id).then(function(h){
+    if(h){aplica();fija(val);PIPER_INST[v.id]=true;status('Preparando la voz…');VozPiper.preparar(v.id).catch(function(){});say(v.saludo,'contenta',null,'es')}
+    else{PIPER_INST[v.id]=false;try{if((localStorage.getItem('mia_voz_'+l)||'').indexOf('piper:')===0)localStorage.removeItem('mia_voz_'+l)}catch(e){}calcVozPerfil();fillVoices();   // no se queda elegida: sigue la voz de antes
+     info('Rocío todavía no está en este aparato: la voz aún no está publicada. Si tienes sus dos archivos ('+v.id+'.onnx y '+v.id+'.onnx.json), elígelos ahora.');
+     pedirVoz(v,function(){fillVoices()})}});return}
+  aplica();fija(val);fillVoices();sayFijo('Hola, así sueno ahora.','Hola, ara sono així.','contenta',null,'Hi, this is how I sound now.')}
 }
 if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=fillVoices;fillVoices()}
 var VP={hablando:['+4%','+2Hz'],reposo:['+4%','+2Hz'],pensando:['-4%','+0Hz'],contenta:['+10%','+6Hz'],riendo:['+14%','+10Hz'],triste:['-14%','-8Hz'],llorando:['-16%','-6Hz'],enfadada:['+8%','-6Hz'],sorprendida:['+6%','+12Hz'],picara:['+0%','+4Hz'],cansada:['-18%','-10Hz'],cantando:['-4%','+8Hz'],asustada:['+16%','+10Hz'],curiosa:['+2%','+6Hz'],enamorada:['-8%','+4Hz'],dormida:['-20%','-10Hz'],escuchando:['+2%','+2Hz'],reojo:['+0%','+0Hz']};
@@ -577,14 +583,14 @@ function say(text,emotion,after,forzar,reanudar){text=String(text||'').replace(/
   if(IOS)setTimeout(function(){hablarU(true)},350);else hablarU(true);
  }
  // Voz Piper del propio aparato (Rocío…): frase a frase, la siguiente se calcula mientras suena la anterior
- var lgP=forzar||$('lang').value.slice(0,2);
+ var lgP=forzar||$('lang').value.slice(0,2),CUR_AUDIO_OK=false;
  if(VOZ_PERFIL!=='mia'&&lgP==='es'&&window.VozPiper){var vid=VOZ_PERFIL,fr=VozPiper.frases(text),k0=0,pend=[],rP=(VP[emo2]||VP.hablando)[0];
   function gen(k){if(k<fr.textos.length&&!pend[k])pend[k]=VozPiper.trozo(vid,fr.textos[k],rP);return pend[k]}
   function falla(e){if(my!==SAYN||done)return;console.warn('Voz '+vid+':',e);info('La voz de Rocío no ha podido hablar aquí: uso la normal');text=fr.textos.slice(Math.max(0,k0-1)).join(' ')||text;viaBrowser()}
   function sig(){if(my!==SAYN||done)return;if(k0>=fr.textos.length){fin();return}var k=k0++;if(CUR){CUR.pos=fr.pos[k];CUR.audio=false}
    gen(k).then(function(b){if(my!==SAYN||done)return;gen(k+1);au.onended=sig;au.onerror=falla;au.src=URL.createObjectURL(b);
-    return au.play().then(function(){setEmo(emo2);talking=true;if(!REMOTO)hookAmp()})}).catch(falla)}
-  if(!VozPiper.lista(vid))status('Preparando la voz…');
+    return au.play().then(function(){CUR_AUDIO_OK=true;setEmo(emo2);talking=true;if(!REMOTO)hookAmp()})}).catch(falla)}
+  if(!VozPiper.lista(vid)){status('Preparando la voz…');setTimeout(function(){if(my===SAYN&&!done&&!CUR_AUDIO_OK){falla('tarda demasiado')}},9000)}
   sig();return}
  if(reanudar==='audio'&&au.src){var tom2=false;au.onended=au.onerror=fin;CUR.audio=true;
   au.play().then(function(){setEmo(emo2);talking=true;if(!REMOTO)hookAmp()}).catch(function(){if(!tom2){tom2=true;viaBrowser()}});return}

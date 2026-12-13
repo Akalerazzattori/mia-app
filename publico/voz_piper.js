@@ -51,8 +51,7 @@
   function preparar(id) {
     if (S[id]) return S[id].prom;
     var st = S[id] = {};
-    st.prom = Promise.all([script(ORT + 'ort.wasm.min.js'), script(PH + 'piper_phonemize.js'), leer(id)]).then(function (r) {
-      if (!r[2]) throw new Error('sin_voz');
+    st.prom = leer(id).then(function (v) { if (!v) throw new Error('sin_voz'); return Promise.all([script(ORT + 'ort.wasm.min.js'), script(PH + 'piper_phonemize.js'), v]); }).then(function (r) {   // sin el modelo no se baja nada
       ort.env.wasm.wasmPaths = ORT; ort.env.wasm.numThreads = 1;
       st.cfg = JSON.parse(r[2].cfg);
       st.cfg.inference = Object.assign({}, st.cfg.inference || {}, AJUSTES[id] || {});
