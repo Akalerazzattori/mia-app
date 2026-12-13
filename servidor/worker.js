@@ -510,9 +510,10 @@ async function adminApi(env, req, url) {
 }
 
 const ENTRAR_ADMIN = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>M.I.A. · Panel del Creador</title><style nonce="{{N}}">body{font-family:system-ui,sans-serif;background:#0f1117;color:#e9ecf3;display:grid;place-items:center;min-height:100vh;margin:0}
-form{background:#171a23;padding:28px;border-radius:14px;width:min(360px,90vw)}input,button{width:100%;box-sizing:border-box;padding:12px;margin-top:10px;border-radius:9px;border:1px solid #2c3242;background:#0f1117;color:inherit;font-size:16px}
-button{background:#5b8cff;border:0;font-weight:600;cursor:pointer}#e{color:#ff8a7a;min-height:1.2em;margin-top:8px}</style></head>
+<link rel="manifest" href="/creador.webmanifest"><link rel="icon" type="image/png" href="/icono_creador.png"><link rel="apple-touch-icon" href="/icono_creador.png"><meta name="theme-color" content="#120e08">
+<title>M.I.A. · Panel del Creador</title><style nonce="{{N}}">body{font-family:system-ui,sans-serif;background:#120e08;color:#f3ecdf;display:grid;place-items:center;min-height:100vh;margin:0}
+form{background:#1d160c;padding:28px;border-radius:14px;width:min(360px,90vw)}input,button{width:100%;box-sizing:border-box;padding:12px;margin-top:10px;border-radius:9px;border:1px solid #3a2d17;background:#120e08;color:inherit;font-size:16px}
+button{background:#e5a52e;color:#1a1206;border:0;font-weight:600;cursor:pointer}#e{color:#ff8a7a;min-height:1.2em;margin-top:8px}</style></head>
 <body><form id="f"><h2>👑 Panel del Creador</h2><input type="password" id="k" placeholder="Clave del Creador" autocomplete="current-password" required><button>Entrar</button><div id="e"></div></form>
 <script nonce="{{N}}">document.getElementById('f').onsubmit=async function(ev){ev.preventDefault();var e=document.getElementById('e');e.textContent='';
 var r=await fetch('/api/admin/entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave:document.getElementById('k').value})});
@@ -523,7 +524,7 @@ function paginaAdmin(html) {
   return new Response(html.replaceAll('{{N}}', n), { headers: {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff', 'Strict-Transport-Security': 'max-age=31536000',
-    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${n}'; style-src 'nonce-${n}'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` } });
+    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${n}'; style-src 'nonce-${n}'; connect-src 'self'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` } });
 }
 
 /* ---------- visitas: contadores anónimos por día (sin cookies, sin IP) para el panel del Creador ---------- */

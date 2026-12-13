@@ -1,18 +1,19 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="manifest" href="/creador.webmanifest"><link rel="icon" type="image/png" href="/icono_creador.png"><link rel="apple-touch-icon" href="/icono_creador.png"><meta name="theme-color" content="#120e08">
 <title>M.I.A. · Panel del Creador</title>
 <style nonce="{{N}}">
-:root{--f:#0f1117;--c:#171a23;--b:#2c3242;--t:#e9ecf3;--s:#9aa3b5;--a:#5b8cff;--ok:#5fd39a;--w:#e5c35a;--m:#ff7a6b}
+:root{--f:#120e08;--c:#1d160c;--b:#3a2d17;--t:#f3ecdf;--s:#b0a28a;--a:#e5a52e;--ok:#5fd39a;--w:#e5c35a;--m:#ff7a6b}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--f);color:var(--t)}
 header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--b);position:sticky;top:0;background:var(--f);z-index:2}
 header h1{font-size:18px;margin:0;flex:1}nav{display:flex;gap:6px;padding:10px 18px;flex-wrap:wrap}
 button{background:var(--c);color:var(--t);border:1px solid var(--b);border-radius:9px;padding:8px 13px;font-size:14px;cursor:pointer}
-button.on,button.pri{background:var(--a);border-color:var(--a);color:#fff}main{padding:8px 18px 40px;max-width:1100px}
+button.on,button.pri{background:var(--a);border-color:var(--a);color:#1a1206;font-weight:600}main{padding:8px 18px 40px;max-width:1100px}
 .cajas{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.caja{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px}
 .caja b{display:block;font-size:26px;margin-top:4px}.peq{color:var(--s);font-size:13px}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--b);vertical-align:top}
 tr.fila{cursor:pointer}tr.fila:hover{background:var(--c)}input,select{background:var(--f);color:var(--t);border:1px solid var(--b);border-radius:8px;padding:8px;font-size:14px}
-.msg{padding:8px 11px;border-radius:10px;margin:6px 0;max-width:85%;white-space:pre-wrap;word-wrap:break-word}.msg.user{background:#24324f;margin-left:auto}.msg.assistant{background:var(--c)}
+.msg{padding:8px 11px;border-radius:10px;margin:6px 0;max-width:85%;white-space:pre-wrap;word-wrap:break-word}.msg.user{background:#4a3612;margin-left:auto}.msg.assistant{background:var(--c)}
 .barra{height:10px;background:var(--b);border-radius:6px;overflow:hidden;margin-top:6px}.barra i{display:block;height:100%;background:var(--ok)}
 pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font-size:13px}.oculto{display:none}.dias{display:flex;align-items:flex-end;gap:3px;height:90px;margin:8px 0}.dias i{flex:1;background:var(--a);border-radius:3px 3px 0 0;min-height:2px}.etq{display:flex;gap:3px}.etq span{flex:1;font-size:10px;color:var(--s);text-align:center}.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.chip{display:inline-block;background:var(--b);border-radius:8px;padding:2px 8px;margin:2px;font-size:13px}.ancho{width:min(380px,100%)}.sep{margin-top:14px}.arriba{margin-top:0}
 </style></head>

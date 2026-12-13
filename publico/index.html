@@ -126,7 +126,7 @@ html{background:#050305}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v91</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v92</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -280,7 +280,9 @@ var active=false,awake=false,speaking=false,rec=null,committed='',interim='',end
 var ETQ={fuerte:'fuerte',bajito:'bajito',agudo:'aguda',grave:'grave',monotono:'plana',expresivo:'expresiva',rapido:'deprisa',lento:'despacio',apagado:'suenas apagado',alterado:'suenas alterado',animado:'suenas animado',dudas:'dudando',risa:'risa',pregunta:'sube al final'};
 function tonoTxt(){if(!ULTONO)return '';if(ULTONO.sinDatos&&!ULTONO.etq.length)return ' · tono: no lo he podido medir';if((BASE.n||0)<3&&!ULTONO.etq.length)return ' · aprendiendo tu voz ('+(BASE.n||0)+'/3)';return ' · tono: '+(ULTONO.etq.length?ULTONO.etq.map(function(e){return ETQ[e]||e}).join(', '):'normal')}
 function modoMini(on,vuelve){try{if(on&&PRIV.local)on=false;$('modo').classList.toggle('on',!!on);$('modov').textContent=on&&vuelve?' · el cerebro vuelve sobre las '+vuelve:''}catch(e){}}
-function info(t){try{$('info').textContent=t||''}catch(e){}}
+function info(t){try{$('info').textContent=t||''}catch(e){}
+ // lo que se ve debajo de cada respuesta es también lo que Mía sabe de sí misma: quién ha contestado (para «¿qué cerebro usas?»)
+ try{if(/^🐴 Mini Pony/.test(t))ULT_CEREBRO='Mini Pony (dentro de tu aparato, sin gastar cerebro)';else if(/^🧠 /.test(t))ULT_CEREBRO=String(t).slice(2).split(' · ')[0].trim();else if(/^🔒 Modo privado/.test(t))ULT_CEREBRO='Mini Pony (modo privado)'}catch(e){}}
 function diag(t,bad){$('dtxt').textContent=t;$('dtxt').style.color=bad?'#ff8a8a':'#7c86b3'}
 function status(t){$('status').textContent=t}
 var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -322,10 +324,22 @@ function fichaEstado(){var ua=navigator.userAgent,v=null;try{v=mejorVoz($('lang'
   oido:SR?'reconocimiento de voz del aparato':OIDO_G?'oído de reserva (la frase se pasa a texto en el servidor de M.I.A.)':'ninguno (solo escribir)',
   estado:!active?'dormida':speaking?'hablando':'despierta, escuchando',
   cerebro:PRIV.local?'Mini Pony (modo privado)':(ULT_CEREBRO||'aún no ha contestado ninguno en esta sesión'),
+  quien_contesta_ahora:PRIV.local?'Mini Pony (modo privado)':(ULT_CEREBRO||'aún no ha contestado ninguno en esta sesión'),
+  capas:capasTxt(),
   conexion:navigator.onLine?'con internet':'sin internet',modo_privado:!!PRIV.local}}
+// Las capas de Mía: lo que sabe decir de sí misma, con datos reales de esta cuenta
+function capasTxt(){var c=null,pro=[],en=null;try{c=window.CUENTA&&CUENTA.cerebro()}catch(e){}try{pro=(window.CONEX&&CONEX.activos()||[]).filter(function(p){return p!=='mia'})}catch(e){}try{en=window.PONY&&PONY.energia&&PONY.energia()}catch(e){}
+ return '1) Mini Pony: dentro del aparato, gratis, contesta hora, cuentas, conectores, recordatorios y la memoria, sin gastar nada de nadie. '+
+  '2) Cerebro de M.I.A. (Gemma 4 en la nube de M.I.A., plan gratis de Cloudflare, no gasta dinero a la persona): '+(c&&c.tope>0?c.tope+' respuestas de regalo al día, hoy van '+c.usadas:'no está activo ahora')+'. '+
+  '3) Cerebros propios de la persona: '+(pro.length?pro.join(', '):'ninguno')+'. '+
+  (en&&!en.sin?'Energía de hoy: '+(en.pct===null?'aún aprendiendo':en.pct+'%')+(en.todos?' (agotada: contesta Mini Pony)':'')+'.':'');}
 window.MIA_ESTADO=fichaEstado;
 // preguntas sobre sus propios ajustes: contesta Mini Pony con la ficha, sin gastar cerebro
 function estadoRespuesta(t){var f=fichaEstado();
+ // «¿estás usando Mini Pony?», «¿con qué cerebro piensas?», «¿quién me contesta?», «¿gastas tokens?»…
+ if(t.length<90&&/\b(mini ?pony|pony|cerebro|cervell|brain|gemma|cloudflare|tokens?|energia|energy)\b/.test(t)&&(/\b(usas|usando|utilizas|funcionas|contestas|respondes|piensas|eres|estas|gastas|gasto|fas servir|ets|are you|using)\b/.test(t)||/\b(tu|tus|teu|teva|your|contigo|me contesta|me responde|hablo con)\b/.test(t))){
+  var tp=capasTxt(),ya=String(f.quien_contesta_ahora).replace(/\.$/,'');
+  return L('La última respuesta me la dio: '+ya+'. Tengo tres capas: '+tp,'L\'última resposta me l\'ha donat: '+ya+'. Tinc tres capes: '+tp,'The last answer came from: '+ya+'. I have three layers: '+tp)}
  if(/\b(suenas|se te oye|te oigo|hablas)\b.*\b(bajo|bajito|flojo|poco)\b|\bvolumen\b|\bno te oigo\b|\b(sones|parles)\b.*\b(baix|fluix)\b|\bvolum\b|\b(quiet|volume)\b/.test(t))
   return L('No puedo leer el volumen de tu aparato. Uso '+f.voz+'. '+(f.aparato==='iPhone'||f.aparato==='iPad'?'En el iPhone: quita el modo silencio (el botón del lateral), sube el volumen con los botones mientras hablo y mira que no vaya a unos auriculares. Si sigues sin oírme, pulsa ⌨ y luego «🔊 Prueba de sonido» hasta que me oigas bien: se queda guardada la que funcione.':'Mira el volumen del aparato y que el sonido no vaya a unos auriculares. Si sigues sin oírme, pulsa ⌨ y luego «🔊 Prueba de sonido».'),
    'No puc llegir el volum del teu aparell. Faig servir '+f.voz+'. Treu el mode silenci, apuja el volum mentre parlo i, si encara no em sents, prem ⌨ i «🔊 Prova de so».',
