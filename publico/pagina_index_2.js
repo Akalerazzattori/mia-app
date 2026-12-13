@@ -48,6 +48,21 @@ function dyn(T,tl,tr){
  if(emo==='reposo'){var f3=.32+.015*Math.sin(T*1.3);tl.f=tr.f=f3}
  if(emo==='escuchando'){tl.pup=tr.pup=22+level*9;tl.gx=tr.gx=Math.sin(T*.5)*6}
 }
+/* ---------- v105: apariencia «Maui» (robot mascota, src/web/maui.js) ----------
+   Se elige en Ajustes ▸ Personalización (localStorage mia_apariencia = 'mia' | 'maui'). Recibe lo mismo que la cara de siempre:
+   emoción, si habla y con qué fuerza (la luz de la piedra), si escucha y cuánto oye (las orejas) y la energía (el logo del pecho). */
+var MAUI=null,MAUI_C=null,MAUI_E='',ENE_MAUI=1;
+function apariencia(){var a='mia';try{a=localStorage.getItem('mia_apariencia')||'mia'}catch(e){}return a==='maui'&&window.MAUI?'maui':'mia'}
+function aplicaApariencia(){var a=apariencia();
+ if(a==='maui'){if(!MAUI_C){MAUI_C=window.MAUI.monta($('maui'),'maui/',{toque:function(q){sfx(q==='salto'?'salto':q==='brazo'?'brazo':'suelta')}});MAUI_C.energia(ENE_MAUI)}
+  if(!MAUI){MAUI=MAUI_C;MAUI_E='';document.body.classList.add('maui');MAUI.pausa(false);MAUI.entrada();setTimeout(function(){sfx('aparece')},150)}}
+ else if(MAUI){MAUI.pausa(true);MAUI=null;document.body.classList.remove('maui')}}
+function puenteMaui(){
+ if(MAUI_E!==emo){MAUI_E=emo;MAUI.emo(emo)}
+ MAUI.habla(talking);if(talking)MAUI.nivel(ta);
+ var oye=active&&awake&&!speaking;MAUI.escucha(oye);MAUI.nivelOido(oye?Math.min(1,level*3):0)}
+window.addEventListener('storage',function(e){if(e.key==='mia_apariencia')aplicaApariencia()});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')aplicaApariencia()});
 var last=performance.now(),T=0;
 /* v103: solo se toca la página cuando un valor cambia de verdad (antes se reescribía todo ~33 veces por segundo y el móvil iba lento) */
 var colPrev='';function sa(el,k,v){var c=el.__a||(el.__a={});if(c[k]!==v){c[k]=v;el.setAttribute(k,v)}}
@@ -65,6 +80,7 @@ function frame(now){
  for(var i=0;i<3;i++)cur.col[i]=lerp(cur.col[i],tg.col[i],k);
  var asleep=emo==='dormida';
  ta=lerp(ta,talking?(ampExt>=0?Math.min(1,ampExt*3):(.35+.65*Math.abs(Math.sin(T*9.3)*Math.sin(T*4.1+1)))):0,1-Math.exp(-dt*18));
+ if(MAUI){puenteMaui();requestAnimationFrame(frame);return}   /* v105: con la apariencia Maui, la cara SVG no se pinta */
  nextBlink-=dt;
  if(nextBlink<=0&&!asleep&&emo!=='enamorada'){blinkT=.16;nextBlink=Math.random()<.2?.28:2.4+Math.random()*3.6}
  if(blinkT>0){blinkT-=dt;blink=Math.sin(Math.max(0,blinkT)/.16*Math.PI)}else blink=0;
@@ -109,7 +125,7 @@ function frame(now){
  if(eqv>.003||eqa>.003)for(var i=0;i<NB;i++){var prof=Math.exp(-Math.pow((i-(NB-1)/2)/5.2,2));var v=eqa*(.5+.5*Math.sin(T*8+i*.9))*prof;var h=9+v*64;sa(bars[i],'height',h.toFixed(1));sa(bars[i],'y',(-h/2).toFixed(1))}
  requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+aplicaApariencia();requestAnimationFrame(frame);
 /* ---------- UI ---------- */
 var active=false,awake=false,speaking=false,rec=null,committed='',interim='',endTimer=null,followTimer=null,ignoreUntil=0,ctx=null,micStream=null,restarts=0,lastStart=0,quick=0,sessions=0,baseEmo='dormida';
 var ETQ={fuerte:'fuerte',bajito:'bajito',agudo:'aguda',grave:'grave',monotono:'plana',expresivo:'expresiva',rapido:'deprisa',lento:'despacio',apagado:'suenas apagado',alterado:'suenas alterado',animado:'suenas animado',dudas:'dudando',risa:'risa',pregunta:'sube al final'};
@@ -155,7 +171,8 @@ function fichaEstado(){var ua=navigator.userAgent,v=null;try{v=mejorVoz($('lang'
   app_instalada:inst,navegador:/CriOS|Chrome/.test(ua)&&!/Edg/.test(ua)?'Chrome':/Edg/.test(ua)?'Edge':/Firefox|FxiOS/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'otro',
   idioma:LG(),voz:vozTxt()||(v?v.name+' (voz del aparato)':'la del sistema (no consta cuál)'),
   voces_de_mia:vocesTxt(),
-  donde_se_cambia:'Ajustes ▸ Personalización (voz, idioma, modo privado, sin memoria); cuenta y cerebros propios en Ajustes y Conexiones',
+  apariencia:apariencia()==='maui'?'Maui (robot mascota de cerámica, madera y piedra turquesa)':'la de siempre (ojos de luz)',
+  donde_se_cambia:'Ajustes ▸ Personalización (voz, idioma, apariencia, modo privado, sin memoria); cuenta y cerebros propios en Ajustes y Conexiones',
   sin_memoria:!!PRIV.sin_memoria,
   volumen:'no consta (el navegador no deja leer el volumen del aparato)',
   salida_audio:IOS?(navigator.audioSession?'sesión de audio: '+navigator.audioSession.type+' · modo '+MODO_AUDIO:'no consta'):'no consta',
@@ -208,6 +225,8 @@ function estadoRespuesta(t){var f=fichaEstado();
  if(/\b(que|quin|which|what)\b.*\b(cerebro|cervell|brain)\b/.test(t))return L('Mi último cerebro ha sido: '+f.cerebro+'.','El meu últim cervell ha estat: '+f.cerebro+'.','My last brain was: '+f.cerebro+'.');
  // Preguntas sobre la propia Mía (v102): se contestan aquí, nunca se mandan a internet
  if(t.length<90&&/\b(que|quien) (es|son|significa) (el |la |tu )?(mini ?pony|pony)\b|\bque es eso de (mini ?pony|pony)\b/.test(t))return /mini ?pony/.test(t)?L('Mini Pony soy yo en modo básico: lo que sé hacer aquí mismo, en tu aparato, sin gastar nada. La hora, el tiempo, cuentas, recordatorios, música, Wikipedia y charla.','Mini Pony soc jo en mode bàsic: el que sé fer aquí mateix, al teu aparell.','Mini Pony is me in basic mode: what I can do right here on your device, for free.'):L('Pony es mi forma de pensar: elige qué cerebro de la nube contesta cada pregunta. Cuando no hay ninguno, sigo yo sola con Mini Pony.','Pony és la meva manera de pensar: tria quin cervell del núvol contesta cada pregunta.','Pony is how I think: it picks which cloud brain answers each question.');
+ // v105: apariencia (la de siempre o Maui)
+ if(t.length<90&&(/\b(como|donde|puedo|quiero|se puede) (cambio|cambiar|se cambia|pongo|poner|elijo|elegir|ver)\b.*\b(apariencia|aspecto|cara|cuerpo|look|maui)\b/.test(t)||/\bque es maui\b|\bquien es maui\b/.test(t)))return L('Tengo dos apariencias: la de siempre, con ojos de luz, y Maui, un robot de cerámica, madera y piedra turquesa. Se elige en Ajustes ▸ Personalización ▸ Apariencia.','Tinc dues aparences: la de sempre, amb ulls de llum, i Maui, un robot de ceràmica, fusta i pedra turquesa. Es tria a Ajustos ▸ Personalització ▸ Aparença.','I have two looks: the usual one with light eyes, and Maui, a robot made of ceramic, wood and turquoise stone. You choose it in Settings ▸ Personalisation ▸ Appearance.');
  if(t.length<90&&/\b(como|donde|puedo) (cambio|cambiar|se cambia|pongo|poner|elijo|elegir) (la |tu |de )?(voz|idioma)\b/.test(t)){ULT_TEMA={n:'voz',ts:Date.now()};return L('En Ajustes ▸ Personalización eliges la voz y el idioma.','A Ajustos ▸ Personalització tries la veu i l\'idioma.','Under Settings ▸ Personalisation you pick the voice and the language.')}
  if(t.length<90&&/\b(darme|doy|dar|me quiero dar|como me doy) de baja\b|\b(borrar|eliminar|cerrar|quitar) (mi|la) cuenta\b/.test(t))return L('En Ajustes ▸ Tu cuenta tienes «Borrar cuenta». Ojo, que es para siempre. Si solo quieres un descanso, cierra la sesión y ya está.','A Ajustos ▸ El teu compte tens «Esborrar compte». Compte, que és per sempre.','In Settings ▸ Your account there\'s «Delete account». Careful: it\'s permanent.');
  if(t.length<80&&/^(?:(?:pues|pero|si|vale|oye|mia) )*(?:yo )?(?:tengo|hay) (?:una )?(?:cobertura|wifi|internet|conexion|datos)(?: perfect[oa]| buen[oa]| de sobra| a tope| total)?$/.test(t))return L(navigator.onLine?'Sí, internet hay. Lo que a veces se me acaba es el cerebro grande, que es otra cosa. Para buscar algo, dime «busca en internet…».':'Pues a mí no me llega internet ahora mismo. Prueba a recargar la página.','Sí, internet n\'hi ha. El que s\'acaba és el cervell gran.','Yes, there\'s internet. What runs out sometimes is the big brain.');
@@ -250,6 +269,10 @@ var SFX={
  cansada:{t:'sine',lp:1500,vib:[4,20],n:[[523,330,0,.55,.75]]},                              // un suspiro
  curiosa:{t:'triangle',n:[[523,784,0,.16,.9],[659,880,.26,.2,.9]]},                          // "¿uh-ah?"
  cantando:{t:'triangle',n:[[659,680,0,.1],[784,800,.11,.1],[880,900,.22,.1],[784,740,.33,.16]]},
+ salto:{t:'sine',lp:2200,n:[[392,620,0,.12,.8],[620,523,.12,.1,.6]]},                              // v105 Maui: saltito al tocarlo (boing suave)
+ brazo:{t:'triangle',lp:2000,n:[[740,880,0,.06,.6],[880,740,.07,.07,.5]]},                     // v105 Maui: le mueves un brazo
+ suelta:{t:'sine',lp:1800,n:[[660,523,0,.12,.5]]},                                          // v105 Maui: sueltas el brazo y vuelve
+ aparece:{t:'sine',lp:2600,vib:[9,18],n:[[330,660,0,.35,.6],[660,988,.3,.3,.5],[988,1175,.55,.25,.35]]}, // v105 Maui: aparece girando
  asustada:{t:'triangle',lp:2600,vib:[22,30],n:[[880,988,0,.07,.8],[988,880,.07,.07,.8],[880,988,.14,.07,.8],[988,1100,.21,.14,.8]]}
 };
 var sfxM=null,ultRx='';
@@ -1004,7 +1027,7 @@ function escucharLocal(){if(ESC_L||!active)return;ESC_L=true;var n0=null,t0=Date
    setTimeout(poll,300)}).catch(function(){setTimeout(poll,700)})}
  fetch('/oido/frase',{method:'POST'}).then(function(r){return r.json()}).then(function(d){n0=d.n;status('Te escucho (aquí, en casa)');poll()}).catch(function(){ESC_L=false})}
 function avisoEne(){var k='mia_ene_'+new Date().toDateString();try{if(localStorage.getItem(k))return false;localStorage.setItem(k,'1')}catch(e){}return true}
-function ene(e){if(!e)return;try{var f=$('enef'),t=$('enet');
+function ene(e){if(!e)return;ENE_MAUI=e.todos?0:(e.pct===null?1:Math.max(0,Math.min(1,e.pct/100)));if(MAUI_C)MAUI_C.energia(ENE_MAUI);try{var f=$('enef'),t=$('enet');
  if(e.sin){f.style.width='0';t.textContent='🐴';$('ene').title=L('Sin cerebro conectado: contesta Mini Pony','Sense cervell connectat: contesta Mini Pony','No brain connected: Mini Pony answers');return}
  if(e.todos){f.style.width='0';t.textContent='🐴';$('ene').title='Sin energía: contesta Mini Pony'+(e.vuelve?'. Vuelve sobre las '+e.vuelve:'');return}
  if(e.pct===null){f.style.width='100%';f.style.background='#4b5a7a';t.textContent='?';$('ene').title='Energía: aún aprendiendo cuánto aguanta cada cerebro (necesito ver un día en que se agote)';return}
