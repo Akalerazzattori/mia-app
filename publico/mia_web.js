@@ -53,3 +53,6 @@
     setTimeout(function () { try { PONY.reflexionar(); } catch (e) {} }, 8000);
   });
 })();
+
+/* sin zoom: iOS ignora user-scalable=no, así que se frena el pellizco y el doble toque */
+;(function(){try{['gesturestart','gesturechange','gestureend'].forEach(function(e){document.addEventListener(e,function(x){x.preventDefault()},{passive:false})});var u=0;document.addEventListener('touchend',function(x){var t=Date.now();if(t-u<350&&x.target.tagName!=='INPUT'&&x.target.tagName!=='TEXTAREA')x.preventDefault();u=t},{passive:false});document.addEventListener('touchmove',function(x){if(x.touches&&x.touches.length>1)x.preventDefault()},{passive:false})}catch(e){}})();
