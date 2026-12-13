@@ -171,7 +171,7 @@ body.kbopen #app{padding-bottom:0}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v98</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v99</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -390,6 +390,7 @@ window.MIA_ESTADO=fichaEstado;
 var TRAZA=[];try{TRAZA=JSON.parse(localStorage.getItem('mia_traza')||'[]')}catch(e){}
 function traza(raw,via){try{TRAZA.push({h:new Date().toISOString().slice(5,16).replace('T',' '),q:String(raw).slice(0,90),via:via});if(TRAZA.length>80)TRAZA.shift();localStorage.setItem('mia_traza',JSON.stringify(TRAZA))}catch(e){}}
 window.MIA_TRAZA=function(){return TRAZA.slice()};
+window.MIA_T=function(){return {emoFiltro:emoFiltro,conInterrog:conInterrog,saberDe:saberDe,charla:charla}};
 // Contexto corto: recuerda de qué se habló hace un momento para entender «¿y mañana?», «¿y cómo la cambio?»
 var ULT_TEMA={n:'',ts:0};
 function marcaTema(t){var n=/\b(voz|veu|voice|acento|andaluz)\b/.test(t)?'voz':/\b(volumen|volum)\b/.test(t)?'volumen':/\benergia\b/.test(t)?'energia':/\b(cerebro|cervell|brain)\b/.test(t)?'cerebro':TIEMPO_RE.test(t)?'tiempo':'';if(n)ULT_TEMA={n:n,ts:Date.now()}}
@@ -731,14 +732,49 @@ function conTono(text,tono){ // aplica el tono a la última frase si quedó como
 var brainWarned=false,rt=0,rtN=0;
 function ctxConector(raw){return {lg:LG(),privado:PRIV.local,ciudad:lsGet('mia_ciudad',null),email:((window.CUENTA&&CUENTA.datos())||{}).email,
  repetir:function(){reply(raw,1)},decir:function(m){say(m,'curiosa',followUp)}}}
+// --- Charla: lo que Mini Pony contesta con gracia y sin sacar el aviso del cerebro grande (v99) ---
+var HIST=[],PEND_TU=0,ULT_CH={};
+function histPush(t){HIST.push({t:t,ts:Date.now()});if(HIST.length>8)HIST.shift()}
+function histRecien(n,ms){var x=HIST.slice(0,-1).filter(function(h){return Date.now()-h.ts<(ms||600000)});return x.slice(-(n||4))}
+function elige(a,k){var i;do{i=Math.floor(Math.random()*a.length)}while(a.length>1&&ULT_CH[k]===i);ULT_CH[k]=i;return a[i]}
+function charla(t,raw){var m,N=NOMBRE?', '+NOMBRE:'',pend=PEND_TU&&Date.now()-PEND_TU<240000;
+ // «yo bien, ¿y tú?» o «¿y tú?» suelto tras preguntarle yo: se responde, no se vuelve a preguntar
+ var bien=/^(pues |yo |yo estoy |estoy |muy |todo )*(bien|muy bien|genial|fenomenal|perfecto|de lujo|estupendo|tranquilo|contento|regular|asi asi|tirando|mal|fatal|cansado|cansada)\b/;
+ if((bien.test(t)&&/\b(y tu|y a ti|tu como|y tu que tal)\b/.test(t))||(pend&&/^(y tu|y tu que|y a ti|tu que tal)$/.test(t))){
+  var neg=/^(pues |yo |yo estoy |estoy |muy )*(mal|fatal|cansado|cansada|regular|asi asi)\b/.test(t);
+  return {r:neg?elige(['Vaya, lo siento'+N+'. Yo estoy bien, pero hoy me importas más tú. ¿Qué ha pasado?','Uf. Yo bien, gracias, pero cuéntame lo tuyo: ¿qué te pesa?'],'rec'):elige(['Me alegro'+N+'. Yo, bien también: sin sueño ni lunes, que es lo bueno de ser una app. ¿Qué hacemos?','Pues así da gusto. Yo estoy bien, gracias por preguntar. Cuéntame, ¿qué te apetece?','Eso es una buena noticia. Yo, aquí, de buen humor. ¿Y qué plan tenemos?'],'rec'),e:neg?'curiosa':'contenta'}}
+ if(pend&&bien.test(t)&&t.split(' ').length<=6)return {r:neg2(t)?'Vaya, lo siento. Aquí me tienes: ¿quieres contármelo?':elige(['Me alegro'+N+'. Así da gusto empezar.','¡Qué bien! Entonces vamos sobrados.'],'rec2'),e:neg2(t)?'curiosa':'contenta'};
+ if(/(por ?que|porque|para que) (me )?(lo )?(vuelves|repites|preguntas)|ya te (lo )?(dije|digo|he dicho|conteste|respondi)|otra vez (me )?(lo )?preguntas|eso ya (te )?lo (dije|sabes)/.test(t))
+  return {r:elige(['Tienes razón, ya me lo habías dicho. Se me ha ido el hilo; perdona. Sigamos: ¿qué te cuento o qué me cuentas?','Culpa mía, preguntón el que lo hace dos veces es el pesado. Apuntado: ya lo sé. ¿Y ahora qué?'],'queja'),e:'picara'};
+ if(/\bhablemos de (la vida|algo)\b|hablar de la vida|hablame de la vida|necesito (que )?(hablemos|hablar|charlar|desahogarme)|quiero (hablar|charlar)( contigo| un rato| de la vida)?$|charlemos|vamos a charlar|me aburro|estoy aburrid[oa]/.test(t))
+  return {r:elige(['Ahí sí me tienes. La vida, tema pequeñito. Empieza por donde quieras: ¿algo que te preocupa o algo que te hace ilusión?','Hablemos, sin prisa. ¿Cómo ha ido tu día de verdad, no el «bien» de cortesía?','Me gusta. Te escucho. ¿Qué es lo que más te ronda la cabeza ahora mismo?'],'vida'),e:'curiosa'};
+ if(/que hacemos (entonces|ahora)|si no puedes hacer nada|no (sirves|vales) para nada|para que sirves|entonces que (haces|sabes hacer)/.test(t))
+  return {r:'Más de lo que parece: hora, fecha, cuentas, el tiempo, monedas, festivos, noticias, recordatorios, chistes, traducir… y charlar, que es lo que mejor se me da. Lo único que me falta ahora es el cerebro grande para lo muy complicado. ¿Charlamos?',e:'picara'};
+ if(/\b(pon(er|me|erme)?|podrias poner|puedes poner|reproduce|reproducir)\b.*\b(cancion|canciones|musica|tema|disco)\b|\bpon(me)? (algo de )?musica\b/.test(t))
+  return {r:'Música de verdad no puedo poner: no tengo canciones ni permiso de nadie para ellas. Abre tu app de música y yo me callo con educación; o te tarareo algo, aunque cantar, lo que se dice cantar, no es lo mío.',e:'picara'};
+ if(/\b(restaurantes?|bares?|donde (puedo |podemos |podria )?(comer|cenar|tomar algo)|hoteles?|farmacias?|gasolineras?|cafeterias?|pizzerias?|heladerias?)\b/.test(t)&&/\b(en|cerca de|por) ([a-z ]{3,30})$|\bhay (buenos |buenas )?/.test(t)){
+  var lg=t.match(/\ben ([a-z ]{3,30})$/),q=(t.match(/(restaurantes?|bares?|hoteles?|farmacias?|gasolineras?|cafeterias?|pizzerias?|heladerias?)/)||['sitios'])[0];
+  return {r:'Buscar sitios no lo hago yo: no tengo mapas ni reseñas, y no quiero inventarme un restaurante. Abre Google Maps o Apple Maps y busca «'+q+(lg?' en '+lg[1]:' cerca de mí')+'». Si me dices qué te apetece (carne, pescado, barato, con terraza), te ayudo a decidir entre lo que salga.',e:'curiosa'}}
+ if(/^(y )?(algo|otro|uno|otra cosa) (mas )?(gracioso|divertido|chiste|bueno)|^otro (mas|chiste)|^mas gracioso|^(venga )?otro$/.test(t)&&(HIST.length>1||ULT_CH.chiste!==undefined)){var J=JOKES[LG()]||JOKES.es,i;do{i=Math.floor(Math.random()*J.length)}while(J.length>1&&i===ULT_CH.chiste);ULT_CH.chiste=i;return {r:J[i],e:'riendo'}}
+ return null}
+function neg2(t){return /\b(mal|fatal|cansad[oa]|regular|asi asi)\b/.test(t)}
+function conInterrog(x){x=String(x||'').trim();if(!x||/¿/.test(x))return x;
+ var fr=x.split(/(?<=[.!?])\s+/),pr=/^(que|como|cuando|donde|cual|cuales|cuanto|cuanta|cuantos|cuantas|quien|quienes|por que|para que|puedes|podrias|sabes|conoces|tienes|hay|eres|estas|vas|has|ha|es|son|se puede|me puedes|y tu|y si)\b/;
+ return fr.map(function(f){var n=norm(f).replace(/^[¡!.\s]+/,'');if(/\?$/.test(f)||(pr.test(n)&&!/[.!]$/.test(f)&&f.length<140))return '¿'+f.replace(/^\s*/,'').replace(/\?*$/,'')+'?';return f}).join(' ')}
+function emoFiltro(raw,reply,emo){var t=norm(raw||'');
+ if(/chiste|broma|gracios|divertid|hazme reir|algo mas gracioso|otro chiste/.test(t)&&/triste|llorando|cansada|pensando|reposo/.test(emo||''))return 'riendo';
+ if(emo==='triste'&&!/triste|mal|fatal|agobi|llor|pena|cansad|perd|murio|enferm/.test(t+' '+norm(reply||'')))return 'hablando';
+ return emo}
 function reply(raw,reint){
  if(!reint){clearTimeout(rt);rtN=0;turnoNuevo(raw)}
  if(!reint&&ordenPausa(raw))return;
  var t=norm(raw).replace(/[¿?¡!.,]/g,'').trim();
  if(!t)return followUp();
+ if(!reint)histPush(t);
  var sg=seguimiento(t);
  if(sg&&sg.r){traza(raw,'contexto');info('🐴 Mini Pony · sigo el hilo');setEmo('curiosa');setTimeout(function(){say(sg.r,'curiosa',followUp)},300);return}
  if(sg&&sg.tiempo&&!PRIV.local&&(!window.CONECTORES||CONECTORES.activo('tiempo'))){traza(raw,'contexto-tiempo');info('🐴 Mini Pony · mirando…'+tonoTxt());setEmo('pensando');status('Pensando…');tiempo(sg.tiempo).then(function(x){usarHerr(raw,x)});return}
+ var ch=charla(t,raw);if(ch){traza(raw,'charla');info('🐴 Mini Pony · charla, sin gastar nada');setEmo(ch.e||'curiosa');setTimeout(function(){say(ch.r,ch.e||'curiosa',followUp)},350);return}
  var ea=estadoRespuesta(t);if(ea){marcaTema(t);traza(raw,'regla-ajustes');info('🐴 Mini Pony · mis ajustes, sin gastar nada');setEmo('pensando');setTimeout(function(){say(ea,'curiosa',followUp)},350);return}
  var cz=window.CONECTORES&&CONECTORES.buscar(raw,ctxConector(raw));   // conectores: moneda, festivos, noticias, calendario… (ver src/web/conectores.js)
  if(cz){traza(raw,'conector');info('🐴 Mini Pony · mirando…'+tonoTxt());setEmo('pensando');status('Pensando…');cz.then(function(x){usarHerr(raw,x)});return}
@@ -757,7 +793,7 @@ function reply(raw,reint){
   if(d.energia)ene(d.energia);
   if(d.local){privAplicar(d.privado||PRIV);info('🔒 Modo privado · Mini Pony, aquí mismo'+(PRIV.sin_memoria?' · sin memoria':'')+tonoTxt());return scripted(raw)}
   if(d.reply&&d.modelo!=='minipony'&&d.energia&&d.energia.pct!==null&&d.energia.pct<=15&&d.energia.pct>0&&avisoEne()){d.reply+=' Por cierto, me queda poca energía por hoy: pronto pasaré a modo Mini Pony.'}
-  if(d.reply){var tq=tonoTxt();ULT_CEREBRO=d.modelo==='minipony'?'Mini Pony':(({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'})[d.modelo]||d.modelo);if(d.modelo==='minipony'){info(d.local_mem?'🐴 Mini Pony · leyendo tu memoria aquí mismo (no se envía a nadie)':'🐴 Mini Pony · orden de memoria, sin gastar nada')}else{modoMini(false);info('🧠 '+({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'}[d.modelo]||d.modelo)+(d.otra?' · hablas con otra persona: no uso tus recuerdos'+(NOMBRE?' de '+NOMBRE:''):(d.recuerdos?' · usó '+d.recuerdos+' recuerdo'+(d.recuerdos>1?'s':'')+' tuyo'+(d.recuerdos>1?'s':''):' · sin recuerdos'))+(d.apunto?' · 📝 apuntado en «Lo que sé de ti»':'')+tq)}var sl=d.emotion==='dormida';say(d.reply,sl?'cansada':d.emotion,function(){if(sl){goDormir()}else followUp()});return}
+  if(d.reply){var tq=tonoTxt();ULT_CEREBRO=d.modelo==='minipony'?'Mini Pony':(({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'})[d.modelo]||d.modelo);if(d.modelo==='minipony'){info(d.local_mem?'🐴 Mini Pony · leyendo tu memoria aquí mismo (no se envía a nadie)':'🐴 Mini Pony · orden de memoria, sin gastar nada')}else{modoMini(false);info('🧠 '+({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'}[d.modelo]||d.modelo)+(d.otra?' · hablas con otra persona: no uso tus recuerdos'+(NOMBRE?' de '+NOMBRE:''):(d.recuerdos?' · usó '+d.recuerdos+' recuerdo'+(d.recuerdos>1?'s':'')+' tuyo'+(d.recuerdos>1?'s':''):' · sin recuerdos'))+(d.apunto?' · 📝 apuntado en «Lo que sé de ti»':'')+tq)}var sl=d.emotion==='dormida';say(d.reply,sl?'cansada':emoFiltro(raw,d.reply,d.emotion),function(){if(sl){goDormir()}else followUp()});return}
   if(d.error){modoMini(true,d.vuelve);if(d.error!=='sin_claves')diag('Cerebro sin respuesta ('+(d.motivo||d.error)+'): '+((d.detalle||[]).join(' · ')||'?'),1);return sinCerebro(raw,d)}
   scripted(raw)}).catch(function(er){clearTimeout(to);var lento=er&&er.name==='AbortError';
   if(REMOTO&&!lento&&!/HTTP/.test((er&&er.message)||''))CAIDO=Date.now()+60000;
@@ -829,7 +865,7 @@ function tiempo(raw){var t=limpia(raw),c=ciudadDe(t),manana=(/\bmanana\b/.test(t
  .catch(function(e){return {r:e&&e.message==='ciudad'?L('No encuentro esa ciudad. Prueba con otro nombre.','No trobo aquesta ciutat. Prova amb un altre nom.','I can\'t find that city. Try another name.'):L('No he podido mirar el tiempo ahora (no llego a internet).','Ara no he pogut mirar el temps (no arribo a internet).','I couldn\'t check the weather right now (no internet).'),e:'curiosa'}})}
 // --- Wikipedia: para «qué es / quién es / háblame de…» cuando no hay cerebro grande ---
 var SABER_RE=/^(?:(?:y|oye|mia|dime|sabes|tu sabes|i|ei|digues|and|hey|tell me)\s+)*(?:(?:que|quien|quienes|qui) (?:es|era|fue|son|eran|fueron|va ser|eren) |(?:hablame|cuentame(?: algo)?|que sabes|parla'?m|explica'?m(?: alguna cosa)?|que saps) (?:de|sobre) |(?:what|who) (?:is|was|are|were) (?:a |an |the )?|tell me about )(.{2,60})$/;
-function saberDe(raw){var t=limpia(raw),m=t.match(SABER_RE);if(!m)return null;var x=m[1].trim();
+function saberDe(raw){var t=limpia(raw).replace(/^(?:(?:pero|oye|mia|y|ya|entonces)\s+)*(?:deberias saber|deberias conocer|sabes|sabrias|conoces|conocias|dime|me puedes decir|podrias decirme|puedes decirme)\s+(?=quien|que|cual)/,''),m=t.match(SABER_RE)||t.match(/^(?:(?:pero|oye|mia|y)\s+)*(?:conoces?|conocias|conoceras) (?:a |al )?(.{2,60})$/);if(!m)return null;var x=m[1].trim();
  if(/^(tu|eso|esto|aquello|yo|mia|lo que|que|mi |mis |el mio|la mia)\b/.test(x)||(NOMBRE&&x===norm(NOMBRE)))return null;return x}
 function wiki(tema){var l=$('lang').value.slice(0,2),dom=(l==='ca'||l==='en'?l:'es')+'.wikipedia.org';
  return fetchT('https://'+dom+'/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch='+encodeURIComponent(tema),7000).then(function(r){return r.json()}).then(function(d){
@@ -901,6 +937,8 @@ function ayudaSin(d){var v=d.vuelve||ULT_VUELVE,hasta=v?'hasta las '+v:'un rato'
   'Esa se me escapa por ahora. Si es de alguien o algo concreto, prueba «¿quién es…?» y lo busco en Wikipedia; si no, la retomamos '+(v?'a las '+v:'cuando vuelva el cerebro grande')+'.',
   'Sin cerebro grande no me atrevo a inventarme la respuesta, que luego me pillas. Dime qué necesitas hacer y te digo si hay otra manera: a lo mejor es un cálculo, una fecha o un recordatorio.',
   'Esa se queda para cuando vuelva el cerebro grande. Mientras, si me das los datos justos (cantidad, ciudad, idioma, hora), lo de mi lista lo resuelvo yo.'];
+ var lib=['Esa me pilla sin el cerebro grande y no quiero inventármela. Pero dime, ¿tú qué opinas? Escuchar sí sé.','Me encantaría darte una respuesta redonda, pero ahora voy con lo básico. Cuéntame más, que escuchar se me da bien.','Eso lo dejo para cuando vuelva mi parte lista'+(v?' (a las '+v+')':'')+'. Mientras, ¿te cuento un chiste o seguimos con lo tuyo?','Vale, te sigo. Yo sola no opino de eso con fundamento, pero sí te escucho: ¿qué es lo que más te ronda la cabeza?','Me has pillado con el cerebro grande de siesta. ¿Me lo cuentas con otras palabras, o prefieres que hablemos de ti?'];
+ if(brainWarned&&Math.random()<0.7)return L(elige(lib,'lib'),'Ara mateix vaig amb el bàsic. Explica\'m més, que escoltar se\'m dona bé.','I\'m on basics right now. Tell me more, I\'m good at listening.');
  var n;do{n=Math.floor(Math.random()*es.length)}while(n===FALLO_I);if(!brainWarned)n=0;FALLO_I=n;
  return L(es[n],'Això necessita el cervell gran. Explica-m\'ho amb una frase més curta, o prova\'m amb l\'hora, comptes, el temps o la moneda; també pots connectar el teu cervell a Configuració.','That needs the big brain. Try a shorter, more specific sentence, ask me something from my list (time, sums, weather, currency), or connect your own brain in Settings.')}
 function sinCerebroFrase(raw,d){d=d||{};
@@ -1043,7 +1081,7 @@ function pony(raw,tono){
    else if(/llueve|lloviendo|lluvia|tormenta|plou|pluja|rain/.test(t)&&!preg)r=L('Pues día de quedarse en casa conmigo. Planazo.','Doncs dia de quedar-se a casa amb mi. Quin pla!','Perfect day to stay in with me, then.');
    else if(navigator.onLine){r=L('Ahora mismo no consigo mirar el tiempo desde aquí. Dime tu ciudad, por ejemplo «el tiempo en Girona». Y si no, asómate a la ventana y me lo cuentas.','Ara mateix no aconsegueixo mirar el temps. Digue\'m la ciutat, per exemple «el temps a Girona».','I can\'t check the weather right now. Tell me your city, e.g. «weather in Girona».');e='curiosa'}
    else{r=L('Sin internet no puedo mirar el tiempo. Asómate a la ventana y me lo cuentas.','Sense internet no puc mirar el temps. Treu el cap per la finestra i m\'ho expliques.','Without internet I can\'t check the weather. Look out the window and tell me.');e='curiosa'}break;
-  case 'tuestado':r=L(['Bien, aquí contigo. ¿Y tú, qué tal?','Pues contenta de que me hables. ¿Tú cómo vas?','Aquí, despierta y con ganas de charla. ¿Y tú?'][h%3],['Bé, aquí amb tu. I tu, què tal?','Contenta que em parlis. I tu, com vas?'][h%2],['Good, here with you. How about you?','Happy you\'re talking to me. How are you doing?'][h%2]);e='contenta';break;
+  case 'tuestado':r=L(['Bien, aquí contigo. ¿Y tú, qué tal?','Pues contenta de que me hables. ¿Tú cómo vas?','Aquí, despierta y con ganas de charla. ¿Y tú?'][h%3],['Bé, aquí amb tu. I tu, què tal?','Contenta que em parlis. I tu, com vas?'][h%2],['Good, here with you. How about you?','Happy you\'re talking to me. How are you doing?'][h%2]);e='contenta';PEND_TU=Date.now();break;
   case 'yo_mal':r=/cansad|agotad|reventad|polvo|quemad|sueno|esgotat|tired|exhausted/.test(t)?(h>=21||h<6?L('Normal, son las '+ht+'. Deberías descansar. Mañana lo ves todo mejor.','Normal, són les '+ht+'. Hauries de descansar. Demà ho veuràs tot millor.','No wonder, it\'s '+ht+'. You should rest. Things will look better tomorrow.'):L('Pues para un momento. Respira, bebe agua, y luego seguimos.','Doncs para un moment. Respira, beu aigua i després seguim.','Then take a break. Breathe, drink some water, and we\'ll carry on later.')):/aburrid|avorrit|bored/.test(t)?L('¿Aburrido conmigo aquí? Pregúntame algo o te cuento un chiste.','Avorrit amb mi aquí? Pregunta\'m alguna cosa o t\'explico un acudit.','Bored, with me here? Ask me something or I\'ll tell you a joke.'):/enferm|duele|malo|malalt|sick|unwell/.test(t)?L('Vaya. Cuídate, y si no mejora, al médico, ¿eh?','Vaja. Cuida\'t, i si no millora, al metge, eh?','Oh no. Look after yourself, and if it doesn\'t get better, see a doctor, okay?'):L('Ey. Aquí estoy. Cuéntame qué ha pasado, sin prisa.','Ei. Aquí estic. Explica\'m què ha passat, sense pressa.','Hey. I\'m here. Tell me what happened, no rush.');e='triste';break;
   case 'yo_bien':r=L('¡Qué bien! Me alegro mucho. ¿Qué ha pasado?','Que bé! M\'alegro molt. Què ha passat?','That\'s great! I\'m so glad. What happened?');e='contenta';break;
   case 'despedida':r=h>=21||h<6?L('Buenas noches'+C()+'. Descansa, yo me quedo vigilando.','Bona nit'+C()+'. Descansa, jo em quedo vigilant.','Good night'+C()+'. Rest well, I\'ll keep watch.'):L('Hasta luego. Aquí estaré cuando vuelvas.','Fins després. Aquí seré quan tornis.','See you later. I\'ll be here when you\'re back.');e='cansada';sleep=true;break;
@@ -1301,7 +1339,7 @@ function turnoNuevo(raw){var h=$('hist');if(!TURNO)TURNO={me:'',mia:[]};
  if(TURNO.me)h.appendChild(burbuja('yo',TURNO.me));
  TURNO.mia.forEach(function(t){h.appendChild(burbuja('ella',t))});
  while(h.children.length>400)h.removeChild(h.firstChild);
- TURNO={me:String(raw||'').trim(),mia:[]};$('mia').textContent='';PEGADO=true;bajar()}
+ TURNO={me:conInterrog(String(raw||'').trim()),mia:[]};$('mia').textContent='';PEGADO=true;bajar()}
 function alFondo(){var e=$('subs');return e.scrollHeight-e.scrollTop-e.clientHeight<40}
 function bajar(){var e=$('subs');e.scrollTop=e.scrollHeight;$('abajo').classList.remove('on')}
 $('subs').addEventListener('scroll',function(){PEGADO=alFondo();$('abajo').classList.toggle('on',!PEGADO)},{passive:true});
