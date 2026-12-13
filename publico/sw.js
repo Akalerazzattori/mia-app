@@ -1,5 +1,5 @@
-// M.I.A.: guarda la app en este aparato (abre sin internet). Versión v103. Nunca guarda /api ni /admin.
-const C='mia-web-f36730fa6b',F=["./", "index.html", "manifest.webmanifest", "icono.png", "version.txt", "ajustes.html", "entrar.html", "terminos.html", "privacidad.html", "cookies.html", "creditos.html", "memoria.js", "conexiones.js", "pony.js", "importar.js", "cuenta.js", "acceso.js", "conectores.js", "voz_piper.js", "mia_web.js", "pagina_index_1.js", "pagina_index_2.js", "pagina_ajustes_1.js", "pagina_entrar_1.js"];
+// M.I.A.: guarda la app en este aparato (abre sin internet). Versión v104. Nunca guarda /api ni /admin.
+const C='mia-web-69410a5ae6',F=["./", "index.html", "manifest.webmanifest", "icono.png", "version.txt", "ajustes.html", "entrar.html", "terminos.html", "privacidad.html", "cookies.html", "creditos.html", "memoria.js", "conexiones.js", "pony.js", "importar.js", "cuenta.js", "acceso.js", "conectores.js", "voz_piper.js", "mia_web.js", "pagina_index_1.js", "pagina_index_2.js", "pagina_ajustes_1.js", "pagina_entrar_1.js"];
 // se guarda una copia limpia (sin redirecciones: Cloudflare quita el «.html» y Safari no acepta respuestas redirigidas)
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(f=>fetch(f,{cache:'reload'}).then(r=>{if(!r.ok)throw new Error(f);
  return (r.redirected?r.blob().then(b=>new Response(b,{status:200,headers:{'Content-Type':r.headers.get('Content-Type')||'text/html'}})):Promise.resolve(r)).then(x=>c.put(f,x))})))));self.skipWaiting()});
