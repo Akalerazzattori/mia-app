@@ -52,14 +52,16 @@ var CUENTA = (function () {
   function entrar(email, pass, robot) { return derivar(email, pass).then(function (cl) { return api('/api/entrar', { email: cl.email, clave: cl.acceso, robot: robot || undefined }).then(function (d) { return empezar(d, cl); }); }); }
   function emailDe(cred) { try { var p = String(cred).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(atob(p)))).email || ''; } catch (e) { return ''; } }
   // Google: entrar, crear la cuenta, o (con «nueva») recuperar / poner contraseña
+  // «clave»: la contraseña de una cuenta que se creó con correo y que se une a Google por primera vez (el servidor la pide: así nadie
+  // puede crear una cuenta con el correo de otra persona y quedarse dentro cuando esa persona entre con Google)
   function google(cred, op) {
     op = op || {};
-    var pc = op.nueva ? derivar(emailDe(cred), op.nueva) : Promise.resolve(null);
+    var pass = op.nueva || op.clave, pc = pass ? derivar(emailDe(cred), pass) : Promise.resolve(null);
     return pc.then(function (cl) {
-      return api('/api/google', { credential: cred, acepto: !!op.acepto, nueva: cl ? cl.acceso : undefined }).then(function (d) {
+      return api('/api/google', { credential: cred, acepto: !!op.acepto, nueva: cl && op.nueva ? cl.acceso : undefined, clave: cl && !op.nueva ? cl.acceso : undefined }).then(function (d) {
         var prestada = !cl && d.tieneClave;   // cuenta con contraseña: en este aparato las claves de cerebros no se pueden abrir
         return empezar(d, cl || { cifra: d.llave }, prestada).then(function (x) {
-          if (cl) marcar('kv', 'conex_cifradas');   // contraseña nueva: se vuelven a subir las claves con la llave nueva
+          if (cl && op.nueva) marcar('kv', 'conex_cifradas');   // contraseña nueva: se vuelven a subir las claves con la llave nueva
           if (d.nueva_cuenta && d.nombre && window.PONY && PONY.ponerNombre(d.nombre)) marcar('kv', 'perfil');
           return x; }); }); });
   }

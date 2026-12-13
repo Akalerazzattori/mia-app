@@ -26,6 +26,24 @@
   "ai": {
     "binding": "AI"
   },
+  "ratelimits": [
+    {
+      "name": "LIMITE_VISITAS",
+      "namespace_id": "4101",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    },
+    {
+      "name": "LIMITE_PUBLICO",
+      "namespace_id": "4102",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    }
+  ],
   "observability": {
     "enabled": true
   },

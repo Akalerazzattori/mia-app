@@ -1,0 +1,6 @@
+/* chivato: si algo falla, se ve en pantalla (para arreglarlo sin ordenador). No envía nada a ningún sitio. */
+(function(){var n=0;function ver(t){if(++n>3)return;var d=document.getElementById('chivato');if(!d){d=document.createElement('div');d.id='chivato';
+d.style.cssText='position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 40px);z-index:99999;background:#3a1418;color:#ffd0d0;border:1px solid #ff8a8a;border-radius:10px;padding:8px 10px;font:12px/1.35 system-ui,sans-serif;pointer-events:auto';
+d.onclick=function(){d.remove()};(document.body||document.documentElement).appendChild(d)}d.textContent=(d.textContent?d.textContent+' · ':'⚠ Error (haz captura y pásasela a Claude; toca para cerrar): ')+t}
+window.addEventListener('error',function(e){if(e&&e.message)ver(e.message+' ['+String(e.filename||'').split('/').pop()+':'+(e.lineno||0)+']')});
+window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;if(r&&/NotAllowed|AbortError|play\(\)|interrupted/i.test((r.name||'')+' '+(r.message||'')))return;ver('promesa: '+((r&&r.message)||r))});})();

@@ -3,7 +3,8 @@
      y aquí se guarda solo un resumen con sal (SHA-256). Sesión en cookie HttpOnly (ningún script la puede leer).
    - Memoria: cada cuenta guarda sus datos (kv) y sus conversaciones (convs, una fila por conversación) para que
      el móvil y el ordenador tengan lo mismo. Las claves de los cerebros de cada usuario llegan ya CIFRADAS por su
-     aparato con su contraseña: ni el administrador puede leerlas.
+     aparato con su contraseña: ni el administrador puede leerlas. OJO: en las cuentas que entran SOLO con Google no hay
+     contraseña, así que su llave de cifrado se guarda aquí (usuarios.llave): esas sí están al alcance de quien controle el servidor.
    - Cerebro de prueba: Gemma 4 en Workers AI, con tope por persona y tope total al día.
    - Panel de administrador en /admin: entra con ADMIN_KEY (Secret de Cloudflare, lo pone Marc; nunca en el código).
    Límites del plan gratis: 10 ms de CPU por petición, 100.000 filas escritas y 5 millones leídas al día. */
@@ -14,6 +15,7 @@ const DIA_SEG = 86400;
 const SES_USUARIO = 30 * DIA_SEG, SES_ADMIN = 8 * 3600;
 const CK_USUARIO = '__Host-mia', CK_ADMIN = '__Host-mia_adm';
 const AJUSTES_DEF = { prueba_dia: '15', plus_dia: '150', tope_global: '150', registro: '1' };
+const CONVS_MAX = 3000, BYTES_MAX = 200 * 1024 * 1024;   // por cuenta: conversaciones guardadas y tamaño total (S7)
 const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad|conectores|conex_nombres)$/;
 
 const ESQUEMA = [
@@ -37,7 +39,8 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS voz_acceso(id TEXT NOT NULL, email TEXT NOT NULL, PRIMARY KEY(id, email))`
 ];
 // columnas añadidas después (una base ya creada no las tiene): se añaden una vez; si ya existen, falla y se ignora
-const COLUMNAS_NUEVAS = ['ALTER TABLE usuarios ADD COLUMN google TEXT', 'ALTER TABLE usuarios ADD COLUMN llave TEXT'];
+const COLUMNAS_NUEVAS = ['ALTER TABLE usuarios ADD COLUMN google TEXT', 'ALTER TABLE usuarios ADD COLUMN llave TEXT',
+  'ALTER TABLE usuarios ADD COLUMN peso INTEGER', 'ALTER TABLE usuarios ADD COLUMN nconvs INTEGER'];   // peso/nconvs: tope por cuenta (S7)
 let preparado = null;
 function preparar(env) {
   if (!preparado) preparado = env.DB.batch(ESQUEMA.map((s) => env.DB.prepare(s)))
@@ -106,7 +109,33 @@ async function quienEs(env, req) {
   if (!u.visto || ahora() - u.visto > 3600) await env.DB.prepare('UPDATE usuarios SET visto = ? WHERE id = ?').bind(ahora(), u.id).run();
   return u;
 }
+/* Seguridad (S3): si Marc pone Cloudflare Access delante del panel, Cloudflare manda en cada petición un «pase» firmado
+   (cabecera Cf-Access-Jwt-Assertion). Con ACCESS_EQUIPO (p. ej. «miequipo», de miequipo.cloudflareaccess.com) y ACCESS_AUD
+   (la «Application Audience (AUD) Tag» de la aplicación de Access) puestos en Cloudflare, el panel EXIGE ese pase además de la clave:
+   aunque alguien robe ADMIN_KEY, sin entrar con el correo de Marc no pasa. Si no están puestos, funciona como antes (solo clave). */
+const accessActivo = (env) => !!(env.ACCESS_EQUIPO && env.ACCESS_AUD);
+let LLAVES_A = { t: 0, keys: [] };
+async function paseAccess(env, req) {
+  if (!accessActivo(env)) return true;
+  const jwt = String(req.headers.get('Cf-Access-Jwt-Assertion') || ''), partes = jwt.split('.');
+  if (partes.length !== 3 || jwt.length > 8192) return false;
+  try {
+    const cab = JSON.parse(new TextDecoder().decode(b64url(partes[0]))), dat = JSON.parse(new TextDecoder().decode(b64url(partes[1])));
+    if (cab.alg !== 'RS256') return false;
+    const equipo = String(env.ACCESS_EQUIPO).replace(/^https?:\/\//, '').replace(/\.cloudflareaccess\.com.*$/, '');
+    if (!/^[a-z0-9-]{1,63}$/i.test(equipo)) return false;
+    const emisor = 'https://' + equipo + '.cloudflareaccess.com';
+    if (!LLAVES_A.keys.length || Date.now() - LLAVES_A.t > 3600_000 || !LLAVES_A.keys.some((k) => k.kid === cab.kid))
+      LLAVES_A = { t: Date.now(), keys: (await (await fetch(prueba(env, 'ACCESS_CERTS_URL') || emisor + '/cdn-cgi/access/certs')).json()).keys || [] };
+    const jwk = LLAVES_A.keys.find((k) => k.kid === cab.kid); if (!jwk) return false;
+    const llave = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', llave, b64url(partes[2]), enc.encode(partes[0] + '.' + partes[1])))) return false;
+    const aud = Array.isArray(dat.aud) ? dat.aud : [dat.aud], t = ahora();
+    return dat.iss === emisor && aud.includes(String(env.ACCESS_AUD)) && dat.exp > t && !(dat.nbf > t + 60);
+  } catch (e) { return false; }
+}
 async function esAdmin(env, req) {
+  if (!(await paseAccess(env, req))) return false;
   const tok = galletas(req)[CK_ADMIN];
   if (!tok || !/^[0-9a-f]{64}$/.test(tok) || !env.ADMIN_KEY) return false;
   return !!(await env.DB.prepare('SELECT 1 AS si FROM adm_ses WHERE h = ? AND exp > ?').bind(await sha(tok), ahora()).first());
@@ -158,7 +187,7 @@ async function carneGoogle(env, cred) {
   if (!ok || !['accounts.google.com', 'https://accounts.google.com'].includes(dat.iss) || dat.aud !== env.GOOGLE_CLIENT_ID
     || !(dat.exp > t) || !(dat.iat < t + 300) || t - dat.iat > 900 || !dat.sub || !dat.email || dat.email_verified !== true)
     throw errG('Google no ha confirmado tu cuenta. Inténtalo otra vez.', 401);
-  return { sub: String(dat.sub), email: String(dat.email).toLowerCase(), nombre: String(dat.given_name || dat.name || '').replace(/[<>"]/g, '').slice(0, 40) };
+  return { sub: String(dat.sub), email: String(dat.email).toLowerCase(), nonce: String(dat.nonce || ''), nombre: String(dat.given_name || dat.name || '').replace(/[<>"]/g, '').slice(0, 40) };
 }
 const llaveNueva = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
 
@@ -186,7 +215,10 @@ async function registro(env, req) {
 async function entrar(env, req) {
   const d = await leerJSON(req, 5000), ip = ipDe(req);
   const email = String(d.email || '').trim().toLowerCase(), clave = String(d.clave || '');
-  if (await frenado(env, 'ent:' + ip, 10, 900) || await frenado(env, 'ent:' + email, 10, 900)) return json({ error: 'Demasiados intentos. Espera 15 minutos.' }, 429);
+  // Seguridad (S6): el tope POR CORREO ya no deja fuera a su dueño: con «no soy un robot» activado, pasado el tope se pide la casilla
+  // (cada intento cuesta resolverla) en vez de cerrar la cuenta 15 minutos. El tope por IP sigue siendo duro.
+  if (await frenado(env, 'ent:' + ip, 10, 900) || (!robotActivo(env) && await frenado(env, 'ent:' + email, 10, 900))) return json({ error: 'Demasiados intentos. Espera 15 minutos.' }, 429);
+  if (robotActivo(env) && await frenado(env, 'ent:' + email, 100, 3600)) return json({ error: 'Demasiados intentos con esta cuenta. Espera una hora o recupera la contraseña con Google.' }, 429);
   // tras 3 fallos seguidos, «no soy un robot» (si está activado)
   if (robotActivo(env) && (await frenado(env, 'ent:' + ip, 3, 900) || await frenado(env, 'ent:' + email, 3, 900)) && !(await noEsRobot(env, d.robot, ip)))
     return json({ error: 'Confirma que no eres un robot y vuelve a pulsar.', robot: 1 }, 428);
@@ -234,6 +266,19 @@ async function conGoogle(env, req) {
   }
   if (u.bloqueado) return json({ error: 'Esta cuenta está bloqueada. Escribe al soporte de M.I.A.' }, 403);
   if (u.google && u.google !== g.sub) return json({ error: 'Esta cuenta de M.I.A. está unida a otra cuenta de Google.' }, 409);
+  /* Seguridad (S1): crear una cuenta con correo y contraseña NO demuestra que el correo sea tuyo. Si alguien la creó con el correo
+     de otra persona y esa persona entra luego con Google, unirlas sin más dejaría dentro la contraseña del intruso.
+     Por eso, para unir Google a una cuenta con contraseña hay que dar ESA contraseña (o poner una nueva con «nueva»,
+     que borra la vieja, cierra todas las sesiones y borra las claves de cerebros). */
+  if (!u.google && u.hash && !nueva) {
+    const clave = String(d.clave || '');
+    if (!clave) return json({ error: 'Ya hay una cuenta de M.I.A. con ' + g.email + ' creada con contraseña. Escribe esa contraseña para unirla a Google (solo esta vez).', unir: 1 }, 409);
+    if (await frenado(env, 'ent:' + ip, 10, 900) || await frenado(env, 'ent:' + g.email, 10, 900)) return json({ error: 'Demasiados intentos. Espera 15 minutos.' }, 429);
+    if (!/^[0-9a-f]{64}$/.test(clave) || !(await iguales(await sha(u.sal + clave), u.hash))) {
+      await apuntarIntento(env, 'ent:' + ip); await apuntarIntento(env, 'ent:' + g.email);
+      return json({ error: 'Esa no es la contraseña de la cuenta.', unir: 1 }, 401);
+    }
+  }
   const ps = [];
   if (!u.google) ps.push(env.DB.prepare('UPDATE usuarios SET google = ? WHERE id = ?').bind(g.sub, u.id));   // correo verificado por Google: se unen
   if (!u.llave) { u.llave = llaveNueva(); ps.push(env.DB.prepare('UPDATE usuarios SET llave = ? WHERE id = ?').bind(u.llave, u.id)); }
@@ -268,7 +313,7 @@ async function borrarCuenta(env, req, u) {
 }
 
 async function borrarMemoria(env, u) {
-  await env.DB.batch([env.DB.prepare('DELETE FROM convs WHERE uid = ?').bind(u.id),
+  await env.DB.batch([env.DB.prepare('DELETE FROM convs WHERE uid = ?').bind(u.id), env.DB.prepare('UPDATE usuarios SET peso = 0, nconvs = 0 WHERE id = ?').bind(u.id),
     env.DB.prepare("DELETE FROM kv WHERE uid = ? AND k <> 'conex_cifradas'").bind(u.id)]);
   return json({ ok: 1 });
 }
@@ -281,6 +326,28 @@ async function subir(env, req, u) {
   const kv = (Array.isArray(d.kv) ? d.kv : []).filter((x) => x && KV_PERMITIDAS.test(String(x.k))).slice(0, 50);
   const convs = (Array.isArray(d.convs) ? d.convs : []).filter((x) => x && typeof x.datos === 'string' && x.conv && !/^priv-/.test(x.conv)).slice(0, 50);
   if (!kv.length && !convs.length) return json({ ok: 1, rev: null });
+  // Seguridad (S7): tope de lo que una cuenta puede guardar (si no, una sola cuenta podría llenar los 5 GB gratis de la base de datos).
+  // Se lleva la cuenta en usuarios.peso (bytes) y usuarios.nconvs, así no hay que releer todas las conversaciones en cada subida.
+  // Lo que no entra se queda en el aparato (no se pierde) y se responde «lleno» para que la app lo pueda avisar.
+  let nuevasFuera = 0, peso = 0, nconvs = 0;
+  if (convs.length) {
+    const yo = await env.DB.prepare('SELECT peso, nconvs FROM usuarios WHERE id = ?').bind(u.id).first();
+    if (yo.peso === null || yo.peso === undefined || yo.nconvs === null || yo.nconvs === undefined) {   // cuentas de antes: se calcula una vez
+      const g = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(length(datos)), 0) AS b FROM convs WHERE uid = ?').bind(u.id).first();
+      peso = g.b; nconvs = g.n;
+    } else { peso = yo.peso; nconvs = yo.nconvs; }
+    const nombres = convs.map((x) => String(x.conv).slice(0, 200));
+    const ya = new Map((await env.DB.prepare(`SELECT conv, length(datos) AS b FROM convs WHERE uid = ? AND conv IN (${nombres.map(() => '?').join(',')})`)
+      .bind(u.id, ...nombres).all()).results.map((x) => [x.conv, x.b]));
+    const antes = convs.length;
+    for (let i = 0; i < convs.length; i++) {
+      const x = convs[i], nombre = nombres[i], nuevo = !ya.has(nombre), delta = x.datos.length - (ya.get(nombre) || 0);
+      if (x.datos.length > 1_800_000 || (nuevo && nconvs + 1 > CONVS_MAX) || (delta > 0 && peso + delta > BYTES_MAX)) { convs.splice(i, 1); nombres.splice(i, 1); i--; continue; }
+      peso += delta; nconvs += nuevo ? 1 : 0; ya.set(nombre, x.datos.length);
+    }
+    nuevasFuera = antes - convs.length;
+    if (!kv.length && !convs.length) return json({ ok: 1, rev: null, lleno: nuevasFuera });
+  }
   const r = await env.DB.prepare('UPDATE usuarios SET rev = rev + 1 WHERE id = ? RETURNING rev').bind(u.id).first();
   const rev = r.rev, ps = [];
   kv.forEach((x) => {
@@ -290,12 +357,12 @@ async function subir(env, req, u) {
       .bind(u.id, String(x.k), v, Number(x.t) || Date.now(), rev));
   });
   convs.forEach((x) => {
-    if (x.datos.length > 1_800_000) return;
     ps.push(env.DB.prepare('INSERT INTO convs(uid, conv, fuente, datos, n, ts, rev) VALUES(?, ?, ?, ?, ?, ?, ?) ON CONFLICT(uid, conv) DO UPDATE SET fuente = excluded.fuente, datos = excluded.datos, n = excluded.n, ts = excluded.ts, rev = excluded.rev')
       .bind(u.id, String(x.conv).slice(0, 200), String(x.fuente || '').slice(0, 30), x.datos, Number(x.n) || 0, Number(x.ts) || 0, rev));
   });
+  if (convs.length) ps.push(env.DB.prepare('UPDATE usuarios SET peso = ?, nconvs = ? WHERE id = ?').bind(Math.max(0, peso), Math.max(0, nconvs), u.id));
   for (let i = 0; i < ps.length; i += 50) await env.DB.batch(ps.slice(i, i + 50));
-  return json({ ok: 1, rev });
+  return json({ ok: 1, rev, ...(nuevasFuera ? { lleno: nuevasFuera } : {}) });
 }
 async function bajar(env, url, u) {
   const desde = Math.max(0, parseInt(url.searchParams.get('desde') || '0', 10) || 0);
@@ -372,16 +439,25 @@ async function cupoWeb(env, u) {
   if ((f?.n || 0) >= WEB_TOPE) return false;
   await env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, 1) ON CONFLICT(uid, dia) DO UPDATE SET n = n + 1').bind(k, dia).run(); return true;
 }
-async function traer(url, ms, max) {
+async function traer(url, ms, max, comprobar) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
   try {
-    const r = await fetch(url, { signal: c.signal, redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MIA-asistente/1.0)', 'Accept-Language': 'es-ES,es;q=0.9,ca;q=0.8,en;q=0.5' } });
+    // las redirecciones se siguen a mano (máx. 5) y CADA salto tiene que ser una dirección pública (si se pasa «comprobar»)
+    let r, dir = url;
+    for (let saltos = 0; ; saltos++) {
+      r = await fetch(dir, { signal: c.signal, redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MIA-asistente/1.0)', 'Accept-Language': 'es-ES,es;q=0.9,ca;q=0.8,en;q=0.5' } });
+      if (r.status < 300 || r.status > 399 || !r.headers.get('location')) break;
+      if (saltos >= 5) return { st: 508, txt: '' };
+      let sig; try { sig = new URL(r.headers.get('location'), dir).toString(); } catch (e) { return { st: 502, txt: '' }; }
+      if (comprobar && !comprobar(sig)) return { st: 400, txt: '', fuera: 1 };
+      dir = sig;
+    }
     if (!r.ok) return { st: r.status, txt: '' };
     const tipo = r.headers.get('content-type') || ''; if (!/text\/html|text\/plain|application\/xhtml/.test(tipo)) return { st: 415, txt: '' };
     const rd = r.body.getReader(); let n = 0, partes = [];
     while (true) { const { done, value } = await rd.read(); if (done) break; n += value.length; partes.push(value); if (n > max) { try { rd.cancel(); } catch (e) {} break; } }
     const b = new Uint8Array(Math.min(n, max)); let o = 0; for (const p of partes) { const q = p.subarray(0, Math.max(0, Math.min(p.length, max - o))); b.set(q, o); o += q.length; if (o >= max) break; }
-    return { st: 200, txt: new TextDecoder().decode(b), final: r.url };
+    return { st: 200, txt: new TextDecoder().decode(b), final: dir };
   } catch (e) { return { st: 504, txt: '' }; } finally { clearTimeout(t); }
 }
 async function webBuscar(env, url, u) {
@@ -402,7 +478,9 @@ async function webBuscar(env, url, u) {
 async function webLeer(env, url, u) {
   const d = urlPublica(env, url.searchParams.get('u')); if (!d) return json({ error: 'direccion' }, 400);
   if (!(await cupoWeb(env, u))) return json({ error: 'cupo', tope: WEB_TOPE }, 429);
-  const r = await traer(d.toString(), 9000, 1_500_000); if (r.st !== 200) return json({ error: 'pagina', st: r.st }, 502);
+  const r = await traer(d.toString(), 9000, 1_500_000, (x) => !!urlPublica(env, x));
+  if (r.fuera) return json({ error: 'direccion' }, 400);   // una redirección hacia dentro, no
+  if (r.st !== 200) return json({ error: 'pagina', st: r.st }, 502);
   if (r.final && !urlPublica(env, r.final)) return json({ error: 'direccion' }, 400);   // una redirección hacia dentro, tampoco
   const h = r.txt, titulo = sinEtiquetas((h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1]).slice(0, 200);
   const desc = sinEtiquetas((h.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)/i) || h.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']*)/i) || [])[1]).slice(0, 400);
@@ -475,12 +553,26 @@ async function falsoCerebro(env, entrada) {
 }
 
 /* ---------- administrador ---------- */
+const segundaLlave = (env) => { if (!env.GOOGLE_CLIENT_ID) return null; const l = String(env.ADMIN_EMAILS || '').toLowerCase().split(/[\s,;]+/).filter((x) => x.includes('@')); return l.length ? l : null; };
 async function adminEntrar(env, req) {
   const ip = ipDe(req);
   if (!env.ADMIN_KEY || String(env.ADMIN_KEY).length < 20) return json({ error: 'Falta poner ADMIN_KEY (20 caracteres o más) en Cloudflare → mia-app → Settings → Variables and Secrets.' }, 503);
-  if (await frenado(env, 'adm:' + ip, 5, 900) || await frenado(env, 'adm:*', 30, 3600)) return json({ error: 'Demasiados intentos. Espera 15 minutos.' }, 429);
-  const d = await leerJSON(req, 2000), k = String(d.clave || '');
-  if (k.length > 300 || !(await iguales(k, env.ADMIN_KEY))) { await apuntarIntento(env, 'adm:' + ip); await apuntarIntento(env, 'adm:*'); return json({ error: 'Clave incorrecta.' }, 401); }
+  if (!(await paseAccess(env, req))) return json({ error: 'Para entrar al panel hay que pasar antes por Cloudflare Access.' }, 403);
+  // Antes había además un freno GLOBAL (30 fallos/hora entre todos) que servía para dejar a Marc fuera fallando a propósito.
+  // Ahora: freno por IP siempre; el global solo si no hay Access, y más alto (con una ADMIN_KEY de 20+ caracteres, probar a ciegas no sirve).
+  if (await frenado(env, 'adm:' + ip, 5, 900) || (!accessActivo(env) && await frenado(env, 'adm:*', 200, 3600))) return json({ error: 'Demasiados intentos. Espera 15 minutos.' }, 429);
+  const d = await leerJSON(req, 10000), k = String(d.clave || '');
+  const fallo = async (msg) => { await apuntarIntento(env, 'adm:' + ip); if (!accessActivo(env)) await apuntarIntento(env, 'adm:*'); return json({ error: msg }, 401); };
+  if (k.length > 300 || !(await iguales(k, env.ADMIN_KEY))) return await fallo('Clave incorrecta.');
+  // Segunda llave (S3): con ADMIN_EMAILS puesto en Cloudflare, además de la clave hay que haber entrado con una cuenta de Google de esa lista.
+  // Así, aunque alguien consiga ADMIN_KEY, sin el Google de Marc no entra. (Sin ADMIN_EMAILS, solo la clave, como antes.)
+  if (segundaLlave(env)) {
+    let g = null;
+    try { g = await carneGoogle(env, d.credential); } catch (e) { return await fallo('Google no ha confirmado tu cuenta. Vuelve a pulsar «Continuar con Google».'); }
+    if (!g.nonce || g.nonce !== String(d.nonce || '')) return await fallo('Google no ha confirmado bien. Vuelve a pulsar «Continuar con Google».');
+    if (!segundaLlave(env).includes(g.email)) return await fallo('Esa cuenta de Google no es la del Creador.');
+    await registrarAdmin(env, 'Google del Creador: ' + g.email);
+  }
   const tok = azar(32);
   await env.DB.batch([env.DB.prepare('INSERT INTO adm_ses(h, exp) VALUES(?, ?)').bind(await sha(tok), ahora() + SES_ADMIN),
     env.DB.prepare('DELETE FROM adm_ses WHERE exp < ?').bind(ahora())]);
@@ -668,24 +760,52 @@ const ENTRAR_ADMIN = `<!doctype html><html lang="es"><head><meta charset="utf-8"
 <link rel="manifest" href="/creador.webmanifest"><link rel="icon" type="image/png" href="/icono_creador.png"><link rel="apple-touch-icon" href="/icono_creador.png"><meta name="theme-color" content="#120e08">
 <title>M.I.A. · Panel del Creador</title><style nonce="{{N}}">body{font-family:system-ui,sans-serif;background:#120e08;color:#f3ecdf;display:grid;place-items:center;min-height:100vh;margin:0}
 form{background:#1d160c;padding:28px;border-radius:14px;width:min(360px,90vw)}input,button{width:100%;box-sizing:border-box;padding:12px;margin-top:10px;border-radius:9px;border:1px solid #3a2d17;background:#120e08;color:inherit;font-size:16px}
-button{background:#e5a52e;color:#1a1206;border:0;font-weight:600;cursor:pointer}#e{color:#ff8a7a;min-height:1.2em;margin-top:8px}</style></head>
-<body><form id="f"><h2>👑 Panel del Creador</h2><input type="password" id="k" placeholder="Clave del Creador" autocomplete="current-password" required><button>Entrar</button><div id="e"></div></form>
-<script nonce="{{N}}">document.getElementById('f').onsubmit=async function(ev){ev.preventDefault();var e=document.getElementById('e');e.textContent='';
-var r=await fetch('/api/admin/entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave:document.getElementById('k').value})});
-if(r.ok)location.reload();else{var d=await r.json().catch(function(){return{}});e.textContent=d.error||'No se pudo entrar.'}}</script></body></html>`;
+button{background:#e5a52e;color:#1a1206;border:0;font-weight:600;cursor:pointer}#e{color:#ff8a7a;min-height:1.2em;margin-top:8px}.oculto{display:none}#g{display:flex;justify-content:center;min-height:44px;margin-top:10px}
+.nota{font-size:13px;color:#c9b998;margin:6px 0 0}.ok{color:#7fe0a8}</style></head>
+<body><form id="f"><h2>👑 Panel del Creador</h2>
+<div id="paso1" class="oculto"><p class="nota">Paso 1 de 2: entra con tu cuenta de Google.</p><div id="g"></div></div>
+<div id="paso2"><p class="nota oculto" id="gok">✓ Google confirma que eres tú. Paso 2 de 2: la clave.</p>
+<input type="password" id="k" placeholder="Clave del Creador" autocomplete="current-password" required><button>Entrar</button></div><div id="e"></div></form>
+<script nonce="{{N}}">(function(){var G='{{G}}',$=function(i){return document.getElementById(i)},cred='',non='';
+/* segunda llave: Google va y vuelve (pasando por /entrar, que devuelve el carné aquí tras #); el nonce ata el carné a esta pestaña */
+if(G){var h=location.hash;if(h.indexOf('#g=')===0){cred=decodeURIComponent(h.slice(3));history.replaceState(null,'',location.pathname);non=sessionStorage.getItem('mia_g_nonce')||'';
+ try{var dat=JSON.parse(decodeURIComponent(escape(atob(cred.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));if(!non||dat.nonce!==non)cred=''}catch(x){cred=''}
+ ['mia_g_accion','mia_g_pag','mia_g_nonce'].forEach(function(k){sessionStorage.removeItem(k)});if(!cred)$('e').textContent='Google no ha confirmado bien. Vuelve a intentarlo.'}
+ if(!cred){$('paso2').className='oculto';$('k').required=false;$('paso1').className='';var a=new Uint8Array(16);crypto.getRandomValues(a);
+  var n=Array.prototype.map.call(a,function(x){return('0'+x.toString(16)).slice(-2)}).join('');sessionStorage.setItem('mia_g_nonce',n);
+  var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.nonce='{{N}}';s.onerror=function(){$('e').textContent='No se ha podido cargar Google.'};
+  s.onload=function(){google.accounts.id.initialize({client_id:G,ux_mode:'redirect',login_uri:location.origin+'/api/google/vuelta',nonce:n,auto_select:false,itp_support:true,callback:function(){}});
+   google.accounts.id.renderButton($('g'),{type:'standard',theme:'filled_black',size:'large',shape:'pill',text:'continue_with',locale:'es',
+    click_listener:function(){sessionStorage.setItem('mia_g_accion','admin');sessionStorage.setItem('mia_g_pag','/admin')}})};document.head.appendChild(s)}
+ else $('gok').className='nota ok';}
+$('f').onsubmit=async function(ev){ev.preventDefault();var e=$('e');e.textContent='';if(G&&!cred)return;
+var r=await fetch('/api/admin/entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave:$('k').value,credential:cred||undefined,nonce:non||undefined})});
+if(r.ok)location.reload();else{var d=await r.json().catch(function(){return{}});e.textContent=d.error||'No se pudo entrar.';if(G&&/Google/.test(d.error||''))setTimeout(function(){location.reload()},2500)}}})();</script></body></html>`;
 
-function paginaAdmin(html) {
-  const n = azar(16);
-  return new Response(html.replaceAll('{{N}}', n), { headers: {
+function paginaAdmin(html, google) {   // google: el id de Google para la segunda llave (solo en la página de entrar)
+  const n = azar(16), g = google ? String(google).replace(/[^\w.-]/g, '') : '';
+  const gsi = g ? ' https://accounts.google.com/gsi/' : '';
+  return new Response(html.replaceAll('{{N}}', n).replaceAll('{{G}}', g), { headers: {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff', 'Strict-Transport-Security': 'max-age=31536000',
-    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${n}'; style-src 'nonce-${n}'; connect-src 'self'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` } });
+    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${n}'${g ? ' https://accounts.google.com/gsi/client' : ''}; style-src 'nonce-${n}'${g ? ' https://accounts.google.com/gsi/style' : ''}; connect-src 'self'${gsi}; frame-src${g ? gsi : " 'none'"}; img-src 'self' data:${g ? ' https://*.googleusercontent.com' : ''}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` } });
 }
 
-/* ---------- visitas: contadores anónimos por día (sin cookies, sin IP) para el panel del Creador ---------- */
+/* ---------- visitas: contadores anónimos por día (sin cookies, sin IP guardada) para el panel del Creador ----------
+   Seguridad (S2): cada visita escribe 5 filas y no pide cuenta. Sin topes, unas 20.000 llamadas agotarían las 100.000
+   escrituras gratis del día y nadie podría entrar ni guardar nada. Por eso: 1) tope por IP (en memoria y, si existe,
+   con el limitador gratis de Cloudflare «LIMITE_VISITAS»), y 2) tope TOTAL al día (VISITAS_TOPE_DIA): pase lo que pase,
+   las visitas no pueden gastar más de 5 × VISITAS_TOPE_DIA escrituras al día. Pasado el tope se dejan de contar (la app sigue). */
+const VISITAS_TOPE_DIA = 3000, VISTAS_IP = new Map();
 async function contarVisita(env, req) {
   const ua = req.headers.get('User-Agent') || '';
   if (/bot|crawl|spider|slurp|preview|headless|monitor|curl|wget|python-requests/i.test(ua)) return json({ ok: 1 });
+  const ip = (env.PRUEBAS === '1' && req.headers.get('X-Prueba-IP')) || ipDe(req), t = Date.now();   // (en las pruebas locales, una IP inventada)
+  if (t - (VISTAS_IP.get(ip) || 0) < 20000) return json({ ok: 1 });   // la misma IP, como mucho una cada 20 s (en esta copia del servidor)
+  VISTAS_IP.set(ip, t); if (VISTAS_IP.size > 5000) VISTAS_IP.clear();
+  if (env.LIMITE_VISITAS) { try { if (!(await env.LIMITE_VISITAS.limit({ key: ip })).success) return json({ ok: 1 }); } catch (e) {} }
+  const tot = await env.DB.prepare("SELECT n FROM visitas WHERE dia = ? AND tipo = 'total' AND clave = '*'").bind(hoy()).first();
+  if ((tot?.n || 0) >= VISITAS_TOPE_DIA) return json({ ok: 1 });
   const d = await leerJSON(req, 1000).catch(() => ({}));
   const origen = String(d.r || '').toLowerCase().replace(/^www\./, '').replace(/[^a-z0-9.-]/g, '').slice(0, 60) || 'directo';
   const aparato = /iPhone|iPad|iPod/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'otro';
@@ -702,13 +822,20 @@ export default {
     const url = new URL(req.url), p = url.pathname, m = req.method;
     try {
       if (p === '/creador' || p === '/creador/') return Response.redirect(url.origin + '/admin', 302);
-      if (p === '/admin' || p === '/admin/') { await preparar(env); return paginaAdmin((await esAdmin(env, req)) ? ADMIN_HTML : ENTRAR_ADMIN); }
+      if (p === '/admin' || p === '/admin/') { await preparar(env);
+        if (!(await paseAccess(env, req))) return new Response('Sin permiso', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+        if (await esAdmin(env, req)) return paginaAdmin(ADMIN_HTML);
+        return paginaAdmin(ENTRAR_ADMIN, segundaLlave(env) && env.GOOGLE_CLIENT_ID ? env.GOOGLE_CLIENT_ID : ''); }
       if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
       // contra peticiones desde otras webs: lo que cambia algo tiene que venir de aquí mismo
       // vuelta de Google (modo «ir y volver»): Google envía aquí el carné con un formulario desde accounts.google.com.
       // No se entra aquí: solo se devuelve el carné a la página (tras #, que no viaja a ningún servidor) y ella lo comprueba (nonce) y lo manda a /api/google.
       if (p === '/api/google/vuelta' && m === 'POST') return await vueltaGoogle(req);
       if (m !== 'GET' && m !== 'HEAD') { const o = req.headers.get('Origin'); if (!o || o !== url.origin) return json({ error: 'origen' }, 403); }
+      // freno por IP (gratis, de Cloudflare, si está «LIMITE_PUBLICO») para lo que se puede llamar sin cuenta y escribe en la base de datos
+      if (env.LIMITE_PUBLICO && m === 'POST' && /^\/api\/(registro|entrar|google|admin\/entrar)$/.test(p)) {
+        try { if (!(await env.LIMITE_PUBLICO.limit({ key: ipDe(req) })).success) return json({ error: 'Demasiados intentos. Espera un minuto.' }, 429); } catch (e) {}
+      }
       await preparar(env);
       if (p === '/api/estado' && m === 'GET') { const aj = await ajustes(env);
         return json({ registro: aj.registro === '1', google: env.GOOGLE_CLIENT_ID || '', robot: robotActivo(env) ? env.TURNSTILE_SITE : '' }); }

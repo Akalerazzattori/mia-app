@@ -1,0 +1,322 @@
+
+(function () {
+'use strict';
+function $(i) { return document.getElementById(i); }
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+var VUELTA = location.origin + location.pathname;
+
+/* ---------- apartados: lista principal y una página por apartado (#cuenta, #cerebros…) ---------- */
+var NOMBRES = { cuenta: 'Tu cuenta', cerebros: 'Cerebros y energía', conectores: 'Conectores', tu: 'Personalización', memoria: 'Memoria y datos', creador: 'Creador' };
+function mostrar() {
+  var h = location.hash.slice(1); if (!NOMBRES[h]) h = '';
+  document.body.classList.toggle('en-pag', !!h);
+  document.querySelectorAll('.pag').forEach(function (x) { x.classList.toggle('on', x.dataset.pag === h); });
+  $('titulo').textContent = h ? NOMBRES[h] : 'Tus ajustes';
+  $('volver').textContent = h ? '‹ Ajustes' : '← Volver a M.I.A.'; $('volver').href = h ? '#' : './';
+  window.scrollTo(0, 0);
+}
+function ir(h) { if (location.hash !== '#' + h) location.hash = h; else mostrar(); }
+window.addEventListener('hashchange', mostrar); mostrar();
+
+
+/* ---------- v95: voz e idioma (antes en la pantalla de Mía) ---------- */
+// mismos filtros que la cara (mia.html): sin voces de hombre ni de broma; la voz manda el idioma
+var VOZ_RARA = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical|grandpa|grandma|eddy|reed|rocko|fred|junior|ralph|espeak/i;
+var VOZ_HOMBRE = /\b(male|hombre|home|man|jorge|diego|juan|carlos|pablo|enrique|alvaro|álvaro|raul|raúl|jordi|pau|david|mark|daniel|alex|fred|tom|guy|george|arthur|oliver|james|ryan|thomas|rishi|aaron)\b|google uk english male|espeak|festival|mbrola/;
+var REGION = { 'es-es': 'España', 'es-mx': 'México', 'es-us': 'EE. UU.', 'es-ar': 'Argentina', 'es-co': 'Colombia', 'es-cl': 'Chile', 'ca-es': '', 'en-us': 'EE. UU.', 'en-gb': 'Reino Unido', 'en-au': 'Australia', 'en-ie': 'Irlanda', 'en-in': 'India', 'en-za': 'Sudáfrica', 'en-ca': 'Canadá', 'en-nz': 'Nueva Zelanda' };
+var PERFIL = { es: 'es-ES', ca: 'ca-ES', en: 'en-US' }, ROCIO = false, ACC = { acceso: false, hay: false };
+function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return ''; } }
+function vocesDe(l) {
+  var vs = (('speechSynthesis' in window && speechSynthesis.getVoices()) || []).filter(function (v) { return v.lang.toLowerCase().replace('_', '-').indexOf(l) === 0 && !VOZ_RARA.test(v.name); }), vistos = {};
+  vs = vs.filter(function (v) { var k = v.name + '|' + v.lang; if (vistos[k]) return false; vistos[k] = 1; return true; });
+  var muj = vs.filter(function (v) { return !VOZ_HOMBRE.test(v.name.toLowerCase()); }); return muj.length ? muj : vs;
+}
+function nombreVoz(v) { var n = v.name.replace(/^(Microsoft|Google)\s+/, '').replace(/\s*-\s*(Spanish|Catalan|English).*$/i, '').replace(/\s*Online\s*\(Natural\)/i, ' (natural)').trim(), r = REGION[v.lang.toLowerCase().replace('_', '-')]; return n + (r ? ' · ' + r : ''); }
+function pintarVoces() {
+  var sel = $('vozSel'); if (!sel) return;
+  var lg = (ls('mia_perfil') || 'es-ES').slice(0, 2); if (!PERFIL[lg]) lg = 'es';
+  sel.innerHTML = '';
+  ['es', 'ca', 'en'].forEach(function (l) {
+    var g = document.createElement('optgroup'); g.label = { es: 'Español', ca: 'Català', en: 'English' }[l];
+    if (l === 'es' && window.VozPiper) { var o = document.createElement('option'); o.value = 'es|piper:rocio'; o.textContent = (ROCIO || ACC.acceso ? '' : '🔒 ') + 'Rocío (andaluz · premium ★)'; g.appendChild(o); }
+    var vs = vocesDe(l).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    vs.forEach(function (v) { var o = document.createElement('option'); o.value = l + '|' + v.name; o.textContent = nombreVoz(v); g.appendChild(o); });
+    if (!vs.length) { var o2 = document.createElement('option'); o2.value = l + '|'; o2.textContent = g.label + ' · voz del aparato'; g.appendChild(o2); }
+    sel.appendChild(g);
+  });
+  var el = ls('mia_voz_' + lg), quiere = lg + '|' + el;
+  sel.value = quiere; if (sel.value !== quiere) sel.value = (sel.querySelector('optgroup:nth-child(' + (['es', 'ca', 'en'].indexOf(lg) + 1) + ') option') || {}).value || '';
+}
+function avisoVoz(t, bien) { $('vozOk').className = bien ? 'ok' : 'av'; $('vozOk').textContent = t; }
+var MSG_VOZ = { sin_sesion: 'Tu sesión ha caducado: vuelve a entrar y prueba otra vez.', sin_permiso: 'Rocío es una voz premium; el pase premium llegará pronto. Sigues con tu voz de siempre.',
+  no_hay: 'Rocío todavía no está disponible. Prueba más tarde.', demasiadas: 'Rocío ya se ha bajado varias veces desde tu cuenta: prueba mañana.', red: 'No he podido bajar a Rocío (¿sin internet?). Prueba otra vez.', corrupta: 'La descarga de Rocío ha salido mal. Prueba otra vez.' };
+var BAJANDO = false;
+$('vozSel').onchange = function () {
+  var x = this.value.split('|'), l = x[0], val = x.slice(1).join('|');
+  function fija() { ls('mia_perfil', PERFIL[l]); if (val) ls('mia_voz_' + l, val); else ls('mia_voz_' + l, null); }
+  if (val === 'piper:rocio' && !ROCIO) {   // voz premium: se baja sola, si esta cuenta tiene permiso
+    if (BAJANDO) { pintarVoces(); return; }
+    if (!ACC.acceso) { avisoVoz(MSG_VOZ[ACC.motivo === 'sin_sesion' ? 'sin_sesion' : 'sin_permiso'], false); pintarVoces(); return; }
+    if (!ACC.hay) { avisoVoz(MSG_VOZ.no_hay, false); pintarVoces(); return; }
+    BAJANDO = true; $('vozSel').disabled = true; avisoVoz('Bajando a Rocío… 0 %', true);
+    VozPiper.bajar('rocio', function (n) { avisoVoz('Bajando a Rocío… ' + n + ' %', true); }).then(function () {
+      ROCIO = true; fija(); avisoVoz('✓ Rocío está lista en este aparato. Vuelve a Mía para oírla.', true);
+    }, function (e) { avisoVoz(MSG_VOZ[e && e.codigo] || MSG_VOZ.red, false); }).then(function () { BAJANDO = false; $('vozSel').disabled = false; pintarVoces(); });
+    return;
+  }
+  fija(); avisoVoz('✓ Guardada', true);
+  try { if (val && val.indexOf('piper:') !== 0) { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance({ es: 'Hola, así sueno ahora.', ca: 'Hola, ara sono així.', en: 'Hi, this is how I sound now.' }[l]); var v = vocesDe(l).filter(function (z) { return z.name === val; })[0]; if (v) { u.voice = v; u.lang = v.lang; } speechSynthesis.speak(u); } } catch (e) {}
+};
+if ('speechSynthesis' in window) { try { speechSynthesis.onvoiceschanged = pintarVoces; } catch (e) {} }
+function mirarRocio() { if (!window.VozPiper) { pintarVoces(); return Promise.resolve(false); } return Promise.all([VozPiper.hay('rocio'), VozPiper.acceso('rocio')]).then(function (r) { ROCIO = r[0]; ACC = r[1]; pintarVoces(); return r[0]; }); }
+mirarRocio();
+
+/* ---------- v95: modo privado (antes era el botón 🔒 de la pantalla de Mía) ---------- */
+function pintarPrivado() { var p = MEM.get('privado', { local: false, sin_memoria: false }) || {}; $('privado').checked = !!p.local; $('sinMem').checked = !!p.sin_memoria; $('sinMemW').hidden = !p.local; }
+function ponerPrivado() { var on = $('privado').checked; MEM.set('privado', { local: on, sin_memoria: !!(on && $('sinMem').checked) }); pintarPrivado(); }
+$('privado').onchange = ponerPrivado; $('sinMem').onchange = ponerPrivado;
+MEM.listo.then(pintarPrivado);
+
+/* ---------- v95: Creador (oculto: 5 toques en la versión de abajo) ---------- */
+function creador() { return ls('mia_creador') === '1'; }
+function pintarCreador() {
+  var c = creador(); $('m-creador').hidden = !c; $('crCerrado').hidden = c; $('crAbierto').hidden = !c;
+  if (!c) return;
+  var pz = parseFloat(ls('mia_pausa')) || 2; $('crPausa').value = pz; $('crPausaV').textContent = pz + ' s';
+  if (!window.VozPiper) { $('rocioEst').textContent = 'Este aparato no puede usar voces Piper.'; return; }
+  mirarRocio().then(function (h) { $('rocioEst').innerHTML = h ? '<span class="ok">✓ Instalada en este aparato.</span> Se elige en Personalización.' : 'No está en este aparato.'; $('rocioBorrar').hidden = !h; });
+}
+var toques = [];
+$('ver').addEventListener('click', function () { var t = Date.now(); toques = toques.filter(function (x) { return t - x < 3000; }); toques.push(t); if (toques.length >= 5) { toques = []; ir('creador'); } });
+$('crEntrar').onclick = function () {
+  var k = $('crClave').value; if (!k) return; $('crRes').textContent = 'Comprobando…';
+  function abrir() { ls('mia_creador', '1'); $('crClave').value = ''; $('crRes').textContent = ''; pintarCreador(); }
+  // si el Panel pide la segunda llave (Google del Creador), aquí no se puede: vale haber entrado ya al Panel en este aparato
+  fetch('/api/admin/resumen', { credentials: 'same-origin' }).then(function (r0) {
+    if (r0.ok) return abrir();
+    return fetch('/api/admin/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave: k }) }).then(function (r) {
+      if (r.ok) return abrir();
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        $('crRes').textContent = /Google/.test(d.error || '') ? 'Primero entra en el Panel del Creador (/admin) con tu Google y tu clave, en este mismo aparato; después vuelve aquí.' : (d.error || 'Clave incorrecta.'); });
+    });
+  }).catch(function () { $('crRes').textContent = 'Sin conexión: no se puede comprobar la clave.'; });
+};
+$('crSalir').onclick = function () { ls('mia_creador', null); pintarCreador(); ir(''); };
+$('crPausa').oninput = function () { $('crPausaV').textContent = this.value + ' s'; ls('mia_pausa', this.value); };
+$('rocioArch').onchange = function () {
+  var f = this.files; if (!f || !f.length) return; $('rocioRes').textContent = 'Guardando la voz en este aparato…';
+  VozPiper.instalar('rocio', f).then(function () { $('rocioRes').textContent = '✓ Voz de Rocío guardada en este aparato.'; pintarCreador(); })
+    .catch(function (e) { $('rocioRes').textContent = 'No he podido guardarla: ' + ((e && e.message) || e); });
+  this.value = '';
+};
+$('rocioBorrar').onclick = function () {
+  VozPiper.borrar('rocio').then(function () { if (ls('mia_voz_es').indexOf('piper:') === 0) ls('mia_voz_es', null); $('rocioRes').textContent = 'Quitada de este aparato.'; pintarCreador(); });
+};
+pintarCreador();
+
+/* ---------- cerebros ---------- */
+function pintarCerebros() {
+  var h = '';
+  ['mia'].concat(CONEX.LISTA).forEach(function (p) {
+    var I = CONEX.INFO[p], on = CONEX.activo(p);
+    if (p === 'mia') { var c = CUENTA.cerebro(); h += '<div class="cere"><b>' + esc(I.nombre) + '</b> ' + (on ? '<span class="ok">✓ incluido</span>' : '<span class="av">sin respuestas hoy</span>') +
+      '<div class="peq">' + esc(I.nota) + (c ? ' Hoy: ' + c.usadas + ' de ' + c.tope + '.' : '') + '</div>' + (on ? '<div class="fila"><button data-probar="mia">Probar</button></div>' : '') + '<div class="res" id="r_mia"></div></div>'; return; }
+    h += '<div class="cere"><b>' + esc(I.nombre) + '</b> ' + (on ? '<span class="ok">✓ conectado</span>' : '<span class="peq">sin conectar</span>') + '<div class="peq">' + esc(I.nota) + '</div>';
+    if (p === 'openrouter') h += on ? '' : '<div class="fila"><button class="pri" data-or="1">Conectar con un clic</button></div><div class="peq">Te lleva a OpenRouter: entra o crea tu cuenta (gratis, sin tarjeta), pulsa «Authorize» y vuelves aquí ya conectada.</div>';
+    if (p === 'gemini' && !on) h += '<details><summary>Conectar paso a paso (2 minutos)</summary><ol>' +
+      '<li>Abre <a href="' + I.web + '" target="_blank" rel="noopener">Google AI Studio</a> y entra con tu cuenta de Google.</li>' +
+      '<li>Pulsa <b>«Create API key»</b> (Crear clave). Si te pregunta por un proyecto, elige el que salga o «Create project».</li>' +
+      '<li>Pulsa <b>copiar</b> junto a la clave (empieza por <code>AIza</code>).</li>' +
+      '<li>Vuelve aquí, pégala abajo y pulsa <b>Guardar</b>. No hace falta tarjeta.</li></ol>' +
+      '<div class="fila"><input type="password" id="k_gemini" placeholder="Pega aquí la clave (AIza…)" autocomplete="off" style="flex:1"><button class="pri" data-guardar="gemini">Guardar</button></div></details>';
+    if (p === 'groq' && !on) h += '<details><summary>Conectar paso a paso (2 minutos)</summary><ol>' +
+      '<li>Abre <a href="' + I.web + '" target="_blank" rel="noopener">la consola de Groq</a> y entra (con Google, GitHub o tu correo). Es gratis y sin tarjeta.</li>' +
+      '<li>Pulsa <b>«Create API Key»</b>, ponle de nombre «Mía» y pulsa <b>Submit</b>.</li>' +
+      '<li>Pulsa <b>copiar</b> (la clave empieza por <code>gsk_</code>; solo se enseña una vez).</li>' +
+      '<li>Vuelve aquí, pégala abajo y pulsa <b>Guardar</b>.</li></ol>' +
+      '<div class="fila"><input type="password" id="k_groq" placeholder="Pega aquí la clave (gsk_…)" autocomplete="off" style="flex:1"><button class="pri" data-guardar="groq">Guardar</button></div></details>';
+    if (p === 'pollinations') h += '<label class="sw"><input type="checkbox" data-poll="1"' + (on ? ' checked' : '') + '><span>Usar Pollinations como último recurso (antes de Mini Pony)</span></label>';
+    if (on) h += '<div class="fila"><button data-probar="' + p + '">Probar</button>' + (p !== 'pollinations' ? '<button data-quitar="' + p + '">Desconectar</button>' : '') + '</div>';
+    h += '<div class="res" id="r_' + p + '"></div></div>';
+  });
+  $('cerebros').innerHTML = h;
+}
+$('cerebros').addEventListener('click', function (ev) {
+  var b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.or) { b.textContent = 'Abriendo OpenRouter…'; CONEX.orEmpezar(VUELTA).catch(function (e) { $('r_openrouter').textContent = '✗ ' + e.message; }); }
+  if (b.dataset.guardar) { var v = $('k_' + b.dataset.guardar).value.trim(); if (!v) return; CONEX.poner(b.dataset.guardar, v); pintarCerebros(); probar(b.dataset.guardar); }
+  if (b.dataset.quitar) { if (confirm('¿Desconectar ' + CONEX.INFO[b.dataset.quitar].nombre + '? Se borra su clave de tu cuenta y de tus aparatos.')) { CONEX.poner(b.dataset.quitar, ''); pintarCerebros(); pintarEstado(); } }
+  if (b.dataset.probar) probar(b.dataset.probar);
+});
+$('cerebros').addEventListener('change', function (ev) { if (ev.target.dataset.poll) { CONEX.poner('pollinations', ev.target.checked); pintarCerebros(); pintarEstado(); } });
+function probar(p) {
+  var r = $('r_' + p); if (r) r.textContent = 'Probando…';
+  return PONY.preguntar('Di hola en una frase corta.', 'es', '', { test: 1, solo: p }).then(function (x) {
+    var t = x.reply ? '✓ Funciona: «' + x.reply + '»' : '✗ No contesta: ' + ((x.detalle || [x.error]).join(' · '));
+    if (r) { r.textContent = t; r.className = 'res ' + (x.reply ? 'ok' : 'mal'); } pintarEstado(); return p + ': ' + t;
+  });
+}
+$('probarTodos').onclick = function () {
+  var ps = CONEX.activos(); if (!ps.length) { $('probarRes').textContent = 'Aún no has conectado ningún cerebro.'; return; }
+  $('probarRes').textContent = 'Probando…'; var out = [];
+  ps.reduce(function (pr, p) { return pr.then(function () { return probar(p).then(function (t) { out.push(t); $('probarRes').textContent = out.join('\n'); }); }); }, Promise.resolve());
+};
+
+/* ---------- energía ---------- */
+function pintarEstado() {
+  var e = PONY.energia(), L = [];
+  $('energiaSimple').textContent = e.sin ? 'Sin cerebro: contesta Mini Pony, que sabe lo básico.' : e.todos ? 'Se ha acabado por hoy: contesta Mini Pony' + (e.vuelve ? ' hasta las ' + e.vuelve : '') + '.' :
+    e.pct === null ? 'Aún aprendiendo cuánto aguantan tus cerebros.' : e.pct + '% · te quedan unas ' + (e.quedan || 0) + ' respuestas hoy.';
+  if (e.sin) L.push('Sin cerebros conectados: contesta Mini Pony.');
+  else if (e.pct === null) L.push('⚡ Energía: aún aprendiendo. Necesito ver un día en que se acabe el cupo para saber cuánto aguanta.');
+  else L.push('⚡ Energía ahora: ' + e.pct + '%' + (e.quedan ? ' (~' + e.quedan + ' respuestas)' : '') + ' · estimación ' + e.conf);
+  PONY.estado().forEach(function (s) {
+    if (!s.conectado) return;
+    var t = '  ' + s.nombre + ': hoy ' + s.hoy + (s.cap.cap ? ' de ~' + s.cap.cap + ' (' + s.cap.conf + ')' : '') + (s.cap.suele ? ' · suele agotarse sobre las ' + s.cap.suele : '');
+    if (s.espera) t += ' · ⏸ ' + s.espera; if (s.err) t += '\n     último fallo: ' + s.err;
+    L.push(t);
+  });
+  $('estado').textContent = L.join('\n');
+}
+$('olvidar').onclick = function () { PONY.olvidarEsperas(); pintarEstado(); };
+
+/* ---------- tú ---------- */
+function lista(id, items, borrar) {
+  $(id).innerHTML = items.length ? items.map(function (t, i) { return '<li><span>' + esc(t) + '</span><button data-i="' + i + '" title="Borrar">✕</button></li>'; }).join('') : '<li class="peq">Nada todavía.</li>';
+  $(id).onclick = function (ev) { var b = ev.target.closest('button'); if (b) { borrar(+b.dataset.i); pintarTu(); } };
+}
+function pintarTu() {
+  $('nombre').value = PONY.nombre(); $('ficha').value = MEM.get('ficha', '');
+  lista('hechos', PONY.hechos(), function (i) { var h = PONY.hechos(); h.splice(i, 1); MEM.set('hechos', h); });
+  var vs = PONY.vetos(); lista('vetos', vs.map(function (v) { return v.texto || v.palabras.join(' '); }), function (i) { vs.splice(i, 1); MEM.set('vetos', vs); });
+  lista('prefs', PONY.prefs(), function (i) { var p = PONY.prefs(); p.splice(i, 1); MEM.set('prefs', p); });
+  var d = MEM.get('diario', {}), r = MEM.get('reflex', {}), ks = Object.keys(d).sort().reverse().slice(0, 7);
+  $('diario').textContent = (r.habitos ? 'Costumbres: ' + r.habitos + '\n' : '') + (ks.length ? ks.map(function (k) { return k.slice(8, 10) + '/' + k.slice(5, 7) + ': ' + d[k]; }).join('\n') : 'Aún no hay diario (se escribe solo con lo que hablas cada día).') + (r.notas ? '\nÚltima reflexión: ' + r.notas.join(' ') : '');
+}
+$('gNombre').onclick = function () { if (PONY.ponerNombre($('nombre').value)) { this.textContent = 'Guardado ✓'; } };
+$('gFicha').onclick = function () { MEM.set('ficha', $('ficha').value.slice(0, 2500)); $('fichaOk').textContent = 'Guardado ✓'; };
+$('reflex').onclick = function () { PONY.reflexionar(true).then(pintarTu); };
+
+/* ---------- memoria ---------- */
+function pintarMem() {
+  MEM.contar().then(function (c) {
+    var f = c.fuentes, partes = Object.keys(f).map(function (k) { return ({ mia: 'con Mía', chatgpt: 'de ChatGPT', claude: 'de Claude', texto: 'de textos' }[k] || k) + ': ' + f[k]; });
+    $('memInfo').textContent = c.total + ' mensajes en tu memoria' + (partes.length ? ' (' + partes.join(' · ') + ')' : '') + (MEM.modo() !== 'idb' ? ' · ⚠ este navegador no deja guardar conversaciones largas' : '');
+  });
+  $('nube').checked = MEM.get('recuerdos_nube', true) !== false;
+}
+$('nube').onchange = function () { MEM.set('recuerdos_nube', this.checked); };
+$('zip').onchange = function () {
+  var f = this.files[0]; if (!f) return; var t0 = Date.now();
+  $('zipRes').textContent = 'Leyendo ' + f.name + ' (' + Math.round(f.size / 1048576) + ' MB)… no cierres esta página.';
+  IMPORTAR.importar(f, function (s) { $('zipRes').textContent = 'Leyendo… ' + s.conv + ' conversaciones, ' + s.n + ' mensajes'; })
+    .then(function (inf) { $('zipRes').textContent = '✓ Hecho en ' + Math.round((Date.now() - t0) / 1000) + ' s: ' + inf; pintarMem(); })
+    .catch(function (e) { $('zipRes').textContent = '✗ ' + ((e && e.message) || e); });
+};
+$('borrar').onclick = function () {
+  if (!confirm('¿Borrar TODA tu memoria de M.I.A. (conversaciones, lo que sabe de ti y preferencias) en tu cuenta y en todos tus aparatos? Tus conexiones a cerebros se quedan. No se puede deshacer.')) return;
+  if (!confirm('¿Seguro? Si quieres, antes descarga tus datos.')) return;
+  var cx = CONEX.exportar();
+  CUENTA.borrarMemoria().then(function () { return MEM.borrarTodo(); }).then(function () { CONEX.importar(cx, true); location.reload(); }, function (e) { alert('No se ha podido: ' + e.message); });
+};
+
+/* ---------- copia ---------- */
+$('exportar').onclick = function () {
+  $('copiaRes').textContent = 'Preparando…';
+  MEM.exportar($('conClaves').checked).then(function (o) {
+    var b = new Blob([JSON.stringify(o)], { type: 'application/json' }), a = document.createElement('a'), d = new Date();
+    a.href = URL.createObjectURL(b); a.download = 'mia-copia-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '.json';
+    document.body.appendChild(a); a.click(); a.remove(); $('copiaRes').textContent = '✓ Copia descargada (' + o.mensajes.length + ' mensajes).';
+  });
+};
+$('restaurar').onchange = function () {
+  var f = this.files[0]; if (!f) return; $('copiaRes').textContent = 'Restaurando…';
+  f.text().then(function (t) { return MEM.importarCopia(JSON.parse(t)); }).then(function (n) { $('copiaRes').textContent = '✓ Copia restaurada (' + n + ' mensajes nuevos).'; pintarTodo(); })
+    .catch(function (e) { $('copiaRes').textContent = '✗ ' + ((e && e.message) || e); });
+};
+
+/* ---------- conectores ---------- */
+function pintarConectores() {
+  var h = '';
+  CONECTORES.LISTA.forEach(function (k) {
+    var on = CONECTORES.activo(k.id), extra = '';
+    if (k.google && on) { var t = ACCESO.pase(k.google); extra = t ? '<div class="peq ok">✓ Permiso de Google activo en este aparato</div>' : '<div class="fila"><button class="pri" data-pase="' + k.id + '">Dar permiso a Google</button></div>'; }
+    h += '<label class="con"><span class="ic">' + k.icono + '</span><span class="tx"><b>' + esc(k.nombre) + '</b>' + (k.red ? '' : ' <span class="peq ok">sin internet</span>') +
+      '<div class="peq">' + esc(k.que) + '</div><div class="sale">Qué sale: ' + esc(k.salen) + '</div>' + extra + '<div class="res" id="cr_' + k.id + '"></div></span>' +
+      '<input type="checkbox" data-con="' + k.id + '"' + (on ? ' checked' : '') + '></label>';
+  });
+  $('conectores').innerHTML = h;
+  ACCESO.estado().then(function (e) { if (!e.google) { var b = document.querySelector('[data-pase]'); if (b) { b.disabled = true; $('cr_' + b.dataset.pase).textContent = 'Google aún no está activado en M.I.A.'; } } });
+}
+$('conectores').addEventListener('change', function (ev) { var i = ev.target.dataset.con; if (!i) return; CONECTORES.poner(i, ev.target.checked); pintarConectores(); });
+$('conectores').addEventListener('click', function (ev) {
+  var id = ev.target.dataset && ev.target.dataset.pase; if (!id) return; ev.preventDefault();
+  ACCESO.pedirPase(CONECTORES.INFO[id].google, (CUENTA.datos() || {}).email).then(pintarConectores, function (e) { $('cr_' + id).textContent = '✗ ' + e.message; });
+});
+
+/* ---------- cuenta ---------- */
+function pintarCuenta() {
+  var d = CUENTA.datos(), c = CUENTA.cerebro(), u = CUENTA.ultima();
+  if (!d) { $('cuentaInfo').textContent = 'Sin conexión: M.I.A. funciona con lo que hay en este aparato y subirá los cambios al volver internet.'; return; }
+  $('cuentaInfo').textContent = d.email + (d.nombre ? ' · ' + d.nombre : '') + '\nPlan: ' + ({ prueba: 'prueba', gratis: 'gratis', plus: 'Plus' }[d.plan] || d.plan) +
+    (c ? ' · cerebro de M.I.A. hoy: ' + c.usadas + ' de ' + c.tope : '') +
+    '\nÚltima sincronización: ' + (u.t ? new Date(u.t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : 'todavía no') + (u.error ? ' · ⚠ ' + u.error : ' ✓');
+}
+$('sincro').onclick = function () { this.textContent = 'Sincronizando…'; var b = this; CUENTA.sincronizar().then(function () { b.textContent = 'Sincronizar ahora'; pintarTodo(); }); };
+$('salir').onclick = function () { if (confirm('¿Cerrar sesión? Tu memoria se queda en tu cuenta y se borra de este aparato.')) CUENTA.salir(); };
+function pintarCuentaGoogle() {
+  var d = CUENTA.datos(); if (!d) return;
+  $('avisoPrestada').hidden = !CUENTA.clavesPrestadas();
+  var soloG = d.tieneClave === false;
+  $('detClave').hidden = !soloG; $('filaPassBorrar').hidden = soloG; $('gBorrar').hidden = !soloG;
+  $('borrarComo').textContent = soloG ? 'Confirma con Google para borrarla.' : 'Escribe tu contraseña para confirmarlo.';
+  if (!soloG) return;
+  ACCESO.botonGoogle($('gBorrar'), 'borrar', 'continue_with');
+  $('detClave').ontoggle = function () { if (this.open && !CRED_CLAVE) ACCESO.botonGoogle($('gClave'), 'clave', 'continue_with'); };
+}
+var CRED_CLAVE = '';
+$('guardarClave').onclick = function () {
+  var a = $('np1').value, b = $('np2').value;
+  if (a.length < 8) { $('claveRes').textContent = 'La contraseña tiene que tener al menos 8 caracteres.'; return; }
+  if (a !== b) { $('claveRes').textContent = 'Las dos contraseñas no coinciden.'; return; }
+  $('claveRes').textContent = 'Guardando…';
+  CUENTA.google(CRED_CLAVE, { nueva: a }).then(function () { return CUENTA.yo(); }).then(function () { CRED_CLAVE = ''; $('claveP2').hidden = true; $('claveRes').textContent = '✓ Hecho: ya puedes entrar también con tu correo y contraseña.'; pintarTodo(); },
+    function (e) { $('claveRes').textContent = '✗ ' + e.message; });
+};
+// vuelta de Google (borrar la cuenta o ponerle contraseña)
+function vueltaGoogle(V) {
+  if (!V || V.espera) return;
+  ir('cuenta');
+  if (V.error) { $('borrarRes').textContent = '✗ ' + V.error; return; }
+  if (V.accion === 'clave') { CRED_CLAVE = V.cred; $('detClave').open = true; $('gClave').hidden = true; $('claveP2').hidden = false; $('detClave').scrollIntoView({ block: 'center' }); }
+  if (V.accion === 'borrar') setTimeout(function () {
+    if (!confirm('Última pregunta: ¿borrar tu cuenta de M.I.A. para siempre?')) return;
+    CUENTA.borrarCuenta(null, V.cred).then(function () { location.replace('entrar.html'); }, function (e) { $('borrarRes').textContent = '✗ ' + e.message; });
+  }, 300);
+}
+$('borrarCuenta').onclick = function () {
+  var p = $('passBorrar').value; if (!p) { $('borrarRes').textContent = 'Escribe tu contraseña.'; return; }
+  if (!confirm('Última pregunta: ¿borrar tu cuenta de M.I.A. para siempre?')) return;
+  CUENTA.borrarCuenta(p).then(function () { location.replace('entrar.html'); }, function (e) { $('borrarRes').textContent = '✗ ' + e.message; });
+};
+
+function pintarMenu() {
+  var d = CUENTA.datos(), c = CUENTA.cerebro(), e = PONY.energia();
+  if (d) $('m-cuenta').textContent = d.email;
+  $('m-cerebros').textContent = e.sin ? 'Contesta Mini Pony' : e.todos ? 'Agotado por hoy: contesta Mini Pony' : e.pct === null ? 'Aprendiendo cuánto aguantan' : '⚡ ' + e.pct + '% hoy';
+  $('regaloTxt').textContent = c && c.tope > 0 ? 'regalo de M.I.A.: ' + c.tope + ' respuestas al día (hoy llevas ' + c.usadas + ') para charlas más difíciles. Cuando se acaban, contesta Mini Pony.' : 'ahora no viene incluido: contesta Mini Pony o tus propios cerebros.';
+}
+function pintarTodo() { pintarMenu(); pintarCuenta(); pintarCuentaGoogle(); pintarConectores(); pintarCerebros(); pintarEstado(); pintarTu(); pintarMem(); }
+var VG = ACCESO.vuelta();
+MEM.listo.then(CUENTA.exigir).then(function () {
+  setTimeout(function () { vueltaGoogle(VG); }, 0);
+  var q = new URLSearchParams(location.search), code = q.get('code');
+  if (code) {   // vuelta de OpenRouter
+    history.replaceState(null, '', location.pathname + '#cerebros'); mostrar();
+    pintarTodo(); $('r_openrouter').textContent = 'Terminando de conectar…';
+    CONEX.orCanjear(code).then(function () { pintarCerebros(); $('r_openrouter').textContent = ''; return probar('openrouter'); })
+      .catch(function (e) { pintarCerebros(); $('r_openrouter').textContent = '✗ ' + e.message; });
+  } else pintarTodo();
+  fetch('version.txt', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) { $('ver').textContent = v ? 'M.I.A. · ' + v.trim() : 'M.I.A.'; }).catch(function () {});
+});
+})();
