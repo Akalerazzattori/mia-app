@@ -171,7 +171,7 @@ body.kbopen #app{padding-bottom:0}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v96</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v97</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -518,6 +518,9 @@ var PIPER={es:[{id:'rocio',premium:true,n:'Rocío (andaluz · premium ★)',salu
 var VOZ_PERFIL='mia';   // 'mia' = voz normal; si no, el id de la voz Piper elegida (solo castellano)
 function perfilDe(id){return PERFILES.filter(function(p){return p.id===id})[0]||PERFILES[0]}
 function vozElegida(l){try{return localStorage.getItem('mia_voz_'+l)||''}catch(e){return''}}
+// Al volver a Mía desde Ajustes (el navegador la restaura sin recargarla) hay que releer qué voz se eligió
+function refrescaVoz(){try{var g=localStorage.getItem('mia_perfil')||'';if(PERFILES.some(function(p){return p.id===g}))$('lang').value=perfilDe(g).lang;calcVozPerfil();if(VOZ_PERFIL!=='mia'&&window.VozPiper)VozPiper.preparar(VOZ_PERFIL).catch(function(){})}catch(e){}}
+window.addEventListener('pageshow',refrescaVoz);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')refrescaVoz()});
 function calcVozPerfil(){var l=$('lang').value.slice(0,2),e=vozElegida(l);VOZ_PERFIL=(e.indexOf('piper:')===0&&(PIPER[l]||[]).length)?e.slice(6):'mia';return VOZ_PERFIL}
 (function(){var g='';try{g=localStorage.getItem('mia_perfil')||''}catch(e){}
  // antes Rocío era un perfil aparte: pasa a ser una voz de Mía · Español
@@ -639,7 +642,7 @@ function say(text,emotion,after,forzar,reanudar){text=String(text||'').replace(/
   function sig(){if(my!==SAYN||done)return;if(k0>=fr.textos.length){fin();return}var k=k0++;if(CUR){CUR.pos=fr.pos[k];CUR.audio=false}
    gen(k).then(function(b){if(my!==SAYN||done)return;gen(k+1);au.onended=sig;au.onerror=falla;au.src=URL.createObjectURL(b);
     return au.play().then(function(){CUR_AUDIO_OK=true;setEmo(emo2);talking=true;if(!REMOTO)hookAmp()})}).catch(falla)}
-  if(!VozPiper.lista(vid)){status('Preparando la voz…');setTimeout(function(){if(my===SAYN&&!done&&!CUR_AUDIO_OK){falla('tarda demasiado')}},9000)}
+  if(!VozPiper.lista(vid)){status('Preparando la voz…');setTimeout(function(){if(my===SAYN&&!done&&!CUR_AUDIO_OK){falla('tarda demasiado')}},40000)}
   sig();return}
  if(reanudar==='audio'&&au.src){var tom2=false;au.onended=au.onerror=fin;CUR.audio=true;
   au.play().then(function(){setEmo(emo2);talking=true;if(!REMOTO)hookAmp()}).catch(function(){if(!tom2){tom2=true;viaBrowser()}});return}
