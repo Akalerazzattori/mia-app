@@ -127,7 +127,7 @@ html{background:#050305}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v93</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v94</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -163,6 +163,7 @@ html{background:#050305}
   <select id="perfil" style="display:none"></select>
   <select id="lang" style="display:none"><option value="es-ES">Español</option><option value="ca-ES">Català</option><option value="en-US">English</option></select>
   <select id="voice" title="Voz de Mía (cada voz habla su idioma; Mía te entiende igual)"></select>
+  <button id="vozrocio" type="button" style="display:none" title="La voz de Rocío no está publicada: se guarda en este aparato desde sus dos archivos">🎙 Instalar la voz de Rocío (elegir sus 2 archivos)</button>
   <button id="pruebason" type="button" title="Si no oyes a Mía, púlsalo hasta que la oigas bien: se guarda la manera que funcione">🔊 Prueba de sonido</button>
   <label title="Cuánto silencio espera Mía para saber que has terminado de hablar">Espera al callarte <input id="pause" type="range" min="1" max="4" step=".5" value="2" style="width:90px;padding:0"> <span id="pv">2 s</span></label>
   <label id="smw" title="En modo privado, que no guarde nada de lo que habláis"><input type="checkbox" id="sinmem" style="width:auto"> 🔒 Sin memoria: no guardo lo que hablamos</label>
@@ -479,12 +480,14 @@ function calcVozPerfil(){var l=$('lang').value.slice(0,2),e=vozElegida(l);VOZ_PE
  if(VOZ_PERFIL!=='mia'&&window.VozPiper){var vp0=VOZ_PERFIL;VozPiper.hay(vp0).then(function(h){PIPER_INST[vp0]=h;if(h)VozPiper.preparar(vp0).catch(function(){});else{try{localStorage.removeItem('mia_voz_es')}catch(e){}calcVozPerfil();fillVoices()}})}})();
 // En la app las voces Piper están siempre en la lista (se calculan en el aparato). En el servidor viejo del Fujitsu, solo si están instaladas.
 var PIPER_OK=!!window.VozPiper;
-if(PIPER_OK)(PIPER.es||[]).forEach(function(v){VozPiper.hay(v.id).then(function(h){PIPER_INST[v.id]=h;try{fillVoices()}catch(e){}})});
+if(PIPER_OK)(PIPER.es||[]).forEach(function(v){VozPiper.hay(v.id).then(function(h){PIPER_INST[v.id]=h;muestraBotonVoz();try{fillVoices()}catch(e){}})});
 if(!PIPER_OK)fetch('/voces').then(function(r){return r.json()}).then(function(ids){if(Array.isArray(ids)&&ids.indexOf('rocio')>=0){PIPER_OK=true;fillVoices()}}).catch(function(){});
 // Elegir los archivos de la voz (rocio.onnx + rocio.onnx.json) desde este aparato. No se suben a ningún sitio.
-function pedirVoz(v,siNo){var f=document.createElement('input');f.type='file';f.multiple=true;
+$('vozrocio').onclick=function(){pedirVoz(PIPER.es[0],function(){})};
+function muestraBotonVoz(){try{$('vozrocio').style.display=(window.VozPiper&&!PIPER_INST.rocio)?'':'none'}catch(e){}}
+function pedirVoz(v,siNo){var f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.onnx,.json,application/json,application/octet-stream';
  f.onchange=function(){status('Guardando la voz de '+v.n+' en este aparato…');
-  VozPiper.instalar(v.id,f.files).then(function(){PIPER_INST[v.id]=true;aplicarIdioma('es-ES');try{localStorage.setItem('mia_voz_es','piper:'+v.id)}catch(e){}calcVozPerfil();fillVoices();info('✓ Voz '+v.n+' guardada en este aparato');say(v.saludo,'contenta',null,'es')})
+  VozPiper.instalar(v.id,f.files).then(function(){PIPER_INST[v.id]=true;muestraBotonVoz();aplicarIdioma('es-ES');try{localStorage.setItem('mia_voz_es','piper:'+v.id)}catch(e){}calcVozPerfil();fillVoices();info('✓ Voz '+v.n+' guardada en este aparato');say(v.saludo,'contenta',null,'es')})
   .catch(function(e){info('No he podido guardar la voz: '+((e&&e.message)||e));status(textoReposo());siNo()})};
  f.click()}
 var PIPER_INST={};   // qué voces Piper están ya guardadas en ESTE aparato
@@ -518,8 +521,7 @@ function fillVoices(){
    VozPiper.hay(v.id).then(function(h){
     if(h){aplica();fija(val);PIPER_INST[v.id]=true;status('Preparando la voz…');VozPiper.preparar(v.id).catch(function(){});say(v.saludo,'contenta',null,'es')}
     else{PIPER_INST[v.id]=false;try{if((localStorage.getItem('mia_voz_'+l)||'').indexOf('piper:')===0)localStorage.removeItem('mia_voz_'+l)}catch(e){}calcVozPerfil();fillVoices();   // no se queda elegida: sigue la voz de antes
-     info('Rocío todavía no está en este aparato: la voz aún no está publicada. Si tienes sus dos archivos ('+v.id+'.onnx y '+v.id+'.onnx.json), elígelos ahora.');
-     pedirVoz(v,function(){fillVoices()})}});return}
+     muestraBotonVoz();info(L('Rocío aún no está en este aparato. Pulsa «🎙 Instalar la voz de Rocío» aquí abajo y elige sus 2 archivos.','Rocío encara no és en aquest aparell. Prem «🎙 Instalar la veu de Rocío» aquí sota i tria els 2 fitxers.','Rocío isn\'t on this device yet. Tap “🎙 Instalar la voz de Rocío” below and pick her 2 files.'))}});return}
   aplica();fija(val);fillVoices();sayFijo('Hola, así sueno ahora.','Hola, ara sono així.','contenta',null,'Hi, this is how I sound now.')}
 }
 if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=fillVoices;fillVoices()}
