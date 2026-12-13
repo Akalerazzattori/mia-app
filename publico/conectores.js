@@ -136,6 +136,8 @@ var CONECTORES = (function () {
   var LISTA = [
     { id: 'tiempo', icono: '🌦️', nombre: 'El tiempo', que: 'Previsión de hoy y mañana en tu ciudad o en la que digas.', salen: 'El nombre o la posición de la ciudad, a Open-Meteo.', red: true, defecto: true, propio: true },
     { id: 'wikipedia', icono: '📚', nombre: 'Wikipedia', que: '«¿Quién es…?», «¿qué es…?» cuando no hay cerebro grande.', salen: 'El tema que preguntas, a Wikipedia.', red: true, defecto: true, propio: true },
+    { id: 'musica', icono: '🎵', nombre: 'Música (YouTube / Spotify)', que: '«Pon Despacito», «ponme algo de Julio Iglesias»: te deja un botón para abrirla.', salen: 'Nada hasta que tocas el botón; entonces, el nombre de la canción, a YouTube o Spotify.', red: true, defecto: true, propio: true },
+    { id: 'mapas', icono: '🗺️', nombre: 'Sitios en el mapa', que: '«¿Hay buenos restaurantes en Malgrat?»: te deja un botón a Google Maps.', salen: 'Nada hasta que tocas el botón; entonces, lo que buscas, a Google Maps.', red: true, defecto: true, propio: true },
 
     { id: 'moneda', icono: '💱', nombre: 'Cambio de moneda', que: '«¿Cuántos dólares son 50 euros?», «¿a cuánto está la libra?» (tipos del Banco Central Europeo).', salen: 'Solo las monedas, a Frankfurter.', red: true, defecto: true,
       mira: function (t) {
