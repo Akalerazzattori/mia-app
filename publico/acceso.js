@@ -121,3 +121,11 @@ var ACCESO = (function () {
 
   return { estado: estado, botonGoogle: botonGoogle, vuelta: vuelta, robot: robot, robotGastado: robotGastado, pase: pase, pedirPase: pedirPase, quitarPase: quitarPase };
 })();
+// visita anónima para las estadísticas del Creador: solo la página y la web de procedencia (sin cookies ni datos personales)
+(function () {
+  try {
+    var r = document.referrer || '', h = ''; try { h = r ? new URL(r).hostname : ''; } catch (e) {}
+    if (h === location.hostname) h = '';
+    fetch('/api/visita', { method: 'POST', keepalive: true, credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p: location.pathname, r: h }) }).catch(function () {});
+  } catch (e) {}
+})();

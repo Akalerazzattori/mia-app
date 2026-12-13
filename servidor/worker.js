@@ -14,7 +14,7 @@ const DIA_SEG = 86400;
 const SES_USUARIO = 30 * DIA_SEG, SES_ADMIN = 8 * 3600;
 const CK_USUARIO = '__Host-mia', CK_ADMIN = '__Host-mia_adm';
 const AJUSTES_DEF = { prueba_dia: '15', plus_dia: '150', tope_global: '150', registro: '1' };
-const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad|conectores)$/;
+const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad|conectores|conex_nombres)$/;
 
 const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS usuarios(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, hash TEXT NOT NULL, sal TEXT NOT NULL,
@@ -30,7 +30,8 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS uso(uid TEXT NOT NULL, dia TEXT NOT NULL, n INTEGER DEFAULT 0, PRIMARY KEY(uid, dia))`,
   `CREATE TABLE IF NOT EXISTS ajustes(k TEXT PRIMARY KEY, v TEXT)`,
   `CREATE TABLE IF NOT EXISTS adm_ses(h TEXT PRIMARY KEY, exp INTEGER NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS adm_registro(t INTEGER, accion TEXT)`
+  `CREATE TABLE IF NOT EXISTS adm_registro(t INTEGER, accion TEXT)`,
+  `CREATE TABLE IF NOT EXISTS visitas(dia TEXT NOT NULL, tipo TEXT NOT NULL, clave TEXT NOT NULL, n INTEGER DEFAULT 0, PRIMARY KEY(dia, tipo, clave))`
 ];
 // columnas añadidas después (una base ya creada no las tiene): se añaden una vez; si ya existen, falla y se ignora
 const COLUMNAS_NUEVAS = ['ALTER TABLE usuarios ADD COLUMN google TEXT', 'ALTER TABLE usuarios ADD COLUMN llave TEXT'];
@@ -430,20 +431,43 @@ async function adminSalir(env, req) {
 async function adminApi(env, req, url) {
   const p = url.pathname.slice('/api/admin/'.length), q = url.searchParams;
   if (req.method === 'GET' && p === 'resumen') {
-    const dia = hoy(), [us, act, cv, uso, oido, aj, reg] = await Promise.all([
+    const dia = hoy(), hace7 = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), [us, act, act7, nue, nue7, cv, uso, oido, vis, vis7, aj, reg] = await Promise.all([
       env.DB.prepare('SELECT COUNT(*) AS n FROM usuarios').first(),
       env.DB.prepare('SELECT COUNT(*) AS n FROM usuarios WHERE visto > ?').bind(ahora() - DIA_SEG).first(),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM usuarios WHERE visto > ?').bind(ahora() - 7 * DIA_SEG).first(),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM usuarios WHERE creado > ?').bind(ahora() - DIA_SEG).first(),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM usuarios WHERE creado > ?').bind(ahora() - 7 * DIA_SEG).first(),
       env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(n), 0) AS m FROM convs').first(),
       env.DB.prepare("SELECT n FROM uso WHERE uid = '*' AND dia = ?").bind(dia).first(),
       env.DB.prepare("SELECT n FROM uso WHERE uid = 'oir:*' AND dia = ?").bind(dia).first(),
+      env.DB.prepare("SELECT n FROM visitas WHERE dia = ? AND tipo = 'total'").bind(dia).first(),
+      env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM visitas WHERE dia >= ? AND tipo = 'total'").bind(hace7).first(),
       ajustes(env),
       env.DB.prepare('SELECT t, accion FROM adm_registro ORDER BY t DESC LIMIT 15').all()]);
-    return json({ usuarios: us.n, activos_hoy: act.n, conversaciones: cv.n, mensajes: cv.m, cerebro_hoy: uso?.n || 0, oido_hoy: oido?.n || 0, ajustes: aj, registro: reg.results });
+    return json({ usuarios: us.n, activos_hoy: act.n, activos_7: act7.n, nuevos_hoy: nue.n, nuevos_7: nue7.n, conversaciones: cv.n, mensajes: cv.m,
+      cerebro_hoy: uso?.n || 0, oido_hoy: oido?.n || 0, visitas_hoy: vis?.n || 0, visitas_7: vis7?.n || 0, ajustes: aj, registro: reg.results });
+  }
+  if (req.method === 'GET' && p === 'visitas') {
+    const dias = Math.min(90, Math.max(1, parseInt(q.get('dias') || '14', 10))), desde = new Date(Date.now() - (dias - 1) * 864e5).toISOString().slice(0, 10);
+    const r = (await env.DB.prepare('SELECT dia, tipo, clave, n FROM visitas WHERE dia >= ? ORDER BY dia').bind(desde).all()).results;
+    const porDia = {}, grupos = { pais: {}, aparato: {}, origen: {}, pagina: {} };
+    r.forEach((x) => { if (x.tipo === 'total') porDia[x.dia] = x.n; else if (grupos[x.tipo]) grupos[x.tipo][x.clave] = (grupos[x.tipo][x.clave] || 0) + x.n; });
+    const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 15);
+    return json({ dias, por_dia: porDia, pais: top(grupos.pais), aparato: top(grupos.aparato), origen: top(grupos.origen), pagina: top(grupos.pagina) });
+  }
+  if (req.method === 'GET' && p === 'uso') {
+    const desde = new Date(Date.now() - 13 * 864e5).toISOString().slice(0, 10);
+    const dias = (await env.DB.prepare("SELECT dia, uid, n FROM uso WHERE dia >= ? AND uid IN ('*', 'oir:*') ORDER BY dia").bind(desde).all()).results;
+    const top = (await env.DB.prepare("SELECT u.email, x.n FROM uso x JOIN usuarios u ON u.id = x.uid WHERE x.dia = ? ORDER BY x.n DESC LIMIT 10").bind(hoy()).all()).results;
+    const cer = (await env.DB.prepare("SELECT v FROM kv WHERE k = 'conex_nombres'").all()).results, cuenta = {};
+    cer.forEach((x) => { try { JSON.parse(x.v).forEach((c) => { cuenta[c] = (cuenta[c] || 0) + 1; }); } catch (e) {} });
+    return json({ dias, top_hoy: top, cerebros: cuenta, ajustes: await ajustes(env) });
   }
   if (req.method === 'GET' && p === 'usuarios') {
     const b = '%' + String(q.get('q') || '').toLowerCase().replace(/[%_]/g, '') + '%';
     const r = await env.DB.prepare(`SELECT u.id, u.email, u.nombre, u.plan, u.bloqueado, u.creado, u.visto,
-        (SELECT COUNT(*) FROM convs c WHERE c.uid = u.id) AS convs, (SELECT n FROM uso WHERE uid = u.id AND dia = ?) AS hoy
+        (SELECT COUNT(*) FROM convs c WHERE c.uid = u.id) AS convs, (SELECT n FROM uso WHERE uid = u.id AND dia = ?) AS hoy,
+        (SELECT v FROM kv WHERE uid = u.id AND k = 'conex_nombres') AS cerebros, u.google IS NOT NULL AS con_google
         FROM usuarios u WHERE lower(u.email) LIKE ? OR lower(u.nombre) LIKE ? ORDER BY u.visto DESC LIMIT 200`).bind(hoy(), b, b).all();
     return json({ usuarios: r.results });
   }
@@ -453,8 +477,9 @@ async function adminApi(env, req, url) {
     if (!u) return json({ error: 'no existe' }, 404);
     const kv = (await env.DB.prepare("SELECT k, v, t FROM kv WHERE uid = ? AND k <> 'conex_cifradas'").bind(id).all()).results;
     const convs = (await env.DB.prepare('SELECT conv, fuente, n, ts FROM convs WHERE uid = ? ORDER BY ts DESC LIMIT 500').bind(id).all()).results;
+    const usoHoy = (await env.DB.prepare('SELECT uid, n FROM uso WHERE dia = ? AND uid IN (?, ?)').bind(hoy(), id, 'oir:' + id).all()).results;
     await registrarAdmin(env, 'vio la ficha de ' + u.email);
-    return json({ usuario: u, kv, convs });
+    return json({ usuario: u, kv, convs, cerebro_hoy: usoHoy.find((x) => x.uid === id)?.n || 0, oido_hoy: usoHoy.find((x) => x.uid === 'oir:' + id)?.n || 0 });
   }
   if (req.method === 'GET' && p === 'conv') {
     const r = await env.DB.prepare('SELECT conv, fuente, datos FROM convs WHERE uid = ? AND conv = ?').bind(String(q.get('id') || ''), String(q.get('conv') || '')).first();
@@ -485,10 +510,10 @@ async function adminApi(env, req, url) {
 }
 
 const ENTRAR_ADMIN = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>M.I.A. · administración</title><style nonce="{{N}}">body{font-family:system-ui,sans-serif;background:#0f1117;color:#e9ecf3;display:grid;place-items:center;min-height:100vh;margin:0}
+<title>M.I.A. · Panel del Creador</title><style nonce="{{N}}">body{font-family:system-ui,sans-serif;background:#0f1117;color:#e9ecf3;display:grid;place-items:center;min-height:100vh;margin:0}
 form{background:#171a23;padding:28px;border-radius:14px;width:min(360px,90vw)}input,button{width:100%;box-sizing:border-box;padding:12px;margin-top:10px;border-radius:9px;border:1px solid #2c3242;background:#0f1117;color:inherit;font-size:16px}
 button{background:#5b8cff;border:0;font-weight:600;cursor:pointer}#e{color:#ff8a7a;min-height:1.2em;margin-top:8px}</style></head>
-<body><form id="f"><h2>🔐 Administración</h2><input type="password" id="k" placeholder="Clave de administrador" autocomplete="current-password" required><button>Entrar</button><div id="e"></div></form>
+<body><form id="f"><h2>👑 Panel del Creador</h2><input type="password" id="k" placeholder="Clave del Creador" autocomplete="current-password" required><button>Entrar</button><div id="e"></div></form>
 <script nonce="{{N}}">document.getElementById('f').onsubmit=async function(ev){ev.preventDefault();var e=document.getElementById('e');e.textContent='';
 var r=await fetch('/api/admin/entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave:document.getElementById('k').value})});
 if(r.ok)location.reload();else{var d=await r.json().catch(function(){return{}});e.textContent=d.error||'No se pudo entrar.'}}</script></body></html>`;
@@ -501,11 +526,26 @@ function paginaAdmin(html) {
     'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${n}'; style-src 'nonce-${n}'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` } });
 }
 
+/* ---------- visitas: contadores anónimos por día (sin cookies, sin IP) para el panel del Creador ---------- */
+async function contarVisita(env, req) {
+  const ua = req.headers.get('User-Agent') || '';
+  if (/bot|crawl|spider|slurp|preview|headless|monitor|curl|wget|python-requests/i.test(ua)) return json({ ok: 1 });
+  const d = await leerJSON(req, 1000).catch(() => ({}));
+  const origen = String(d.r || '').toLowerCase().replace(/^www\./, '').replace(/[^a-z0-9.-]/g, '').slice(0, 60) || 'directo';
+  const aparato = /iPhone|iPad|iPod/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'otro';
+  const pais = String((req.cf && req.cf.country) || '??').slice(0, 3);
+  const pagina = (String(d.p || '/').replace(/\.html$/, '').replace(/^\/index$/, '/').replace(/[^a-z0-9/_-]/gi, '') || '/').slice(0, 30), dia = hoy();
+  await env.DB.batch([['total', '*'], ['pais', pais], ['aparato', aparato], ['origen', origen], ['pagina', pagina]].map(([t, c]) =>
+    env.DB.prepare('INSERT INTO visitas(dia, tipo, clave, n) VALUES(?, ?, ?, 1) ON CONFLICT(dia, tipo, clave) DO UPDATE SET n = n + 1').bind(dia, t, c)));
+  return json({ ok: 1 });
+}
+
 /* ---------- entrada ---------- */
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname, m = req.method;
     try {
+      if (p === '/creador' || p === '/creador/') return Response.redirect(url.origin + '/admin', 302);
       if (p === '/admin' || p === '/admin/') { await preparar(env); return paginaAdmin((await esAdmin(env, req)) ? ADMIN_HTML : ENTRAR_ADMIN); }
       if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
       // contra peticiones desde otras webs: lo que cambia algo tiene que venir de aquí mismo
@@ -517,6 +557,7 @@ export default {
       if (p === '/api/estado' && m === 'GET') { const aj = await ajustes(env);
         return json({ registro: aj.registro === '1', google: env.GOOGLE_CLIENT_ID || '', robot: robotActivo(env) ? env.TURNSTILE_SITE : '' }); }
       if (p === '/api/google' && m === 'POST') return await conGoogle(env, req);
+      if (p === '/api/visita' && m === 'POST') return await contarVisita(env, req);
       if (p === '/api/prueba/limpiar' && env.PRUEBAS === '1') { await env.DB.prepare('DELETE FROM intentos').run(); return json({ ok: 1 }); }   // solo pruebas locales
       if (p === '/api/registro' && m === 'POST') return await registro(env, req);
       if (p === '/api/entrar' && m === 'POST') return await entrar(env, req);

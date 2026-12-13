@@ -126,7 +126,7 @@ html{background:#050305}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v90</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v91</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -522,7 +522,9 @@ function mejorVoz(lang){var l=lang.slice(0,2).toLowerCase(),vs=vocesDe(l);
  vs=vs.slice().sort(function(a,b){return sc(b)-sc(a)});return vs[0]||null}
 var SAYN=0;
 var ultimaFrase='';
-function say(text,emotion,after,forzar,reanudar){ultimaFrase=text;
+// red de seguridad: una etiqueta de emoción ((pícara), [contenta]…) nunca se enseña ni se dice
+var EMO_ETQ=/[\[(]\s*(reposo|contenta|riendo|triste|enfadada|sorprendida|p[ií]cara|cansada|curiosa|enamorada|cantando|asustada|pensando|dormida|hablando|llorando|escuchando)\s*[\])]/gi;
+function say(text,emotion,after,forzar,reanudar){text=String(text||'').replace(/^[\s*_]+/,'').replace(EMO_ETQ,'').replace(/\s{2,}/g,' ').trim()||'…';ultimaFrase=text;
  // Solo habla una frase a la vez: lo que estuviera sonando se corta y sus avisos pendientes quedan anulados
  var my=++SAYN;try{au.onended=au.onerror=null;au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
  $('mia').textContent=text;graceUntil=Date.now()+25000;pub({emo:emotion||'hablando',mia:text});

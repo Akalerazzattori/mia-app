@@ -350,8 +350,12 @@ var PONY = (function () {
             var ap = r.match(/\[\[\s*apunta:\s*([\s\S]{4,220}?)\]\]/i);
             if (ap) { r = r.replace(ap[0], ''); if (!esOtra && !pv.sin_memoria && !vetado(ap[1], vs)) apuntarCorrigiendo(ap[1]); }
             r = r.replace(/\[\[[^\]]*\]\]/g, '');
-            var m = r.match(/^\s*\[(\w+)\]\s*/), emo = 'hablando';
-            if (m) { if (EMOS.indexOf(m[1].toLowerCase()) >= 0) emo = m[1].toLowerCase(); r = r.slice(m[0].length); }
+            // etiqueta de emoción: [contenta], (pícara), **[Pícara]**, «Emoción: curiosa»… nunca se dice en voz alta
+            var emo = 'hablando', sinT = function (w) { return String(w || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+            var m = r.match(/^[\s*_]*(?:emoci[oó]n\s*:\s*)?[\[(]\s*([A-Za-zÁÉÍÓÚáéíóúñÑ]+)\s*[\])][\s*_:.,-]*/);
+            if (!m) m = r.match(/^[\s*_]*emoci[oó]n\s*:\s*([A-Za-zÁÉÍÓÚáéíóúñÑ]+)[\s*_:.,-]*/i);
+            if (m && EMOS.indexOf(sinT(m[1])) >= 0) { emo = sinT(m[1]); r = r.slice(m[0].length); }
+            r = r.replace(/[\[(]\s*([A-Za-zÁÉÍÓÚáéíóúñÑ]+)\s*[\])]/g, function (t, w) { return EMOS.indexOf(sinT(w)) >= 0 ? '' : t; }).replace(/\s{2,}/g, ' ').trim();
             r = limpiar(r); reg(p, true); if (!solo) histMarca(p);
             guardarCharla(conv, 'user', texto); guardarCharla(conv, 'assistant', r);
             return { reply: r, emotion: emo, modelo: p, recuerdos: recs.length, otra: esOtra, apunto: !!ap, energia: energia() };

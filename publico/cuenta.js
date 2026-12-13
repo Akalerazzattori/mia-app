@@ -10,7 +10,7 @@
 var CUENTA = (function () {
   'use strict';
   var VUELTAS = 300000, YO = null, CEREBRO = null;
-  var SINCRO_KV = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conectores)$/;
+  var SINCRO_KV = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conectores|conex_nombres)$/;
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
   function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
@@ -189,7 +189,10 @@ var CUENTA = (function () {
   function arrancarSync() {
     if (ARRANCADO) return; ARRANCADO = true;
     MEM.alCambiar(marcar);
-    window.addEventListener('mia-conex', function () { marcar('kv', 'conex_cifradas'); });
+    // solo los NOMBRES de los cerebros conectados (nunca las claves): para que el Creador sepa qué usa cada persona
+    function nombresConex() { try { var n = CONEX.activos().filter(function (p) { return p !== 'mia'; }).sort(); if (JSON.stringify(n) !== JSON.stringify(MEM.get('conex_nombres', null))) MEM.set('conex_nombres', n); } catch (e) {} }
+    window.addEventListener('mia-conex', function () { marcar('kv', 'conex_cifradas'); nombresConex(); });
+    setTimeout(nombresConex, 4000);
     window.addEventListener('online', function () { programar(1000); });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') programar(500); else sincronizar(); });
     setInterval(function () { if (document.visibilityState === 'visible') sincronizar(); }, 60000);
