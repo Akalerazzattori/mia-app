@@ -31,7 +31,7 @@ Object.keys(EMO).forEach(function(k){var e=EMO[k];e.L=Object.assign({},BASE,e.L)
 function cp(e){return{L:Object.assign({},e.L),R:Object.assign({},e.R),head:e.head,col:e.col.slice(),shk:e.shk,bnc:e.bnc}}
 var hs=0,ampExt=-1;var cur=cp(EMO.dormida),emo='dormida',talking=false,level=0,blink=0,blinkT=0,nextBlink=2,sacc={x:0,y:0,tx:0,ty:0},nextSacc=1,ta=0,eqv=0,eqa=0;
 var IDLE={escuchando:.6,sorprendida:.2,triste:.2,cansada:.2};
-function setEmo(n){if(!EMO[n])return;emo=n;document.body.setAttribute('data-emo',n)}
+var emoT=0;function setEmo(n){if(!EMO[n])return;if(n!==emo)emoT=performance.now();emo=n;document.body.setAttribute('data-emo',n)}
 function lerp(a,b,k){return a+(b-a)*k}
 function sm(a,b,x){x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
 function mix(c,w,a){return c.map(function(v){return lerp(v,w,a)})}
@@ -49,8 +49,13 @@ function dyn(T,tl,tr){
  if(emo==='escuchando'){tl.pup=tr.pup=22+level*9;tl.gx=tr.gx=Math.sin(T*.5)*6}
 }
 var last=performance.now(),T=0;
+/* v103: solo se toca la página cuando un valor cambia de verdad (antes se reescribía todo ~33 veces por segundo y el móvil iba lento) */
+var colPrev='';function sa(el,k,v){var c=el.__a||(el.__a={});if(c[k]!==v){c[k]=v;el.setAttribute(k,v)}}
+function ss(el,k,v){var c=el.__s||(el.__s={});if(c[k]!==v){c[k]=v;el.style[k]=v}}
 function frame(now){
- if(now-last<30){requestAnimationFrame(frame);return}
+ /* v103: en calma (sin hablar, sin escuchar, sin parpadear) basta con ~15 imágenes por segundo: el móvil va mucho más suelto */
+ var calma=!talking&&!active&&blinkT<=0&&nextBlink>.15&&hs<.01&&eqv<.01&&now-emoT>1500;
+ if(now-last<(calma?66:30)){requestAnimationFrame(frame);return}
  var dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
  var tg=EMO[emo],k=1-Math.exp(-dt*7);
  var tl=Object.assign({},tg.L),tr=Object.assign({},tg.R);
@@ -68,9 +73,9 @@ function frame(now){
  sacc.x=lerp(sacc.x,sacc.tx,1-Math.exp(-dt*14));sacc.y=lerp(sacc.y,sacc.ty,1-Math.exp(-dt*14));
  var br=Math.sin(T*(asleep?1.1:1.8))*(asleep?.025:.012);
  var headA=cur.head+Math.sin(T*.7)*.7+(talking?Math.sin(T*4.6)*1.2:0);
- $('head').setAttribute('transform','translate(500,300) rotate('+headA.toFixed(2)+') translate(-500,-300)');
+ sa($('head'),'transform','translate(500,300) rotate('+headA.toFixed(2)+') translate(-500,-300)');
  var c=cur.col;var st=document.documentElement.style;
- st.setProperty('--c',rgb(c));st.setProperty('--c2',rgb(mix(c,[255,255,255],.7)));
+ var c1=rgb(c);if(c1!==colPrev){colPrev=c1;st.setProperty('--c',c1);st.setProperty('--c2',rgb(mix(c,[255,255,255],.7)))}
  
  var jx=Math.sin(T*(tg.shf))*cur.shk,jy=(emo==='riendo'?-Math.abs(Math.sin(T*tg.bnf)):Math.sin(T*tg.bnf))*cur.bnc;
  ['L','R'].forEach(function(s){
@@ -78,30 +83,30 @@ function frame(now){
   var ring=sm(.55,.95,p.f);
   var lt=lerp(p.lt,1.05,blink*ring),sy=1-blink*.85*(1-ring);
   var sc=p.sc*(1+br);
-  $('e'+s).setAttribute('transform','translate('+(CX[s]+p.gx*.2+sacc.x*.2+jx).toFixed(1)+','+(CY+p.gy*.2+jy).toFixed(1)+') scale('+sc.toFixed(3)+','+(sc*sy).toFixed(3)+')');
+  sa($('e'+s),'transform','translate('+(CX[s]+p.gx*.2+sacc.x*.2+jx).toFixed(1)+','+(CY+p.gy*.2+jy).toFixed(1)+') scale('+sc.toFixed(3)+','+(sc*sy).toFixed(3)+')');
   var rg=$('rg'+s),f=Math.min(1,Math.max(.02,p.f));
-  rg.setAttribute('stroke-dasharray',(f*100).toFixed(2)+' '+(100-f*100+.01).toFixed(2));
-  rg.setAttribute('transform','rotate('+(-90-f*180+p.ang).toFixed(1)+')');
-  rg.style.opacity=(1-p.heart).toFixed(3);
+  sa(rg,'stroke-dasharray',(f*100).toFixed(2)+' '+(100-f*100+.01).toFixed(2));
+  sa(rg,'transform','rotate('+(-90-f*180+p.ang).toFixed(1)+')');
+  ss(rg,'opacity',(1-p.heart).toFixed(3));
   var lidY=-R-30+lt*(2*R+60);
-  var ck=$('ck'+s);ck.setAttribute('y',lidY.toFixed(1));ck.setAttribute('transform','rotate('+(sg*p.tilt).toFixed(2)+')');
+  var ck=$('ck'+s);sa(ck,'y',lidY.toFixed(1));sa(ck,'transform','rotate('+(sg*p.tilt).toFixed(2)+')');
   var cy=Math.max(-R,Math.min(R,lidY)),hl=Math.sqrt(Math.max(0,R*R-cy*cy))+4;if(lidY>R)hl=R*.6;
-  var ld=$('ld'+s);ld.setAttribute('x1',(-hl).toFixed(1));ld.setAttribute('x2',hl.toFixed(1));
-  $('lg'+s).setAttribute('transform','rotate('+(sg*p.tilt).toFixed(2)+') translate(0,'+lidY.toFixed(1)+')');
-  $('lg'+s).style.opacity=(Math.min(1,Math.max(0,(lt-.03)*14))*ring*(1-p.heart)).toFixed(3);
+  var ld=$('ld'+s);sa(ld,'x1',(-hl).toFixed(1));sa(ld,'x2',hl.toFixed(1));
+  sa($('lg'+s),'transform','rotate('+(sg*p.tilt).toFixed(2)+') translate(0,'+lidY.toFixed(1)+')');
+  ss($('lg'+s),'opacity',(Math.min(1,Math.max(0,(lt-.03)*14))*ring*(1-p.heart)).toFixed(3));
   var pu=$('pu'+s),po=sm(.7,1,p.f)*(1-p.heart);
-  pu.setAttribute('r',Math.max(0,p.pup).toFixed(1));pu.style.opacity=po.toFixed(3);
-  pu.setAttribute('transform','translate('+(p.gx*.8+sacc.x).toFixed(1)+','+(p.gy*.8+sacc.y).toFixed(1)+')');
-  var he=$('he'+s);he.style.opacity=p.heart.toFixed(3);he.setAttribute('transform','scale('+(1+Math.sin(T*6)*.05*p.heart).toFixed(3)+')');
+  sa(pu,'r',Math.max(0,p.pup).toFixed(1));ss(pu,'opacity',po.toFixed(3));
+  sa(pu,'transform','translate('+(p.gx*.8+sacc.x).toFixed(1)+','+(p.gy*.8+sacc.y).toFixed(1)+')');
+  var he=$('he'+s);ss(he,'opacity',p.heart.toFixed(3));sa(he,'transform','scale('+(1+Math.sin(T*6)*.05*p.heart).toFixed(3)+')');
  });
  /* línea de audio */
  var tv=0,aa=0;
  if(talking){tv=.95;aa=ta}else if(emo==='cantando'){tv=.9;aa=.55+.35*Math.sin(T*5)}
  var hv=active?(level>.03?Math.min(1,.45+level*5):(awake&&!speaking?.3:0)):0;
- hs=lerp(hs,hv,1-Math.exp(-dt*14));var H=$('halo');H.style.opacity=hs.toFixed(2);H.style.transform='scale('+(1+hs*.025+level*.05).toFixed(3)+')';$('h1').setAttribute('stroke-width',(4+level*22*hs).toFixed(1));$('h1').setAttribute('stroke-dashoffset',(T*60).toFixed(0));
+ hs=lerp(hs,hv,1-Math.exp(-dt*14));var H=$('halo');ss(H,'opacity',hs.toFixed(2));ss(H,'transform','scale('+(1+hs*.025+level*.05).toFixed(3)+')');if(hs>.005){sa($('h1'),'stroke-width',(4+level*22*hs).toFixed(1));sa($('h1'),'stroke-dashoffset',(T*60).toFixed(0))}
  eqv=lerp(eqv,tv,1-Math.exp(-dt*8));eqa=lerp(eqa,aa,1-Math.exp(-dt*20));
- $('eq').style.opacity=eqv.toFixed(2);
- for(var i=0;i<NB;i++){var prof=Math.exp(-Math.pow((i-(NB-1)/2)/5.2,2));var v=eqa*(.5+.5*Math.sin(T*8+i*.9))*prof;var h=9+v*64;bars[i].setAttribute('height',h.toFixed(1));bars[i].setAttribute('y',(-h/2).toFixed(1))}
+ ss($('eq'),'opacity',eqv.toFixed(2));
+ if(eqv>.003||eqa>.003)for(var i=0;i<NB;i++){var prof=Math.exp(-Math.pow((i-(NB-1)/2)/5.2,2));var v=eqa*(.5+.5*Math.sin(T*8+i*.9))*prof;var h=9+v*64;sa(bars[i],'height',h.toFixed(1));sa(bars[i],'y',(-h/2).toFixed(1))}
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

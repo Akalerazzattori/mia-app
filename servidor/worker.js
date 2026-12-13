@@ -32,6 +32,7 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS uso(uid TEXT NOT NULL, dia TEXT NOT NULL, n INTEGER DEFAULT 0, PRIMARY KEY(uid, dia))`,
   `CREATE TABLE IF NOT EXISTS ajustes(k TEXT PRIMARY KEY, v TEXT)`,
   `CREATE TABLE IF NOT EXISTS adm_ses(h TEXT PRIMARY KEY, exp INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS adm_g(h TEXT PRIMARY KEY, tipo TEXT NOT NULL, exp INTEGER NOT NULL)`,   // segunda llave: «nonce» de Google y pase de 10 min
   `CREATE TABLE IF NOT EXISTS adm_registro(t INTEGER, accion TEXT)`,
   `CREATE TABLE IF NOT EXISTS visitas(dia TEXT NOT NULL, tipo TEXT NOT NULL, clave TEXT NOT NULL, n INTEGER DEFAULT 0, PRIMARY KEY(dia, tipo, clave))`,
   `CREATE TABLE IF NOT EXISTS descargas_voz(uid TEXT NOT NULL, id TEXT NOT NULL, t INTEGER NOT NULL)`,
@@ -567,17 +568,38 @@ async function adminEntrar(env, req) {
   // Segunda llave (S3): con ADMIN_EMAILS puesto en Cloudflare, además de la clave hay que haber entrado con una cuenta de Google de esa lista.
   // Así, aunque alguien consiga ADMIN_KEY, sin el Google de Marc no entra. (Sin ADMIN_EMAILS, solo la clave, como antes.)
   if (segundaLlave(env)) {
-    let g = null;
-    try { g = await carneGoogle(env, d.credential); } catch (e) { return await fallo('Google no ha confirmado tu cuenta. Vuelve a pulsar «Continuar con Google».'); }
-    if (!g.nonce || g.nonce !== String(d.nonce || '')) return await fallo('Google no ha confirmado bien. Vuelve a pulsar «Continuar con Google».');
-    if (!segundaLlave(env).includes(g.email)) return await fallo('Esa cuenta de Google no es la del Creador.');
-    await registrarAdmin(env, 'Google del Creador: ' + g.email);
+    // el pase lo da /api/admin/google cuando Google confirma una cuenta de ADMIN_EMAILS (vale 10 min y una sola entrada)
+    const pase = String(d.pase || '');
+    if (!/^[0-9a-f]{64}$/.test(pase) || !(await env.DB.prepare("SELECT 1 FROM adm_g WHERE h = ? AND tipo = 'p' AND exp > ?").bind(await sha(pase), ahora()).first()))
+      return await fallo('Google no ha confirmado tu cuenta (o han pasado más de 10 minutos). Vuelve a pulsar «Continuar con Google».');
+    await env.DB.prepare('DELETE FROM adm_g WHERE h = ? OR exp < ?').bind(await sha(pase), ahora()).run();
   }
   const tok = azar(32);
   await env.DB.batch([env.DB.prepare('INSERT INTO adm_ses(h, exp) VALUES(?, ?)').bind(await sha(tok), ahora() + SES_ADMIN),
     env.DB.prepare('DELETE FROM adm_ses WHERE exp < ?').bind(ahora())]);
   await registrarAdmin(env, 'entrada al panel');
   return json({ ok: 1 }, 200, { 'Set-Cookie': galleta(CK_ADMIN, tok, SES_ADMIN, true) });
+}
+/* Segunda llave, vuelta de Google (v103). Antes el carné iba y volvía por la página de entrar de la app (#g=… y sessionStorage),
+   y en Safari del iPhone y en la app instalada se perdía por el camino: el panel no llegaba a cargar. Ahora Google lo manda
+   directamente aquí, el servidor lo comprueba y contesta con el paso 2 (la clave) en la misma respuesta. Sin cookies ni sessionStorage.
+   El «nonce» lo da el servidor al pintar /admin, vale 10 min y una sola vez: un carné robado no sirve dos veces. */
+async function adminGoogle(env, req) {
+  const mal = (por) => new Response(null, { status: 303, headers: { Location: '/admin?g=' + por, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+  const lista = segundaLlave(env); if (!lista) return mal('off');
+  const ip = ipDe(req);
+  if (await frenado(env, 'admg:' + ip, 20, 900)) return mal('tope');
+  if (Number(req.headers.get('Content-Length') || 0) > 8000) return mal('mal');
+  let f; try { f = await req.formData(); } catch (e) { return mal('mal'); }
+  let g; try { g = await carneGoogle(env, String(f.get('credential') || '')); } catch (e) { await apuntarIntento(env, 'admg:' + ip); return mal('mal'); }
+  const hn = await sha(g.nonce || '-');
+  const ok = g.nonce && (await env.DB.prepare("DELETE FROM adm_g WHERE h = ? AND tipo = 'n' AND exp > ? RETURNING h").bind(hn, ahora()).first());
+  if (!ok) { await apuntarIntento(env, 'admg:' + ip); return mal('mal'); }
+  if (!lista.includes(g.email)) { await apuntarIntento(env, 'admg:' + ip); await registrarAdmin(env, 'Google NO del Creador: ' + g.email); return mal('otra'); }
+  const pase = azar(32);
+  await env.DB.prepare("INSERT INTO adm_g(h, tipo, exp) VALUES(?, 'p', ?)").bind(await sha(pase), ahora() + 600).run();
+  await registrarAdmin(env, 'Google del Creador: ' + g.email);
+  return paginaAdmin(ENTRAR_ADMIN, { pase });
 }
 async function adminSalir(env, req) {
   const tok = galletas(req)[CK_ADMIN];
@@ -766,26 +788,25 @@ button{background:#e5a52e;color:#1a1206;border:0;font-weight:600;cursor:pointer}
 <div id="paso1" class="oculto"><p class="nota">Paso 1 de 2: entra con tu cuenta de Google.</p><div id="g"></div></div>
 <div id="paso2"><p class="nota oculto" id="gok">✓ Google confirma que eres tú. Paso 2 de 2: la clave.</p>
 <input type="password" id="k" placeholder="Clave del Creador" autocomplete="current-password" required><button>Entrar</button></div><div id="e"></div></form>
-<script nonce="{{N}}">(function(){var G='{{G}}',$=function(i){return document.getElementById(i)},cred='',non='';
-/* segunda llave: Google va y vuelve (pasando por /entrar, que devuelve el carné aquí tras #); el nonce ata el carné a esta pestaña */
-if(G){var h=location.hash;if(h.indexOf('#g=')===0){cred=decodeURIComponent(h.slice(3));history.replaceState(null,'',location.pathname);non=sessionStorage.getItem('mia_g_nonce')||'';
- try{var dat=JSON.parse(decodeURIComponent(escape(atob(cred.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));if(!non||dat.nonce!==non)cred=''}catch(x){cred=''}
- ['mia_g_accion','mia_g_pag','mia_g_nonce'].forEach(function(k){sessionStorage.removeItem(k)});if(!cred)$('e').textContent='Google no ha confirmado bien. Vuelve a intentarlo.'}
- if(!cred){$('paso2').className='oculto';$('k').required=false;$('paso1').className='';var a=new Uint8Array(16);crypto.getRandomValues(a);
-  var n=Array.prototype.map.call(a,function(x){return('0'+x.toString(16)).slice(-2)}).join('');sessionStorage.setItem('mia_g_nonce',n);
-  var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.nonce='{{N}}';s.onerror=function(){$('e').textContent='No se ha podido cargar Google.'};
-  s.onload=function(){google.accounts.id.initialize({client_id:G,ux_mode:'redirect',login_uri:location.origin+'/api/google/vuelta',nonce:n,auto_select:false,itp_support:true,callback:function(){}});
-   google.accounts.id.renderButton($('g'),{type:'standard',theme:'filled_black',size:'large',shape:'pill',text:'continue_with',locale:'es',
-    click_listener:function(){sessionStorage.setItem('mia_g_accion','admin');sessionStorage.setItem('mia_g_pag','/admin')}})};document.head.appendChild(s)}
- else $('gok').className='nota ok';}
-$('f').onsubmit=async function(ev){ev.preventDefault();var e=$('e');e.textContent='';if(G&&!cred)return;
-var r=await fetch('/api/admin/entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave:$('k').value,credential:cred||undefined,nonce:non||undefined})});
-if(r.ok)location.reload();else{var d=await r.json().catch(function(){return{}});e.textContent=d.error||'No se pudo entrar.';if(G&&/Google/.test(d.error||''))setTimeout(function(){location.reload()},2500)}}})();</script></body></html>`;
+<script nonce="{{N}}">(function(){var G='{{G}}',NO='{{NO}}',PASE='{{P}}',ERR='{{E}}',$=function(i){return document.getElementById(i)};
+/* segunda llave: el botón de Google lleva a /api/admin/google, que comprueba la cuenta y devuelve esta página con PASE (paso 2) */
+if(ERR)$('e').textContent=ERR;
+if(G&&!PASE){$('paso2').className='oculto';$('k').required=false;$('paso1').className='';
+ var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.nonce='{{N}}';s.onerror=function(){$('e').textContent='No se ha podido cargar Google. Revisa la conexión y recarga.'};
+ s.onload=function(){google.accounts.id.initialize({client_id:G,ux_mode:'redirect',login_uri:location.origin+'/api/admin/google',nonce:NO,auto_select:false,itp_support:true,callback:function(){}});
+  google.accounts.id.renderButton($('g'),{type:'standard',theme:'filled_black',size:'large',shape:'pill',text:'continue_with',locale:'es'})};document.head.appendChild(s)}
+else if(PASE)$('gok').className='nota ok';
+$('f').onsubmit=async function(ev){ev.preventDefault();var e=$('e');e.textContent='';if(G&&!PASE)return;
+var r=await fetch('/api/admin/entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave:$('k').value,pase:PASE||undefined})});
+if(r.ok)location.replace('/admin');else{var d=await r.json().catch(function(){return{}});e.textContent=d.error||'No se pudo entrar.';if(G&&/Google/.test(d.error||''))setTimeout(function(){location.replace('/admin')},2500)}}})();</script></body></html>`;
 
-function paginaAdmin(html, google) {   // google: el id de Google para la segunda llave (solo en la página de entrar)
-  const n = azar(16), g = google ? String(google).replace(/[^\w.-]/g, '') : '';
+function paginaAdmin(html, o) {   // o (solo en la página de entrar): { google, nonce } para el paso 1, { pase } para el paso 2, { error }
+  o = o || {};
+  const n = azar(16), g = o.google ? String(o.google).replace(/[^\w.-]/g, '') : '';
   const gsi = g ? ' https://accounts.google.com/gsi/' : '';
-  return new Response(html.replaceAll('{{N}}', n).replaceAll('{{G}}', g), { headers: {
+  html = html.replaceAll('{{G}}', g).replaceAll('{{NO}}', /^[0-9a-f]+$/.test(o.nonce || '') ? o.nonce : '')
+    .replaceAll('{{P}}', /^[0-9a-f]+$/.test(o.pase || '') ? o.pase : '').replaceAll('{{E}}', String(o.error || '').replace(/[^\w\s.,:;¿?¡!áéíóúüñÁÉÍÓÚÑ()«»-]/g, ''));
+  return new Response(html.replaceAll('{{N}}', n), { headers: {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff', 'Strict-Transport-Security': 'max-age=31536000',
     'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${n}'${g ? ' https://accounts.google.com/gsi/client' : ''}; style-src 'nonce-${n}'${g ? ' https://accounts.google.com/gsi/style' : ''}; connect-src 'self'${gsi}; frame-src${g ? gsi : " 'none'"}; img-src 'self' data:${g ? ' https://*.googleusercontent.com' : ''}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` } });
@@ -825,12 +846,19 @@ export default {
       if (p === '/admin' || p === '/admin/') { await preparar(env);
         if (!(await paseAccess(env, req))) return new Response('Sin permiso', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
         if (await esAdmin(env, req)) return paginaAdmin(ADMIN_HTML);
-        return paginaAdmin(ENTRAR_ADMIN, segundaLlave(env) && env.GOOGLE_CLIENT_ID ? env.GOOGLE_CLIENT_ID : ''); }
+        const error = { mal: 'Google no ha confirmado bien. Vuelve a pulsar «Continuar con Google».', otra: 'Esa cuenta de Google no es la del Creador.',
+          tope: 'Demasiados intentos. Espera 15 minutos.' }[url.searchParams.get('g')] || '';
+        if (!segundaLlave(env)) return paginaAdmin(ENTRAR_ADMIN, { error });
+        const nonce = azar(16);   // para Google: vale 10 minutos y una sola vez
+        await env.DB.batch([env.DB.prepare("INSERT INTO adm_g(h, tipo, exp) VALUES(?, 'n', ?)").bind(await sha(nonce), ahora() + 600),
+          env.DB.prepare('DELETE FROM adm_g WHERE exp < ?').bind(ahora())]);
+        return paginaAdmin(ENTRAR_ADMIN, { google: env.GOOGLE_CLIENT_ID, nonce, error }); }
       if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
       // contra peticiones desde otras webs: lo que cambia algo tiene que venir de aquí mismo
       // vuelta de Google (modo «ir y volver»): Google envía aquí el carné con un formulario desde accounts.google.com.
       // No se entra aquí: solo se devuelve el carné a la página (tras #, que no viaja a ningún servidor) y ella lo comprueba (nonce) y lo manda a /api/google.
       if (p === '/api/google/vuelta' && m === 'POST') return await vueltaGoogle(req);
+      if (p === '/api/admin/google' && m === 'POST') { await preparar(env); if (!(await paseAccess(env, req))) return new Response('Sin permiso', { status: 403 }); return await adminGoogle(env, req); }   // vuelta de Google al panel (v103)
       if (m !== 'GET' && m !== 'HEAD') { const o = req.headers.get('Origin'); if (!o || o !== url.origin) return json({ error: 'origen' }, 403); }
       // freno por IP (gratis, de Cloudflare, si está «LIMITE_PUBLICO») para lo que se puede llamar sin cuenta y escribe en la base de datos
       if (env.LIMITE_PUBLICO && m === 'POST' && /^\/api\/(registro|entrar|google|admin\/entrar)$/.test(p)) {
