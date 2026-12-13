@@ -31,10 +31,7 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS ajustes(k TEXT PRIMARY KEY, v TEXT)`,
   `CREATE TABLE IF NOT EXISTS adm_ses(h TEXT PRIMARY KEY, exp INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS adm_registro(t INTEGER, accion TEXT)`,
-  `CREATE TABLE IF NOT EXISTS visitas(dia TEXT NOT NULL, tipo TEXT NOT NULL, clave TEXT NOT NULL, n INTEGER DEFAULT 0, PRIMARY KEY(dia, tipo, clave))`,
-  `CREATE TABLE IF NOT EXISTS descargas_voz(uid TEXT NOT NULL, id TEXT NOT NULL, t INTEGER NOT NULL)`,
-  `CREATE INDEX IF NOT EXISTS descargas_voz_uid ON descargas_voz(uid, id, t)`,
-  `CREATE TABLE IF NOT EXISTS voz_acceso(id TEXT NOT NULL, email TEXT NOT NULL, PRIMARY KEY(id, email))`
+  `CREATE TABLE IF NOT EXISTS visitas(dia TEXT NOT NULL, tipo TEXT NOT NULL, clave TEXT NOT NULL, n INTEGER DEFAULT 0, PRIMARY KEY(dia, tipo, clave))`
 ];
 // columnas añadidas después (una base ya creada no las tiene): se añaden una vez; si ya existen, falla y se ignora
 const COLUMNAS_NUEVAS = ['ALTER TABLE usuarios ADD COLUMN google TEXT', 'ALTER TABLE usuarios ADD COLUMN llave TEXT'];
@@ -262,7 +259,7 @@ async function borrarCuenta(env, req, u) {
     const g = await carneGoogle(env, d.credential);
     if (g.sub !== x.google) return json({ error: 'Esa no es la cuenta de Google de esta cuenta.' }, 401);
   } else if (!x.hash || !/^[0-9a-f]{64}$/.test(String(d.clave || '')) || !(await iguales(await sha(x.sal + d.clave), x.hash))) return json({ error: 'Contraseña incorrecta.' }, 401);
-  await env.DB.batch(['convs', 'kv', 'sesiones', 'uso', 'descargas_voz'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE uid = ?`).bind(u.id))
+  await env.DB.batch(['convs', 'kv', 'sesiones', 'uso'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE uid = ?`).bind(u.id))
     .concat([env.DB.prepare('DELETE FROM usuarios WHERE id = ?').bind(u.id)]));
   return json({ ok: 1 }, 200, { 'Set-Cookie': galleta(CK_USUARIO, '', 0) });
 }
@@ -431,99 +428,8 @@ async function adminSalir(env, req) {
   if (tok && /^[0-9a-f]{64}$/.test(tok)) await env.DB.prepare('DELETE FROM adm_ses WHERE h = ?').bind(await sha(tok)).run();
   return json({ ok: 1 }, 200, { 'Set-Cookie': galleta(CK_ADMIN, '', 0, true) });
 }
-/* ---------- voces premium (v96): Rocío y las que vengan ----------
-   El modelo vive en un KV privado (binding VOCES), en trozos de 16 MB, y NUNCA tiene una dirección pública:
-   solo lo sirve este Worker a una cuenta con permiso. Permiso = plan «plus» o correo en la lista de «regalos» (Panel ▸ Voces).
-   Tope: VOZ_TOPE_DIA descargas al día por cuenta (cada /meta cuenta una). No se puede impedir del todo que alguien extraiga el
-   modelo (se calcula en su aparato): se hace difícil y queda apuntado quién lo baja. */
-const VOZ_ID = /^[a-z][a-z0-9_]{1,19}$/, VOZ_TROZO = 16 * 1024 * 1024, VOZ_MAX_TROZOS = 12, VOZ_TOPE_DIA = 3, VOZ_VENTANA = 2 * 3600;
-const VOZ_CATALOGO = ['rocio'];   // voces premium que M.I.A. conoce; las próximas se añaden aquí
-async function vozMeta(env, id) { if (!env.VOCES) return null; try { return await env.VOCES.get('voz:' + id + ':meta', 'json'); } catch (e) { return null; } }
-async function vozPermiso(env, u, id) {
-  if (u.plan === 'plus') return true;
-  return !!(await env.DB.prepare('SELECT 1 AS x FROM voz_acceso WHERE id = ? AND email = ?').bind(id, String(u.email).toLowerCase()).first());
-}
-// Usuario: /api/voz/<id>/acceso (no cuenta) · /meta (cuenta una descarga) · /<n> (trozo; solo tras un /meta reciente)
-async function vozUsuario(env, req, u, url) {
-  const [, , , id, qué] = url.pathname.split('/');
-  if (!VOZ_ID.test(id || '') || !qué) return json({ error: 'no existe' }, 404);
-  if (!(await vozPermiso(env, u, id))) return json({ error: 'sin_permiso' }, 403, { 'Cache-Control': 'private, no-store' });
-  const meta = await vozMeta(env, id);
-  if (qué === 'acceso') return json({ acceso: true, hay: !!meta, bytes: meta ? meta.bytes : 0 }, 200, { 'Cache-Control': 'private, no-store' });
-  if (!meta) return json({ error: 'no_hay' }, 404);
-  if (qué === 'meta') {
-    const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM descargas_voz WHERE uid = ? AND id = ? AND t > ?').bind(u.id, id, ahora() - DIA_SEG).first()).n;
-    if (n >= VOZ_TOPE_DIA) return json({ error: 'demasiadas' }, 429, { 'Cache-Control': 'private, no-store' });
-    await env.DB.prepare('INSERT INTO descargas_voz(uid, id, t) VALUES(?, ?, ?)').bind(u.id, id, ahora()).run();
-    return json({ partes: meta.partes, bytes: meta.bytes, cfg: meta.cfg }, 200, { 'Cache-Control': 'private, no-store' });
-  }
-  if (!/^\d{1,2}$/.test(qué) || +qué >= meta.partes) return json({ error: 'no existe' }, 404);
-  const reciente = await env.DB.prepare('SELECT 1 AS x FROM descargas_voz WHERE uid = ? AND id = ? AND t > ?').bind(u.id, id, ahora() - VOZ_VENTANA).first();
-  if (!reciente) return json({ error: 'sin_permiso' }, 403, { 'Cache-Control': 'private, no-store' });
-  const v = await env.VOCES.get('voz:' + id + ':' + qué, 'stream');
-  if (!v) return json({ error: 'no_hay' }, 404);
-  return new Response(v, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
-}
-// Panel del Creador
-async function vozAdmin(env, req, p) {
-  const [, id, qué] = p.split('/');
-  if (req.method === 'GET' && !id) {
-    const dia = ahora() - DIA_SEG, voces = [];
-    for (const vid of VOZ_CATALOGO) {
-      const meta = await vozMeta(env, vid);
-      const [hoy_, tot, top, reg] = await Promise.all([
-        env.DB.prepare('SELECT COUNT(*) AS n FROM descargas_voz WHERE id = ? AND t > ?').bind(vid, dia).first(),
-        env.DB.prepare('SELECT COUNT(*) AS n FROM descargas_voz WHERE id = ?').bind(vid).first(),
-        env.DB.prepare('SELECT u.id AS uid, u.email, u.bloqueado, COUNT(*) AS n FROM descargas_voz d JOIN usuarios u ON u.id = d.uid WHERE d.id = ? GROUP BY d.uid ORDER BY n DESC LIMIT 5').bind(vid).all(),
-        env.DB.prepare('SELECT email FROM voz_acceso WHERE id = ? ORDER BY email').bind(vid).all()]);
-      voces.push({ id: vid, subida: !!meta, bytes: meta ? meta.bytes : 0, partes: meta ? meta.partes : 0, fecha: meta ? meta.fecha : 0, hoy: hoy_.n, total: tot.n, top: top.results, regalos: reg.results.map((r) => r.email) });
-    }
-    return json({ almacen: !!env.VOCES, topeDia: VOZ_TOPE_DIA, voces });
-  }
-  if (!VOZ_CATALOGO.includes(id)) return json({ error: 'Esa voz no está en el catálogo.' }, 404);
-  if (!env.VOCES) return json({ error: 'El almacén de voces (KV «VOCES») no está conectado.' }, 503);
-  if (req.method === 'PUT' && /^\d{1,2}$/.test(qué || '')) {
-    const n = +qué; if (n >= VOZ_MAX_TROZOS) return json({ error: 'Demasiados trozos.' }, 400);
-    const buf = await req.arrayBuffer();
-    if (!buf.byteLength || buf.byteLength > VOZ_TROZO) return json({ error: 'Trozo vacío o de más de 16 MB.' }, 413);
-    await env.VOCES.put('voz:' + id + ':' + n, buf, { metadata: { n: buf.byteLength } });
-    return json({ ok: 1, n, bytes: buf.byteLength });
-  }
-  if (req.method === 'POST' && qué === 'fin') {
-    const d = await leerJSON(req, 400000), partes = parseInt(d.partes, 10);
-    if (!(partes >= 1 && partes <= VOZ_MAX_TROZOS)) return json({ error: 'Número de trozos no válido.' }, 400);
-    let c; try { c = JSON.parse(String(d.cfg || '')); } catch (e) { return json({ error: 'El .json no se puede leer.' }, 400); }
-    if (!c || !c.phoneme_id_map || !c.espeak || !c.audio) return json({ error: 'El .json no es de una voz Piper.' }, 400);
-    let bytes = 0;
-    for (let i = 0; i < partes; i++) {   // cada trozo, directo (el listado de KV puede tardar en reflejar lo recién subido)
-      const r = await env.VOCES.getWithMetadata('voz:' + id + ':' + i, 'stream');
-      if (!r.value) return json({ error: 'Falta el trozo ' + (i + 1) + ' de ' + partes + '.' }, 400);
-      try { r.value.cancel(); } catch (e) {}
-      bytes += (r.metadata && r.metadata.n) || 0;
-    }
-    if (bytes < 1e6) return json({ error: 'El .onnx parece incompleto.' }, 400);
-    try { for (const k of (await env.VOCES.list({ prefix: 'voz:' + id + ':' })).keys) { const m = /^voz:[a-z0-9_]+:(\d+)$/.exec(k.name); if (m && +m[1] >= partes) await env.VOCES.delete(k.name); } } catch (e) {}   // trozos viejos de una subida anterior
-    await env.VOCES.put('voz:' + id + ':meta', JSON.stringify({ partes, bytes, cfg: String(d.cfg), fecha: ahora() }));
-    await registrarAdmin(env, 'subió la voz ' + id + ' (' + partes + ' trozos, ' + Math.round(bytes / 1e5) / 10 + ' MB)');
-    return json({ ok: 1, partes, bytes });
-  }
-  if (req.method === 'POST' && qué === 'acceso') {
-    const d = await leerJSON(req, 20000), mails = [...new Set((Array.isArray(d.para) ? d.para : String(d.para || '').split(/[\s,;]+/)).map((x) => String(x).trim().toLowerCase()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))].slice(0, 200);
-    await env.DB.batch([env.DB.prepare('DELETE FROM voz_acceso WHERE id = ?').bind(id)].concat(mails.map((m) => env.DB.prepare('INSERT INTO voz_acceso(id, email) VALUES(?, ?)').bind(id, m))));
-    await registrarAdmin(env, 'cambió los regalos de la voz ' + id + ' (' + mails.length + ' correos)');
-    return json({ ok: 1, regalos: mails });
-  }
-  if (req.method === 'POST' && qué === 'borrar') {
-    for (const k of (await env.VOCES.list({ prefix: 'voz:' + id + ':' })).keys) await env.VOCES.delete(k.name);
-    await registrarAdmin(env, 'borró la voz ' + id + ' del almacén');
-    return json({ ok: 1 });
-  }
-  return json({ error: 'no existe' }, 404);
-}
-
 async function adminApi(env, req, url) {
   const p = url.pathname.slice('/api/admin/'.length), q = url.searchParams;
-  if (p === 'voz' || p.startsWith('voz/')) return await vozAdmin(env, req, p);
   if (req.method === 'GET' && p === 'resumen') {
     const dia = hoy(), hace7 = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), [us, act, act7, nue, nue7, cv, uso, oido, vis, vis7, aj, reg] = await Promise.all([
       env.DB.prepare('SELECT COUNT(*) AS n FROM usuarios').first(),
@@ -665,7 +571,6 @@ export default {
       if (p === '/api/yo' && m === 'GET') { const aj = await ajustes(env), us = await env.DB.prepare('SELECT n FROM uso WHERE uid = ? AND dia = ?').bind(u.id, hoy()).first();
         const tope = parseInt(u.plan === 'plus' ? aj.plus_dia : aj.prueba_dia, 10) || 0;
         return json({ uid: u.id, ...datosPublicos(u), cerebro: { tope, usadas: us?.n || 0 } }); }
-      if (p.startsWith('/api/voz/') && m === 'GET') return await vozUsuario(env, req, u, url);
       if (p === '/api/sync' && m === 'GET') return await bajar(env, url, u);
       if (p === '/api/noticias' && m === 'GET') return await noticias(env, url);
       if (p === '/api/sync' && m === 'POST') return await subir(env, req, u);

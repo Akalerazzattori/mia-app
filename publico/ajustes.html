@@ -107,7 +107,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
  <h2>✨ Personalización</h2>
  <label for="vozSel">🗣 Voz e idioma de Mía</label>
  <div class="fila"><select id="vozSel" style="flex:1;min-width:0;background:#0e0a0e;color:#e8ecff;border:1px solid #4a3a44;border-radius:10px;padding:10px;font-size:16px"></select></div>
- <div class="peq">Cada voz habla su idioma y Mía te contesta en él (te entiende igual en los tres). Mía es una IA y su voz es sintética. <b>★ Premium:</b> Rocío se activa con el pase premium (pronto). <span id="vozOk" class="ok"></span></div>
+ <div class="peq">Cada voz habla su idioma y Mía te contesta en él (te entiende igual en los tres). <span id="vozOk" class="ok"></span></div>
  <label class="sw" style="margin-top:14px"><input type="checkbox" id="privado"><span><b>🔒 Modo privado.</b> <span class="peq">Contesta solo Mini Pony, dentro de este aparato: no pregunta a ningún cerebro de fuera y lo que habláis no se sube a tu cuenta. Sabe menos cosas.</span></span></label>
  <label class="sw" id="sinMemW" hidden><input type="checkbox" id="sinMem"><span>Sin memoria: <span class="peq">en modo privado, tampoco guardo lo que hablamos en este aparato.</span></span></label>
  <hr style="border:0;border-top:1px solid #2c2128;margin:14px 0">
@@ -164,7 +164,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
   <div class="fila" style="margin-top:18px"><button id="crSalir">Salir del modo Creador en este aparato</button></div>
  </div>
 </div>
-<footer class="peq" id="pie"><span id="ver"></span><br>Mía es una IA; su voz es sintética.<br><a href="privacidad.html">Privacidad</a> · <a href="terminos.html">Términos</a> · <a href="cookies.html">Cookies</a> · <a href="creditos.html">Créditos</a> · <a href="mailto:akale.razzattori@gmail.com?subject=M.I.A.">Contacto</a></footer>
+<footer class="peq" id="pie"><span id="ver"></span><br><a href="privacidad.html">Privacidad</a> · <a href="terminos.html">Términos</a> · <a href="cookies.html">Cookies</a> · <a href="mailto:akale.razzattori@gmail.com?subject=M.I.A.">Contacto</a></footer>
 </main>
 <script src="memoria.js"></script>
 <script src="conexiones.js"></script>
@@ -200,7 +200,7 @@ window.addEventListener('hashchange', mostrar); mostrar();
 var VOZ_RARA = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical|grandpa|grandma|eddy|reed|rocko|fred|junior|ralph|espeak/i;
 var VOZ_HOMBRE = /\b(male|hombre|home|man|jorge|diego|juan|carlos|pablo|enrique|alvaro|álvaro|raul|raúl|jordi|pau|david|mark|daniel|alex|fred|tom|guy|george|arthur|oliver|james|ryan|thomas|rishi|aaron)\b|google uk english male|espeak|festival|mbrola/;
 var REGION = { 'es-es': 'España', 'es-mx': 'México', 'es-us': 'EE. UU.', 'es-ar': 'Argentina', 'es-co': 'Colombia', 'es-cl': 'Chile', 'ca-es': '', 'en-us': 'EE. UU.', 'en-gb': 'Reino Unido', 'en-au': 'Australia', 'en-ie': 'Irlanda', 'en-in': 'India', 'en-za': 'Sudáfrica', 'en-ca': 'Canadá', 'en-nz': 'Nueva Zelanda' };
-var PERFIL = { es: 'es-ES', ca: 'ca-ES', en: 'en-US' }, ROCIO = false, ACC = { acceso: false, hay: false };
+var PERFIL = { es: 'es-ES', ca: 'ca-ES', en: 'en-US' }, ROCIO = false;
 function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return ''; } }
 function vocesDe(l) {
   var vs = (('speechSynthesis' in window && speechSynthesis.getVoices()) || []).filter(function (v) { return v.lang.toLowerCase().replace('_', '-').indexOf(l) === 0 && !VOZ_RARA.test(v.name); }), vistos = {};
@@ -214,7 +214,7 @@ function pintarVoces() {
   sel.innerHTML = '';
   ['es', 'ca', 'en'].forEach(function (l) {
     var g = document.createElement('optgroup'); g.label = { es: 'Español', ca: 'Català', en: 'English' }[l];
-    if (l === 'es' && window.VozPiper) { var o = document.createElement('option'); o.value = 'es|piper:rocio'; o.textContent = (ROCIO || ACC.acceso ? '' : '🔒 ') + 'Rocío (andaluz · premium ★)'; g.appendChild(o); }
+    if (l === 'es' && ROCIO) { var o = document.createElement('option'); o.value = 'es|piper:rocio'; o.textContent = 'Rocío (andaluz · beta)'; g.appendChild(o); }
     var vs = vocesDe(l).sort(function (a, b) { return a.name.localeCompare(b.name); });
     vs.forEach(function (v) { var o = document.createElement('option'); o.value = l + '|' + v.name; o.textContent = nombreVoz(v); g.appendChild(o); });
     if (!vs.length) { var o2 = document.createElement('option'); o2.value = l + '|'; o2.textContent = g.label + ' · voz del aparato'; g.appendChild(o2); }
@@ -223,28 +223,14 @@ function pintarVoces() {
   var el = ls('mia_voz_' + lg), quiere = lg + '|' + el;
   sel.value = quiere; if (sel.value !== quiere) sel.value = (sel.querySelector('optgroup:nth-child(' + (['es', 'ca', 'en'].indexOf(lg) + 1) + ') option') || {}).value || '';
 }
-function avisoVoz(t, bien) { $('vozOk').className = bien ? 'ok' : 'av'; $('vozOk').textContent = t; }
-var MSG_VOZ = { sin_sesion: 'Tu sesión ha caducado: vuelve a entrar y prueba otra vez.', sin_permiso: 'Rocío es una voz premium; el pase premium llegará pronto. Sigues con tu voz de siempre.',
-  no_hay: 'Rocío todavía no está disponible. Prueba más tarde.', demasiadas: 'Rocío ya se ha bajado varias veces desde tu cuenta: prueba mañana.', red: 'No he podido bajar a Rocío (¿sin internet?). Prueba otra vez.', corrupta: 'La descarga de Rocío ha salido mal. Prueba otra vez.' };
-var BAJANDO = false;
 $('vozSel').onchange = function () {
   var x = this.value.split('|'), l = x[0], val = x.slice(1).join('|');
-  function fija() { ls('mia_perfil', PERFIL[l]); if (val) ls('mia_voz_' + l, val); else ls('mia_voz_' + l, null); }
-  if (val === 'piper:rocio' && !ROCIO) {   // voz premium: se baja sola, si esta cuenta tiene permiso
-    if (BAJANDO) { pintarVoces(); return; }
-    if (!ACC.acceso) { avisoVoz(MSG_VOZ[ACC.motivo === 'sin_sesion' ? 'sin_sesion' : 'sin_permiso'], false); pintarVoces(); return; }
-    if (!ACC.hay) { avisoVoz(MSG_VOZ.no_hay, false); pintarVoces(); return; }
-    BAJANDO = true; $('vozSel').disabled = true; avisoVoz('Bajando a Rocío… 0 %', true);
-    VozPiper.bajar('rocio', function (n) { avisoVoz('Bajando a Rocío… ' + n + ' %', true); }).then(function () {
-      ROCIO = true; fija(); avisoVoz('✓ Rocío está lista en este aparato. Vuelve a Mía para oírla.', true);
-    }, function (e) { avisoVoz(MSG_VOZ[e && e.codigo] || MSG_VOZ.red, false); }).then(function () { BAJANDO = false; $('vozSel').disabled = false; pintarVoces(); });
-    return;
-  }
-  fija(); avisoVoz('✓ Guardada', true);
+  ls('mia_perfil', PERFIL[l]); if (val) ls('mia_voz_' + l, val); else ls('mia_voz_' + l, null);
+  $('vozOk').textContent = '✓ Guardada';
   try { if (val && val.indexOf('piper:') !== 0) { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance({ es: 'Hola, así sueno ahora.', ca: 'Hola, ara sono així.', en: 'Hi, this is how I sound now.' }[l]); var v = vocesDe(l).filter(function (z) { return z.name === val; })[0]; if (v) { u.voice = v; u.lang = v.lang; } speechSynthesis.speak(u); } } catch (e) {}
 };
 if ('speechSynthesis' in window) { try { speechSynthesis.onvoiceschanged = pintarVoces; } catch (e) {} }
-function mirarRocio() { if (!window.VozPiper) { pintarVoces(); return Promise.resolve(false); } return Promise.all([VozPiper.hay('rocio'), VozPiper.acceso('rocio')]).then(function (r) { ROCIO = r[0]; ACC = r[1]; pintarVoces(); return r[0]; }); }
+function mirarRocio() { if (!window.VozPiper) { pintarVoces(); return Promise.resolve(false); } return VozPiper.hay('rocio').then(function (h) { ROCIO = h; pintarVoces(); return h; }); }
 mirarRocio();
 
 /* ---------- v95: modo privado (antes era el botón 🔒 de la pantalla de Mía) ---------- */

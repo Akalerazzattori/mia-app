@@ -171,7 +171,7 @@ body.kbopen #app{padding-bottom:0}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v96</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v95</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>
@@ -514,7 +514,7 @@ function tonoLeer(texto){ // cómo has hablado, comparado con cómo hablas norma
 /* ---------- perfiles (voz + idioma en un solo selector) ---------- */
 var PERFILES=[{id:'es-ES',lang:'es-ES',n:'Mía · Español'},{id:'ca-ES',lang:'ca-ES',n:'Mía · Català'},{id:'en-US',lang:'en-US',n:'Mía · English'}];
 // Voces Piper que van DENTRO de un idioma (se calculan en el propio aparato). Rocío = Mía · Español con acento andaluz.
-var PIPER={es:[{id:'rocio',premium:true,n:'Rocío (andaluz · premium ★)',saludo:'Hola, soy Rocío, de Cádiz. ¿Qué tal suena mi acento?'}]};
+var PIPER={es:[{id:'rocio',n:'Rocío (andaluz · beta)',saludo:'Hola, soy Rocío, de Cádiz. ¿Qué tal suena mi acento?'}]};
 var VOZ_PERFIL='mia';   // 'mia' = voz normal; si no, el id de la voz Piper elegida (solo castellano)
 function perfilDe(id){return PERFILES.filter(function(p){return p.id===id})[0]||PERFILES[0]}
 function vozElegida(l){try{return localStorage.getItem('mia_voz_'+l)||''}catch(e){return''}}

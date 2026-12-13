@@ -19,9 +19,9 @@ pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font
 </style><style>html{touch-action:manipulation;-webkit-text-size-adjust:100%}</style></head>
 <body>
 <header><h1>👑 Panel del Creador</h1><span class="peq" id="hora"></span><button id="salir">Salir</button></header>
-<nav><button data-v="resumen" class="on">Resumen</button><button data-v="visitas">Visitas</button><button data-v="usuarios">Usuarios</button><button data-v="uso">Cerebros y gasto</button><button data-v="voces">Voces</button><button data-v="servicio">Servicio</button><button data-v="registro">Registro</button></nav>
+<nav><button data-v="resumen" class="on">Resumen</button><button data-v="visitas">Visitas</button><button data-v="usuarios">Usuarios</button><button data-v="uso">Cerebros y gasto</button><button data-v="servicio">Servicio</button><button data-v="registro">Registro</button></nav>
 <main>
-<p class="peq">Solo para el Creador de M.I.A. Lo de cada persona (voz, cerebros propios, memoria) lo gestiona ella en sus <b>Ajustes ⚙</b>. Aquí nunca se ven claves ni contraseñas.<br>👑 Las herramientas de <b>cada aparato</b> («espera al callarte», probar emociones) están en la app de Mía: <b>Ajustes → toca 5 veces el número de versión de abajo</b> y escribe esta misma clave. Van ahí porque en el iPhone cada app instalada guarda sus cosas aparte.</p>
+<p class="peq">Solo para el Creador de M.I.A. Lo de cada persona (voz, cerebros propios, memoria) lo gestiona ella en sus <b>Ajustes ⚙</b>. Aquí nunca se ven claves ni contraseñas.<br>👑 Las herramientas de <b>cada aparato</b> (instalar la voz de Rocío, «espera al callarte», probar emociones) están en la app de Mía: <b>Ajustes → toca 5 veces el número de versión de abajo</b> y escribe esta misma clave. Van ahí porque en el iPhone cada app instalada guarda sus cosas aparte.</p>
  <section id="v-resumen"></section>
  <section id="v-visitas" class="oculto"></section>
  <section id="v-usuarios" class="oculto">
@@ -29,7 +29,6 @@ pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font
   <div id="lista" class="sep"></div><div id="ficha" class="sep"></div>
  </section>
  <section id="v-uso" class="oculto"></section>
- <section id="v-voces" class="oculto"></section>
  <section id="v-servicio" class="oculto"></section>
  <section id="v-registro" class="oculto"></section>
 </main>
@@ -42,7 +41,7 @@ function fecha(t){if(!t)return '—';var d=new Date(t*1000);return d.toLocaleDat
 function api(p,cuerpo){return fetch('/api/admin/'+p,cuerpo?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)}:{}).then(function(r){if(r.status===401){location.reload();throw new Error('sesión')}return r.json()})}
 function caja(t,n,sub){return '<div class="caja">'+esc(t)+'<b>'+esc(n)+'</b>'+(sub?'<span class="peq">'+esc(sub)+'</span>':'')+'</div>'}
 var NOMBRE_CER={gemini:'Gemini',groq:'Groq',openrouter:'OpenRouter',pollinations:'Pollinations'};
-var VISTAS={resumen:resumen,visitas:visitas,usuarios:usuarios,uso:uso,voces:voces,servicio:servicio,registro:registro};
+var VISTAS={resumen:resumen,visitas:visitas,usuarios:usuarios,uso:uso,servicio:servicio,registro:registro};
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.classList.toggle('on',x===b)});
  Object.keys(VISTAS).forEach(function(v){$('v-'+v).classList.toggle('oculto',v!==b.dataset.v)});VISTAS[b.dataset.v]()}});
 $('salir').onclick=function(){fetch('/api/admin/salir',{method:'POST'}).then(function(){location.reload()})};
@@ -102,32 +101,6 @@ function uso(){api('uso').then(function(d){var dias=ultimos(14),cer={},oi={};d.d
   lista('Cerebros propios conectados (personas)',Object.keys(d.cerebros).map(function(k){return [NOMBRE_CER[k]||k,d.cerebros[k]]}))+'</div>'+
   '<p class="peq">Todo esto va en el plan gratis de Cloudflare (10.000 «neuronas» al día). No cuesta dinero: al acabarse, se para hasta el día siguiente.</p>';
  barras($('gc'),dias,dias.map(function(x){return cer[x]||0}));barras($('go'),dias,dias.map(function(x){return oi[x]||0}))})}
-
-// ---------- Voces premium: se suben aquí una vez y las baja cada persona con permiso (plan plus o «regalos») ----------
-var NOMBRE_VOZ={rocio:'Rocío (andaluz · beta)'};
-function mb(b){return (Math.round(b/1e5)/10)+' MB'}
-function voces(){api('voz').then(function(d){
- if(!d.almacen){$('v-voces').innerHTML='<div class="caja"><h3 class="arriba">Voces premium</h3><p>El almacén de voces (KV «VOCES») todavía no está conectado a este servidor.</p></div>';return}
- $('v-voces').innerHTML=d.voces.map(function(v){
-  return '<div class="caja" data-voz="'+esc(v.id)+'"><h3 class="arriba">🎙 '+esc(NOMBRE_VOZ[v.id]||v.id)+'</h3>'+
-   '<p>'+(v.subida?'<b>✓ Subida</b> · '+mb(v.bytes)+' en '+v.partes+' trozos · '+fecha(v.fecha):'<b>Sin subir todavía.</b>')+'</p>'+
-   '<p class="peq">Elige los DOS archivos a la vez (<b>'+esc(v.id)+'.onnx</b> y <b>'+esc(v.id)+'.onnx.json</b>). El navegador los parte y los sube. No hay ninguna dirección pública: solo la baja quien tiene permiso.</p>'+
-   '<p><input type="file" class="vf" multiple accept=".onnx,.json,application/json,application/octet-stream"> <button class="pri vs">Subir</button> <button class="vb">Borrar del almacén</button></p><div class="peq vr"></div>'+
-   '<h3>Quién puede usarla</h3><p class="peq">Cuentas con plan <b>plus</b> y los correos de esta lista (regalos). Un correo por línea:</p>'+
-   '<p><textarea class="vm" rows="3" placeholder="tu-correo@gmail.com">'+esc(v.regalos.join('\n'))+'</textarea></p><p><button class="vg">Guardar regalos</button> <span class="peq vgr"></span></p>'+
-   '<h3>Descargas</h3><p>Hoy: <b>'+v.hoy+'</b> · Totales: <b>'+v.total+'</b> <span class="peq">(tope: '+d.topeDia+' al día por cuenta)</span></p>'+
-   '<table>'+(v.top.map(function(x){return '<tr><td>'+esc(x.email)+(x.bloqueado?' <span class="peq">(bloqueada)</span>':'')+'</td><td>'+x.n+'</td><td><button class="vbl" data-u="'+esc(x.uid)+'" data-b="'+(x.bloqueado?0:1)+'">'+(x.bloqueado?'Desbloquear':'Bloquear')+'</button></td></tr>'}).join('')||'<tr><td class="peq">Nadie la ha bajado todavía.</td></tr>')+'</table></div>'}).join('');
- document.querySelectorAll('#v-voces .caja').forEach(function(c){var id=c.dataset.voz,res=c.querySelector('.vr');
-  c.querySelector('.vs').onclick=function(){var fs=Array.prototype.slice.call(c.querySelector('.vf').files),onnx=fs.filter(function(f){return /\.onnx$/i.test(f.name)})[0],js=fs.filter(function(f){return /\.json$/i.test(f.name)})[0];
-   if(!onnx||!js){res.textContent='Elige los DOS archivos a la vez: el .onnx y el .onnx.json.';return}
-   var TZ=16*1024*1024,n=Math.ceil(onnx.size/TZ),i=0,btn=this;btn.disabled=true;
-   function paso(){if(i>=n){res.textContent='Comprobando…';return js.text().then(function(t){return api('voz/'+id+'/fin',{partes:n,cfg:t})}).then(function(r){res.textContent=r.error?'✗ '+r.error:'✓ Voz subida ('+mb(r.bytes)+').';btn.disabled=false;if(!r.error)voces()})}
-    res.textContent='Subiendo trozo '+(i+1)+' de '+n+'…';
-    return fetch('/api/admin/voz/'+id+'/'+i,{method:'PUT',body:onnx.slice(i*TZ,(i+1)*TZ)}).then(function(r){if(r.status===401){location.reload();throw new Error('sesión')}return r.json()}).then(function(r){if(r.error)throw new Error(r.error);i++;return paso()})}
-   paso().catch(function(e){res.textContent='✗ '+e.message;btn.disabled=false})};
-  c.querySelector('.vb').onclick=function(){if(confirm('¿Borrar la voz del almacén? Nadie podrá bajarla hasta que la vuelvas a subir.'))api('voz/'+id+'/borrar',{}).then(voces)};
-  c.querySelector('.vg').onclick=function(){api('voz/'+id+'/acceso',{para:c.querySelector('.vm').value}).then(function(r){c.querySelector('.vgr').textContent=r.error?'✗ '+r.error:'✓ Guardado ('+r.regalos.length+')'})};
-  c.querySelectorAll('.vbl').forEach(function(b){b.onclick=function(){api('usuario',{id:b.dataset.u,bloqueado:b.dataset.b==='1'}).then(voces)}})})})}
 
 function servicio(){api('resumen').then(function(d){var a=d.ajustes,regalo=+a.prueba_dia>0;
  $('v-servicio').innerHTML='<div class="caja"><h3 class="arriba">Cerebro de M.I.A. (Gemma 4 en tu Cloudflare)</h3>'+

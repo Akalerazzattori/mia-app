@@ -33,8 +33,7 @@
   function leer(id) { return op('readonly', function (s) { return s.get(id); }); }
 
   // Instala una voz con los dos archivos que elige la persona (x.onnx y x.onnx.json)
-  function instalar(id, files) { return guardar(id, files).then(function () { return preparar(id); }); }
-  function guardar(id, files) {
+  function instalar(id, files) {
     var fs = Array.prototype.slice.call(files || []);
     var onnx = fs.filter(function (f) { return /\.onnx$/i.test(f.name); })[0];
     var js = fs.filter(function (f) { return /\.json$/i.test(f.name); })[0];
@@ -44,43 +43,10 @@
       var c = JSON.parse(t);
       if (!c.phoneme_id_map || !c.espeak || !c.audio) throw new Error('El .json no es de una voz Piper');
       return op('readwrite', function (s) { return s.put({ onnx: onnx, cfg: t, nombre: onnx.name, fecha: Date.now() }, id); });
-    }).then(function () { delete S[id]; });
+    }).then(function () { delete S[id]; return preparar(id); });
   }
   function borrar(id) { delete S[id]; return op('readwrite', function (s) { return s.delete(id); }); }
   function hay(id) { return leer(id).then(function (v) { return !!v; }).catch(function () { return false; }); }
-
-  // v96: voces premium. El modelo no está en la app: lo sirve el servidor de M.I.A. solo a cuentas con permiso (plan plus o «regalo»).
-  function fallo(c) { var e = new Error(c); e.codigo = c; return e; }
-  function acceso(id) {   // ¿puede esta cuenta usar la voz? ¿ya está subida? (no cuenta como descarga)
-    return fetch('/api/voz/' + id + '/acceso', { credentials: 'same-origin' }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        if (r.status === 200) return { acceso: true, hay: !!d.hay, bytes: d.bytes || 0 };
-        return { acceso: false, motivo: r.status === 401 ? 'sin_sesion' : 'sin_permiso' };
-      });
-    }).catch(function () { return { acceso: false, motivo: 'red' }; });
-  }
-  // Baja la voz (con porcentaje) y la guarda en este aparato. Errores: sin_sesion · sin_permiso · no_hay · demasiadas · red · corrupta
-  function bajar(id, progreso) {
-    progreso = progreso || function () {};
-    function chequeo(r) {
-      if (r.status === 401) throw fallo('sin_sesion'); if (r.status === 403) throw fallo('sin_permiso'); if (r.status === 404) throw fallo('no_hay');
-      if (r.status === 429) throw fallo('demasiadas'); if (!r.ok) throw fallo('red'); return r;
-    }
-    progreso(0);
-    return fetch('/api/voz/' + id + '/meta', { credentials: 'same-origin' }).then(chequeo).then(function (r) { return r.json(); }).then(function (meta) {
-      var partes = [], hechos = 0;
-      function uno(i) {
-        if (i >= meta.partes) return Promise.resolve();
-        return fetch('/api/voz/' + id + '/' + i, { credentials: 'same-origin' }).then(chequeo).then(function (r) { return r.arrayBuffer(); }).then(function (b) {
-          partes.push(b); hechos += b.byteLength; progreso(Math.min(99, Math.round(100 * hechos / meta.bytes))); return uno(i + 1);
-        });
-      }
-      return uno(0).then(function () {
-        if (hechos !== meta.bytes) throw fallo('corrupta');
-        return guardar(id, [new File(partes, id + '.onnx'), new File([meta.cfg], id + '.onnx.json')]);   // se guarda ya; el motor se prepara al hablar (o ahora, sin esperar)
-      });
-    }).then(function () { progreso(100); try { preparar(id).catch(function () {}); } catch (e) {} }, function (e) { throw e && e.codigo ? e : fallo('red'); });
-  }
 
   function preparar(id) {
     if (S[id]) return S[id].prom;
@@ -148,5 +114,5 @@
     return { textos: out, pos: pos };
   }
 
-  window.VozPiper = { instalar: instalar, borrar: borrar, hay: hay, acceso: acceso, bajar: bajar, preparar: preparar, lista: lista, trozo: trozo, frases: frases };
+  window.VozPiper = { instalar: instalar, borrar: borrar, hay: hay, preparar: preparar, lista: lista, trozo: trozo, frases: frases };
 })();
