@@ -17,6 +17,12 @@
       "database_name": "mia-datos"
     }
   ],
+  "kv_namespaces": [
+    {
+      "binding": "VOCES",
+      "id": "3e8b19e0cfbe41ebbba475c6ec396ece"
+    }
+  ],
   "ai": {
     "binding": "AI"
   },
