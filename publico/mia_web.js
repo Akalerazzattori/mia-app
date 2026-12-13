@@ -15,6 +15,13 @@
   var R = {
     'POST /ask': function (d) { return PONY.preguntar(d.text, d.lang, d.tono, { test: d.test, solo: d.solo }); },
     'POST /charla': function (d) { var c = PONY.hoyConv(); return Promise.all([PONY.guardarCharla(c, 'user', String(d.tu || '')), PONY.guardarCharla(c, 'assistant', String(d.mia || ''))]).then(function () { return { ok: 1 }; }); },
+    // v95: la conversación de un día (hoy si no se dice) y cuál es el día anterior con conversación
+    'GET /historial': function (d, u) {
+      var m = /[?&]dia=(\d{8})/.exec(u || ''), h = new Date(), hoy = h.getFullYear() + ('0' + (h.getMonth() + 1)).slice(-2) + ('0' + h.getDate()).slice(-2), dia = m ? m[1] : hoy;
+      return Promise.all([MEM.delDiaTodo(dia), MEM.diaAntes(dia)]).then(function (r) {
+        return { dia: dia, antes: r[1], msgs: r[0].slice(-300).map(function (x) { return { rol: x.rol === 'user' ? 'user' : 'assistant', texto: String(x.texto || '').slice(0, 4000) }; }) };
+      });
+    },
     'GET /perfil': function () { return { nombre: PONY.nombre() }; },
     'GET /energia': function () { return PONY.energia(); },
     'GET /privado': function () { return Object.assign({}, priv(), { piper: vozLocalHay(), oido: 'aparato' }); },
@@ -41,7 +48,7 @@
     try { window.__mia && window.__mia.noServerVoice(); } catch (e) {}
     var aj = document.getElementById('aj');
     if (aj) { aj.style.display = ''; aj.onclick = function () { location.href = 'ajustes.html'; }; }
-    var vz = document.getElementById('voice'); if (vz) { vz.style.display = ''; vz.title = 'Voz de Mía (cada voz habla su idioma; Mía te entiende igual)'; }   // en la app, la voz es la del aparato: se puede elegir
+    // v95: la voz y el idioma se eligen en Ajustes ▸ Personalización
     var ver = document.getElementById('ver'); if (ver) ver.title = 'M.I.A.: tu memoria está en tu cuenta y en este aparato';
     setTimeout(function () {
       try {

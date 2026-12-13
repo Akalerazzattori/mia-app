@@ -167,6 +167,36 @@ var MEM = (function () {
     });
   }
 
+  // v95: la conversación de un día en todos los aparatos («mia-AAAAMMDD-*» y, si las hay aquí, las privadas «priv-AAAAMMDD-*»)
+  function delDiaTodo(dia) {
+    if (MODO !== 'idb' || !/^\d{8}$/.test(dia)) return Promise.resolve([]);
+    function uno(pref) {
+      return new Promise(function (res) {
+        var out = [];
+        try {
+          var c = db.transaction('msg').objectStore('msg').index('conv').openCursor(IDBKeyRange.bound(pref + dia + '-', pref + dia + '-\uffff'));
+          c.onsuccess = function () { var cur = c.result; if (cur) { out.push(cur.value); cur.continue(); } else res(out); };
+          c.onerror = function () { res([]); };
+        } catch (e) { res([]); }
+      });
+    }
+    return Promise.all([uno('mia-'), uno('priv-')]).then(function (r) { return r[0].concat(r[1]).sort(function (a, b) { return a.ts - b.ts; }); });
+  }
+  // el último día con conversación antes de «dia» (o null)
+  function diaAntes(dia) {
+    if (MODO !== 'idb') return Promise.resolve(null);
+    function uno(pref) {
+      return new Promise(function (res) {
+        try {
+          var c = db.transaction('msg').objectStore('msg').index('conv').openCursor(IDBKeyRange.bound(pref, pref + dia, false, true), 'prev');
+          c.onsuccess = function () { var cur = c.result; if (!cur) return res(null); var m = /^(?:mia|priv)-(\d{8})-/.exec(cur.value.conv || ''); if (m && m[1] < dia) res(m[1]); else cur.continue(); };
+          c.onerror = function () { res(null); };
+        } catch (e) { res(null); }
+      });
+    }
+    return Promise.all([uno('mia-'), uno('priv-')]).then(function (r) { return [r[0], r[1]].filter(Boolean).sort().pop() || null; });
+  }
+
   /* ---------- recuerdos: buscar en tus conversaciones (aquí mismo, gratis) ----------
      Igual que en el Fujitsu: solo cuentan las palabras RARAS; un trozo vale si comparte 2+ raras o 1 muy rara;
      1 por conversación, máx. n; se tapan claves y contraseñas. */
@@ -240,7 +270,7 @@ var MEM = (function () {
 
   return {
     listo: listo, modo: function () { return MODO; }, get: get, set: set, borrarClave: borrarClave, alCambiar: alCambiar,
-    guardar: guardar, guardarVarios: guardarVarios, ultimos: ultimos, delDia: delDia, recorrer: recorrer, contar: contar, buscar: buscar, dfGuardar: dfGuardar,
+    guardar: guardar, guardarVarios: guardarVarios, ultimos: ultimos, delDia: delDia, delDiaTodo: delDiaTodo, diaAntes: diaAntes, recorrer: recorrer, contar: contar, buscar: buscar, dfGuardar: dfGuardar,
     exportar: exportar, importarCopia: importarCopia, borrarTodo: borrarTodo,
     util: { sinTildes: sinTildes, raiz: raiz, raices: raices, tapar: tapar, STOPW: STOPW }
   };
