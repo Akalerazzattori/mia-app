@@ -121,6 +121,19 @@ var ACCESO = (function () {
 
   return { estado: estado, botonGoogle: botonGoogle, vuelta: vuelta, robot: robot, robotGastado: robotGastado, pase: pase, pedirPase: pedirPase, quitarPase: quitarPase };
 })();
+// Mudanza (v114+): si Mía tiene ya su dirección propia y esta app se abrió desde la vieja (workers.dev, onrender.com), se avisa una vez por visita.
+(function () {
+  try {
+    if (/^\/admin/.test(location.pathname)) return;
+    ACCESO.estado().then(function (e) {
+      if (!e || !e.web || e.web === location.origin || !/^https:\/\/[a-z0-9.-]+$/i.test(e.web)) return;
+      var d = document.createElement('a'); d.href = e.web + '/'; d.rel = 'noopener';
+      d.textContent = '🏠 Mía se ha mudado a ' + e.web.replace('https://', '') + '. Toca aquí para ir. Si la tenías instalada, instálala otra vez desde allí.';
+      d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:99998;background:#123a2a;color:#d8ffe9;border:1px solid #5fd39a;border-radius:10px;padding:10px 12px;font:14px/1.35 system-ui,sans-serif;text-decoration:none';
+      (document.body || document.documentElement).appendChild(d);
+    });
+  } catch (e) {}
+})();
 // visita anónima para las estadísticas del Creador: solo la página y la web de procedencia (sin cookies ni datos personales)
 (function () {
   try {

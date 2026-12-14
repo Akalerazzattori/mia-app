@@ -49,7 +49,9 @@
   },
   "vars": {
     "GOOGLE_CLIENT_ID": "511366704105-ek4pb2b3sf0o2842f0t4il2n67jg4c34.apps.googleusercontent.com",
-    "TURNSTILE_SITE": "0x4AAAAAAGsS8RzYaRgDCgkZ"
+    "TURNSTILE_SITE": "0x4AAAAAAGsS8RzYaRgDCgkZ",
+    "PORTERO_HOSTS": "mia-portero.onrender.com,mia-lab.app,www.mia-lab.app",
+    "WEB_PUBLICA": ""
   },
   "keep_vars": true,
   "rules": [

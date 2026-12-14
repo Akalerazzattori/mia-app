@@ -85,7 +85,8 @@ const ipDe = (req) => req.headers.get('X-Mia-IP-Ok') || req.headers.get('CF-Conn
    El portero trae la contraseña PORTERO_SECRETO, la dirección pública (X-Mia-Host, que debe estar en PORTERO_HOSTS) y la IP real.
    Si todo cuadra, la petición se trata como si llegara a esa dirección pública: cookies, «origen» y redirecciones funcionan igual.
    Si no cuadra (o alguien se inventa las cabeceras), se quitan y la petición sigue como siempre. */
-const CAB_PORTERO = ['X-Mia-Portero', 'X-Mia-Host', 'X-Mia-IP', 'X-Mia-IP-Ok'];
+function webPublica(env) { try { const u = new URL(String(env.WEB_PUBLICA || '')); return u.protocol === 'https:' ? u.origin : ''; } catch { return ''; } }
+const CAB_PORTERO = ['X-Mia-Portero', 'X-Mia-Host', 'X-Mia-IP', 'X-Mia-IP-Ok', 'X-Mia-Portero-Mal'];
 async function delPortero(req, env) {
   if (!CAB_PORTERO.some((k) => req.headers.has(k))) return req;
   const h = new Headers(req.headers), venia = h.get('X-Mia-Portero') || '', host = (h.get('X-Mia-Host') || '').toLowerCase(), ip = h.get('X-Mia-IP') || '';
@@ -95,7 +96,7 @@ async function delPortero(req, env) {
   if (env.PORTERO_SECRETO && venia && lista.includes(host) && /^[a-z0-9.-]{3,253}$/.test(host) && await iguales(venia, env.PORTERO_SECRETO)) {
     u.protocol = 'https:'; u.host = host;
     if (/^[0-9a-f.:]{3,45}$/i.test(ip)) h.set('X-Mia-IP-Ok', ip);
-  }
+  } else if (venia || host) h.set('X-Mia-Portero-Mal', '1');   // vino algo raro: no se redirige (evita bucles si falta un dato en PORTERO_HOSTS)
   return new Request(u.toString(), { method: req.method, headers: h, body: req.method === 'GET' || req.method === 'HEAD' ? null : req.body, redirect: 'manual', duplex: 'half' });
 }
 async function leerJSON(req, max = 2_500_000) {
@@ -943,6 +944,11 @@ export default {
     req = await delPortero(req, env);
     const url = new URL(req.url), p = url.pathname, m = req.method;
     try {
+      // Mudanza a la dirección propia (v114+): si WEB_PUBLICA está puesta, las páginas pedidas por otra dirección (workers.dev, onrender.com) se mandan allí.
+      // Solo páginas (GET, no /api): lo que ya está instalado en el móvil lo avisa la app (aviso «Mía se ha mudado»).
+      const pub = webPublica(env);
+      if (pub && url.origin !== pub && m === 'GET' && !p.startsWith('/api/') && !req.headers.has('X-Mia-Portero-Mal'))
+        return new Response(null, { status: 301, headers: { Location: pub + p + url.search, 'Cache-Control': 'no-store' } });
       if (p === '/creador' || p === '/creador/') return Response.redirect(url.origin + '/admin', 302);
       if (p === '/admin' || p === '/admin/') { await preparar(env);
         if (!(await paseAccess(env, req))) return new Response('Sin permiso', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -967,7 +973,7 @@ export default {
       }
       await preparar(env);
       if (p === '/api/estado' && m === 'GET') { const aj = await ajustes(env);
-        return json({ registro: aj.registro === '1', google: env.GOOGLE_CLIENT_ID || '', robot: robotActivo(env) ? env.TURNSTILE_SITE : '', invitado: parseInt(aj.invitado_dia, 10) || 0 }); }
+        return json({ registro: aj.registro === '1', google: env.GOOGLE_CLIENT_ID || '', robot: robotActivo(env) ? env.TURNSTILE_SITE : '', invitado: parseInt(aj.invitado_dia, 10) || 0, web: webPublica(env) }); }
       if (p === '/api/google' && m === 'POST') return await conGoogle(env, req);
       if (p === '/api/visita' && m === 'POST') return await contarVisita(env, req);
       if (p === '/api/prueba/limpiar' && env.PRUEBAS === '1') { await env.DB.prepare('DELETE FROM intentos').run(); return json({ ok: 1 }); }   // solo pruebas locales
