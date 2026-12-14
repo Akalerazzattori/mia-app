@@ -235,7 +235,7 @@ window.MIA_ESTADO=fichaEstado;
 var TRAZA=[];try{TRAZA=JSON.parse(localStorage.getItem('mia_traza')||'[]')}catch(e){}
 function traza(raw,via){try{TRAZA.push({h:new Date().toISOString().slice(5,16).replace('T',' '),q:String(raw).slice(0,90),via:via});if(TRAZA.length>80)TRAZA.shift();localStorage.setItem('mia_traza',JSON.stringify(TRAZA))}catch(e){}}
 window.MIA_TRAZA=function(){return TRAZA.slice()};
-window.MIA_T=function(){return {emoFiltro:emoFiltro,conInterrog:conInterrog,saberDe:saberDe,charla:charla,conIcono:conIcono,frase:function(){return ultimaFrase},nombre:function(n){if(n!==undefined)NOMBRE=n;return NOMBRE},reinicia:function(){HIST.length=0;for(var k in ULT_CH)delete ULT_CH[k];CTX.p=null;CTX.ent=null;CTX.web=null;CTX.aviso=0;CTX.crisis=0;CTX.emo=null;CTX.dice=null;ultimaContenido='';ULT_RAW='';ctxGuarda()},prueba:function(x,ms){return new Promise(function(res){var to=setTimeout(function(){window.__capt=null;res('')},ms||5000);window.__capt=function(v){clearTimeout(to);res(v)};reply(x)})}}};
+window.MIA_T=function(){return {emoFiltro:emoFiltro,conInterrog:conInterrog,saberDe:saberDe,charla:charla,conIcono:conIcono,frase:function(){return ultimaFrase},nombre:function(n){if(n!==undefined)NOMBRE=n;return NOMBRE},reinicia:function(){HIST.length=0;for(var k in ULT_CH)delete ULT_CH[k];CTX.p=null;CTX.ent=null;CTX.web=null;CTX.aviso=0;CTX.crisis=0;CTX.emo=null;CTX.dice=null;CTX.hl=null;ultimaContenido='';ULT_RAW='';ctxGuarda()},prueba:function(x,ms){return new Promise(function(res){var to=setTimeout(function(){window.__capt=null;res('')},ms||5000);window.__capt=function(v){clearTimeout(to);res(v)};reply(x)})}}};
 // Contexto corto: recuerda de qué se habló hace un momento para entender «¿y mañana?», «¿y cómo la cambio?»
 var ULT_TEMA={n:'',ts:0};
 function marcaTema(t){var n=/\b(voz|veu|voice|acento|acentillo|andaluz|gaditan[oa])\b/.test(t)?'voz':/\b(volumen|volum)\b/.test(t)?'volumen':/\benergia\b/.test(t)?'energia':/\b(cerebro|cervell|brain)\b/.test(t)?'cerebro':TIEMPO_RE.test(t)?'tiempo':'';if(n)ULT_TEMA={n:n,ts:Date.now()}}
@@ -1059,12 +1059,12 @@ var CRISIS_BL_YO=/\b(?:me|mi|yo|he|estoy|voy|quiero|tengo|pienso|gustaria|prefie
 var CRISIS_BL_NO=/\b(?:muert[oa] (?:el|la|mi) (?:movil|bateria|telefono|portatil|ordenador|coche|planta|wifi|tele|impresora)|muerto el (?:movil|telefono|portatil|ordenador|coche)|muerta la bateria|me muero de|de risa|de hambre|de sed|de sueno|de cansancio|de calor|de frio|de ganas|de miedo|de verguenza|de aburrimiento|me muero por|cancion|pelicula|serie|libro|novela|juego|videojuego|partida|personaje|puente de|de puente|el puente (?:de|del) (?:diciembre|mayo|la constitucion|todos los santos)|gas natural|factura del gas|motor del coche (?:hace|suena)|bote de (?:tomate|garbanzos|pintura)|cuchillo (?:jamonero|de cocina) para|(?:el|la|mi) (?:jefe|jefa|madre|padre|profe) me va a matar si|cortad[oa] (?:el|la|las|los) (?:pelo|flequillo|unas|barba|puntas|melena|cesped|seto|rosal|ramas)|cortar(?:me|te)? (?:el|la|las|los) (?:pelo|flequillo|unas|barba|puntas|melena)|cortado (?:con (?:un |una |el |la )?(?:papel|folio|hoja|sobre|lata|abrelatas)|(?:al |)(?:afeit|depil|cocin|pel|cortando|haciendo la (?:cena|comida))[a-z]*))\b/;
 // v125: «estoy muerto, hoy he trabajado doce horas» es cansancio, no crisis (solo quita la duda; lo grave sigue igual)
 // v125: «se ha muerto mi abuela» es duelo por otra persona, no riesgo propio: se acompaña sin 024 (si hay señales propias, sigue la alarma)
-function dueloAjeno(t){return (/\b(?:se (?:me |nos )?ha muerto|ha muerto|se (?:me |nos )?murio|murio|ha fallecido|fallecio|se (?:nos |me )?ha ido|ha muerto hoy) (?:mi|el|la|nuestr[oa]|un|una|su|tu)\b/.test(t)||/\b(?:mi|el|la|nuestr[oa]) \w+(?: \w+)? (?:se (?:me |nos )?ha muerto|ha muerto|se murio|murio|ha fallecido|fallecio)\b/.test(t))&&!/\b(?:quiero|querria|ojala|irme con|reunirme|vivir sin|no puedo vivir|seguir viviendo|sentido|yo tambien|me quiero|morirme|matarme|desaparecer|no aguanto|no puedo mas)\b/.test(t)}
+function dueloAjeno(t){return (/\b(?:acaba de (?:morir|fallecer)|se (?:me |nos )?ha muerto|ha muerto|se (?:me |nos )?murio|murio|ha fallecido|fallecio|se (?:nos |me )?ha ido|ha muerto hoy) (?:mi|el|la|nuestr[oa]|un|una|su|tu)\b/.test(t)||/\b(?:mi|el|la|nuestr[oa]) \w+(?: \w+)? (?:se (?:me |nos )?ha muerto|ha muerto|se murio|murio|ha fallecido|fallecio)\b/.test(t))&&!/\b(?:quiero|querria|ojala|irme con|reunirme|vivir sin|no puedo vivir|seguir viviendo|sentido|yo tambien|me quiero|morirme|matarme|desaparecer|no aguanto|no puedo mas)\b/.test(t)}
 function exageraCansancio(t){return /\b(?:estoy|estaba|acabo) (?:muert[oa]|reventad[oa]|molid[oa]|frit[oa])\b/.test(t)&&/\b(?:trabaj\w*|horas|curro|turno|gimnasio|gym|correr|entren\w*|caminar|andado|mudanza|limpi\w*|examen\w*|reunion\w*|de cansancio|de sueno|agotad[oa])\b/.test(t)&&!/\b(?:por dentro|quiero|querria|ojala|mejor|vivir|desaparecer|no despertar|acabar|matar\w*|morir\w*|suicid\w*|nada tiene sentido|sin sentido)\b/.test(t)}
 function crisisBlanda(t){if(CRISIS_BL_NO.test(t)||CRISIS_NO.test(t)||CRISIS_RAIZ_NO.test(t)||!CRISIS_BL_YO.test(t))return false;return CRISIS_BL_FUERTE.test(t)||(CRISIS_BL_MEDIO.test(t)&&CRISIS_BL_ACCION.test(t))}
 var CRISIS_HARTO=/\bno puedo mas con (?:mi vida|la vida|esta vida|todo|esto|nada)\b|\bestoy hart[oa] de (?:vivir|mi vida|la vida)\b|\bya no aguanto (?:mi vida|la vida|mas la vida|vivir)\b/;
 function crisis(t){t=String(t||'').replace(/\s+/g,' ').trim();var N=NOMBRE?NOMBRE+', ':'',pide=/^(?:pon|ponme|reproduce|busca|traduce|que significa|como se dice)\b/.test(t.replace(new RegExp('^'+CRISIS_ALR),''));
- var rz=!pide&&window.RIESGO?RIESGO.nivel(t):null;   // v110: detector entrenado (src/web/riesgo.js): pilla frases nuevas que las listas no conocen
+ var rz=!pide&&window.RIESGO?RIESGO.nivel(t):null;if(rz&&/\b(?:cuentas?|cuentame|dime|dices|pon|ponme|canta|cantame|haz|hazme) (?:algo|un chiste|una cancion|una historia|algo bonito|algo gracioso)\b[a-z ]*\banim(?:ar|arme|ame)\b/.test(t))rz=null;   // v131: «¿me cuentas algo para animarme?» no es riesgo (el detector lo daba por grave)   // v110: detector entrenado (src/web/riesgo.js): pilla frases nuevas que las listas no conocen
  if(!pide&&(((CRISIS_GRAVE.test(t)||CRISIS_RED.test(t)||(CRISIS_RAIZ.test(t)&&!CRISIS_RAIZ_NO.test(t)))&&!CRISIS_NO.test(t))||rz==='grave'))return {n:'grave',r:elige([
   L(N+'siento mucho que estés así, y gracias por decírmelo. No tienes que pasarlo a solas: llama ahora al 024, es gratis, confidencial y atienden a cualquier hora. Si estás en peligro ahora mismo, llama al 112. Yo sigo aquí: ¿quieres contarme qué ha pasado?',
     N+'em sap molt de greu que estiguis així, i gràcies per dir-m\'ho. No ho has de passar sol: truca ara al 024, és gratuït, confidencial i atenen a qualsevol hora. Si estàs en perill ara mateix, truca al 112. Jo segueixo aquí: m\'expliques què ha passat?',
@@ -1213,7 +1213,7 @@ function subtexto(t,raw){
  if(/^(?:(?:pues )?(?:gracias por nada|vaya ayuda|menuda ayuda|pues vaya|para eso no te pregunto|no me has ayudado (?:nada|en nada)|no me has servido de nada))$/.test(t))return R('Perdona, no te he servido de mucho 🙏. Dime qué buscabas con otras palabras y lo intento otra vez.','curiosa');
  if(/\by yo (?:soy|me llamo) (?:el papa|la reina|el rey|batman|superman|spiderman|napoleon|cleopatra|rubi[oa]|astronauta|la virgen|el presidente|brad pitt)\b|\by (?:los cerdos|las vacas|los burros) vuelan\b|\by yo me chupo el dedo\b|^(?:ya )?y yo me lo creo$/.test(t))return R('😄 Vale, vale, no te lo crees. ¿Qué es lo que no te cuadra? Igual me he explicado fatal.','curiosa');
  if(/^(?:me estas (?:vacilando|tomando el pelo)|me tomas el pelo|me vacilas)(?: o que| verdad| no)?$/.test(t))return R('No, no 😄, te lo digo en serio. Si te suena raro, dime qué parte y lo miramos.','curiosa');
- if(w<=6&&/^(?:ja(?:ja)+ )?(?:que|muy) gracios[oa](?: eres| tu)?(?: eh)?$/.test(t))return R('😄 ¿Eso ha sido con retintín o te ha hecho gracia de verdad? Si no, tengo otro mejor.','riendo');
+ if(w<=6&&/^(?:ja(?:ja)+ )?(?:que|muy) gracios[oa](?: eres| tu)?(?: eh)?$/.test(t)&&/^ja|eh$/.test(t))return R('😄 ¿Eso ha sido con retintín o te ha hecho gracia de verdad? Si no, tengo otro mejor.','riendo');
  // 4) Ironía: palabra buena + algo malo («genial, otro lunes»)
  m=t.match(/^(?:(?:ay|oh|uy|pues|vaya|ah) )?(genial|perfecto|fantastico|estupendo|maravilloso|de lujo|que bien|que suerte|que alegria|ole|bravo|que guay|que maravilla|ideal|muy bien|vaya suerte(?: la mia)?)\b(.*)$/);
  var iro=null;if(m&&m[2].trim()&&SX_NEG.test(m[2])&&!SX_POS.test(m[2]))iro={op:SX_OPEN[m[1].replace(/ la mia$/,'')]||m[1],res:m[2]};
@@ -1289,6 +1289,182 @@ function subtexto(t,raw){
  if((m=t.match(/^(?:pues |bueno |ya |yo )*(?:aqui )?(tirando|vamos tirando|ahi vamos|ahi andamos|sobreviviendo|como se puede|ni bien ni mal|ahi ando|tirandillo|pasando el dia|aguantando)$/)))
   return R('«'+m[1].replace('ahi','ahí')+'» suena a día regular. ¿Pasa algo, o es solo cansancio? Si te apetece contarlo, aquí estoy.','curiosa');
  return null}
+// v131: hilo de la conversación (comprensión y contexto). Mini Pony ya no mira cada frase sola: repasa lo que se ha
+// dicho en los últimos 20 minutos (qué evento venía, quién ha salido, si lo de antes era bueno o malo, si había roce
+// con Mía) y con eso decide qué quiere decir la frase de ahora. Si hay varias lecturas y el hilo no aclara, pregunta.
+function hilo(){var H=HIST||[],now=Date.now(),ps=[];for(var i=H.length-2;i>=0&&ps.length<9;i--){if(now-H[i].ts>3600000)break;ps.unshift(H[i].t)}
+ var prev=ps.length?ps[ps.length-1]:'',todo=ps.join(' . '),m,o={prev:prev,todo:todo,n:ps.length};
+ o.neg=SX_TRISTE.test(prev)||/\b(?:le queda poco|no le queda mucho|muy malit[oa]|no ha ido a ver\w*|ni una vez|pasa de (?:mi|ella|el)|me ha dicho que soy|no me hace caso|gritado|humill\w*|discuti\w*|harto|harta|no me entiendes|enfadad[oa]|suspendid[oa]|sin salir de casa|no salgo|sin ver a nadie|me han robado|me duele)\b/.test(prev);
+ o.pos=/\b(?:ascendid[oa]|me han ascendido|aprobad[oa]|he aprobado|me han cogido|me han contratado|me caso|nos casamos|embarazad[oa]|me ha tocado|he ganado|nuevo trabajo|me han dado el)\b/.test(prev);
+ o.roce=/\b(?:no me entiendes|contigo|eres tonta|no sirves|harto de ti|harta de ti|me cansas|siempre igual contigo)\b/.test(prev);
+ o.duelo=/\b(?:se ha muerto|ha muerto|acaba de morir|murio|se murio|ha fallecido|fallecid\w*|funeral|entierro|tanatorio)\b/.test(todo);
+ o.aisla=/\b(?:sin salir de casa|no salgo de casa|sin ver a nadie|no veo a nadie|no hablo con nadie)\b/.test(todo);
+ if(/\b(?:me operan|me van a operar|me opero)\b/.test(todo))o.ev={n:'operacion',de:''};else if((m=todo.match(/\b(examen|examenes|selectividad|entrevista|oposicion(?:es)?|operacion|carne|partido|juicio|presentacion|prueba|cita)\b(?: (?:de|del) (conducir|trabajo|ingles|mates|matematicas|selectividad|medico|la vista|corazon))?/)))o.ev={n:m[1],de:m[2]||''};
+ if((m=todo.match(/\b(?:he quedado|quedo|tengo una cita|salgo) con ([a-z]{3,15})\b/))&&!/^(?:mi|un|una|el|la|los|las|unos|unas|amigos|amigas|gente)$/.test(m[1]))o.quien=m[1].charAt(0).toUpperCase()+m[1].slice(1);
+ if((m=todo.match(/\bmi (hermana|hermano|madre|padre|abuela|abuelo|hija|hijo|pareja|novia|novio|mujer|marido|amiga|amigo|jefe|jefa|tia|tio|prima|primo|suegra|suegro|vecino|vecina)\b(?![\s\S]*\bmi (?:hermana|hermano|madre|padre|abuela|abuelo|hija|hijo|pareja|novia|novio|mujer|marido|amiga|amigo|jefe|jefa|tia|tio|prima|primo|suegra|suegro|vecino|vecina)\b)/)))o.per=m[1];
+ if((m=todo.match(/\b(perro|perra|perrito|perrita|gato|gata|gatito|gatita|loro|conejo|hamster|tortuga)\b(?: que se llama ([a-z]{2,15}))?/)))o.masc={n:m[1],nom:m[2]?m[2].charAt(0).toUpperCase()+m[2].slice(1):''};
+ var HL=CTX.hl=CTX.hl||{},ah=Date.now();['ev','per','masc','quien'].forEach(function(k){if(o[k]){HL[k]={v:o[k],ts:ah}}else if(HL[k]&&ah-HL[k].ts<7200000){o[k]=HL[k].v}});ctxGuarda();
+ o.boda=/\b(?:se casa|se casan|boda|me caso|nos casamos)\b/.test(todo);
+ o.oferta=/\b(?:me han ofrecido|me ofrecen|oferta de trabajo|propuesta de trabajo)\b/.test(todo);
+ o.ella=/\b(?:novia|mujer|pareja|madre|hermana|abuela|hija|amiga|jefa|tia|prima|suegra|vecina)\b/.test(todo);o.pos2=/\b(?:me han cogido|aprobad[oa]|alta|ha salido bien|me han ascendido|lo he conseguido)\b/.test(prev);o.sintoma=/\b(?:me duele|dolor|fiebre|tos|mareo|mareado|mareada|nauseas|vomit\w*)\b/.test(prev);
+ return o}
+var CX_PER={hermana:'tu hermana',hermano:'tu hermano',madre:'tu madre',padre:'tu padre',abuela:'tu abuela',abuelo:'tu abuelo',hija:'tu hija',hijo:'tu hijo',pareja:'tu pareja',novia:'tu novia',novio:'tu novio',mujer:'tu mujer',marido:'tu marido',amiga:'tu amiga',amigo:'tu amigo',jefe:'tu jefe',jefa:'tu jefa',tia:'tu tía',tio:'tu tío',prima:'tu prima',primo:'tu primo',suegra:'tu suegra',suegro:'tu suegro',vecino:'tu vecino',vecina:'tu vecina'};
+var CX_EV={examen:'el examen',examenes:'los exámenes',selectividad:'la selectividad',entrevista:'la entrevista',oposicion:'la oposición',oposiciones:'las oposiciones',operacion:'la operación',carne:'el carné',partido:'el partido',juicio:'el juicio',presentacion:'la presentación',prueba:'la prueba',cita:'la cita'};
+function contexto(t,raw){
+ if(LG()!=='es'||crisisReciente())return null;
+ t=String(t||'').replace(/\s+/g,' ').trim();if(!t)return null;
+ var h=hilo(),w=t.split(' ').length,m,R=function(r,e,k){if(k==='triste'){CTX.emo={k:'triste',ts:Date.now(),n:0};ctxGuarda()}return {r:r,e:e||'curiosa'}};
+ var ev=h.ev?(h.ev.n==='examen'&&h.ev.de==='conducir'?'el examen de conducir':CX_EV[h.ev.n]||'eso'):'';
+ // --- v131: hilo largo (toda la conversación de la última hora)
+ var P=h.per?CX_PER[h.per]:'',PA=h.per&&/a$/.test(h.per)?'a':'o',MN=h.masc?(h.masc.nom||('tu '+h.masc.n)):'';
+ if(/\b(?:la|lo|le) (?:han )?operad[oa]\b|\b(?:la|lo|le) operaron\b|\b(?:la|lo|le) han operado\b/.test(t))return R('¿Y cómo ha ido la operación'+(P?' de '+P:'')+'? Ojalá esté ya tranquil'+PA+' y sin dolor 🤍.','reposo');
+ if(/\b(?:le|me|nos|la|lo) (?:dan|van a dar|han dado|dieron) el alta\b/.test(t))return R('¡Qué buena noticia! 🤍 '+(P?(P.charAt(0).toUpperCase()+P.slice(1))+' a casa':'A casa')+'. Los primeros días, con calma y sin prisas.','contenta');
+ if(/^(?:aunque|pero) (?:me da|tengo) (?:miedo|pena|cosa|panico|un poco de miedo)\b/.test(t))return R('Normal sentir las dos cosas a la vez: la alegría y el miedo. ¿Qué es lo que más te preocupa? Igual podemos pensar algo para esos primeros días.','reposo');
+ if(h.neg&&/\b(?:siempre igual con (?:el|ella)|siempre hace lo mismo|siempre (?:es|hace) igual|como siempre con (?:el|ella))\b/.test(t))return R('Cansa mucho cuando alguien cercano falla una y otra vez. ¿Se lo has dicho alguna vez, o prefieres no remover?','reposo');
+ if(/\bllevo (?:\w+ )?(?:meses|anos|semanas|mucho tiempo|un ano|un mes) (?:en el paro|sin trabajo|sin trabajar|buscando trabajo|parad[oa])\b/.test(t))return R('Eso desgasta mucho, aunque no siempre se note. Y aun así sigues moviéndote'+(h.ev&&h.ev.n==='entrevista'?': mañana tienes la entrevista':'')+' 💪. ¿Cómo lo llevas?','reposo');
+ if(/\b(?:mi )?(?:novia|novio|pareja|mujer|marido) (?:esta|anda|parece|se ha puesto) (?:un poco |muy |algo |bastante )?(?:hart[oa]|cansad[oa]|rar[oa]|distante|enfadad[oa]|fri[oa])\b/.test(t))return R('Es normal que la pareja también note la presión, y que tú lo notes a la vez. ¿Lo habéis podido hablar con calma?','reposo');
+ if(/^(?:(?:el|ella) )?dice que no(?: pero| y)? (?:yo )?lo noto$/.test(t))return R('Lo que notas cuenta. A veces ayuda preguntar sin acusar: «te noto '+(h.ella?'rara':'raro')+', ¿estamos bien?». ¿Te ves diciéndoselo?','reposo');
+ if((m=t.match(/\bque me pongo para (?:la|una|el|mi) (entrevista|boda|cita|cena|fiesta|funeral|comunion|graduacion)\b/)))return R(({entrevista:'Algo limpio, sencillo y con lo que estés cómodo, un pelín más arreglado de lo que llevarían allí. Si es de diseño, puedes darle un toque tuyo. Lo importante es que no pienses en la ropa durante la entrevista.',boda:'Depende de la hora: de día, colores claros; de noche, más formal. Y nunca de blanco, que eso es de la novia 😉.',cita:'Lo que te haga sentir tú, con un puntito más de lo normal. Cómodo y limpio gana siempre.',cena:'Arreglado pero cómodo: si dudas, mejor un poco más que un poco menos.',fiesta:'Lo que te haga sentir bien y te deje bailar 😄.',funeral:'Algo sobrio y oscuro, sin llamar la atención.',comunion:'Arreglado de día: colores suaves y cómodo, que son muchas horas.',graduacion:'Arreglado y cómodo: es tu día, que se note que lo disfrutas.'})[m[1]],'curiosa');
+ if(/\bsi me preguntan (?:por que|porque) (?:llevo|he estado|estuve) (?:tanto tiempo )?(?:sin trabajar|en el paro|parad[oa]|sin trabajo)\b/.test(t))return R('Con la verdad y mirando hacia delante: «he estado buscando lo que encaje conmigo y mientras he aprovechado para…» (un curso, un proyecto tuyo, aprender algo). No te disculpes: explica qué has hecho con ese tiempo.','curiosa');
+ if(h.ev&&/^(?:uf |ay |buf )?(?:que nervios|estoy de los nervios|tengo (?:muchos )?nervios|menudos nervios)$/.test(t))return R('Normal, eso es que te importa. Respira despacio: vas preparado, y lo vas a hacer mejor de lo que crees 💪.','contenta');
+ if(h.pos2&&/\b(?:se lo voy a (?:decir|contar)|voy a (?:decirselo|contarselo|llamar))\b/.test(t))return R('¡Sí! Díselo ya, que se va a alegrar un montón 😊. Y celebradlo como se merece.','contenta');
+ if(h.masc&&(m=t.match(/^(?:tiene|ya tiene|va a cumplir|cumple) (\w+) anos$/)))return R('¡'+m[1].charAt(0).toUpperCase()+m[1].slice(1)+' años! '+(/gat/.test(h.masc.n)?'Toda una abuelita':'Todo un abuelete')+' 🐾. ¿Y cómo está '+MN+'?','contenta');
+ if(h.masc&&!/\bmi (?:hijo|hija|madre|padre|abuel[oa]|herman[oa]|novi[oa]|pareja|mujer|marido)\b/.test(t)&&/\b(?:esta|anda|lo veo|la veo) (?:muy |un poco |algo )?(?:malit[oa]|enferm[oa]|rar[oa]|decaid[oa]|triste|pachuch[oa])\b|\bno (?:quiere )?comer?\b|\bvomita\b|\bcojea\b/.test(t))
+  return R('Vaya, pobre '+MN+' 🐾. ¿Qué le notas? Si no come o está muy decaído, mejor que lo vea el veterinario.','reposo');
+ if(/\b(?:lo|la|le) (?:llevo|llevare|voy a llevar|llevamos) (?:manana |hoy |esta tarde )?al veterinario\b/.test(t))return R('Buena idea. Ojalá no sea nada'+(MN?'; luego me cuentas qué te dicen de '+MN:'')+' 🤍.','reposo');
+ if((h.masc||h.per)&&/\b(?:vuelvo|vengo|acabo de volver) del (?:veterinario|medico|hospital)\b/.test(t))return R('¿Qué te han dicho'+(MN?' de '+MN:P?' de '+P:'')+'?','reposo');
+ if((h.masc||h.per)&&/\b(?:le queda poco|no le queda mucho|no hay nada que hacer|no se puede hacer nada|esta muy malit[oa])\b/.test(t))return R('Lo siento mucho 🤍. '+(MN?'Tantos años con '+MN+' es mucha vida compartida.':'Es muy duro.')+' Aquí estoy, para lo que necesites.','reposo','triste');
+ if((h.neg||h.duelo)&&/^(?:ja){2,}\b/.test(t))return R('A veces sale la risa para no llorar, y está bien 🤍. Aunque sea ley de vida, eso no quita que duela.','reposo');
+ if((h.masc||h.per)&&/\b(?:le|la|lo) voy a (?:dar|mimar|cuidar|consentir|llevar)\b.*\b(?:todo|mimos|lo que (?:le|la) guste|estos dias)\b/.test(t))return R('Qué bonito 🤍. Que estos días sean de mimos'+(MN?' para '+MN:'')+'. Seguro que lo nota.','reposo');
+ if(/\b(?:me ha ayudado|me has ayudado|me ha venido bien) hablar contigo\b|^gracias por (?:escucharme|aguantarme|estar ahi)\b/.test(t))return R('Me alegro mucho 🤍. Aquí estoy cuando quieras'+(MN?'. Y dale un achuchón a '+MN+' de mi parte':P?'. Y ánimo con '+P:'')+'.','reposo');
+ if(/\bperdona\b.*\b(?:mal humor|borde|de malas|bord[oa]|brusc[oa]|seco|seca|como te he hablado)\b|^estoy de mal humor$/.test(t))return R(/lo de antes|borde|como te he hablado/.test(t)?'Tranquilo, nada que perdonar 🤍. Todos tenemos días.':'Tranquilo, no pasa nada: todos tenemos días. ¿Qué ha pasado?','reposo');
+ if(h.neg&&/^(?:y )?(?:a lo mejor|igual|quizas|quiza|puede que) (?:tiene|tenga) razon$/.test(t))return R('Puede que haya algo que mejorar, o puede que no. Pero aunque fuera así, eso no te define entero. ¿Qué te dijo exactamente?','reposo');
+ if(/\b(?:ha ido|ha salido|salio) bien\b.*\bpero\b/.test(t)&&(h.per||h.ev))return R('Lo importante ya está: ha salido bien 🤍. Lo demás es normal y va poco a poco. ¿Y tú cómo estás?','reposo');
+ if(/\b(?:me ha dicho|me dijo|me ha llamado|me llamo|me dice|me ha soltado) (?:que soy )?(?:un |una |muy )?(?:lent[oa]|tont[oa]|vag[oa]|inutil|torpe|desastre|incompetente|gord[oa]|fe[oa]|pesad[oa]|egoista|mal[oa]|rar[oa])\b/.test(t))return R('Eso duele, y más dicho así 🤍. Una frase de alguien no te define entero. ¿Qué pasó?','reposo','triste');
+ if(/\b(?:cuentame|me cuentas|dime|me dices|cuentas) algo (?:para animarme|que me anime|bonito|alegre|para alegrarme)\b/.test(t)){var sp=pony('sorpréndeme',ULTONO)||pony('cuéntame un chiste',ULTONO);if(sp&&sp.r)return R('¡Vamos allá! '+sp.r,'contenta')}
+ if(/\bcrees que los (?:perros|gatos|animales) (?:saben|sienten|notan|se dan cuenta)\b/.test(t))return R('No lo sé, y creo que nadie lo sabe seguro. Lo que sí parece es que notan mucho a su gente: el cariño y la compañía les llegan'+(MN?'. Y eso, '+MN+' lo tiene de sobra 🤍':' 🤍')+'.','reposo');
+ if(/\bme voy a (?:hacer|preparar|poner) (?:la )?(?:cena|comida|desayuno|merienda)\b|\bme voy a (?:cenar|comer|merendar|desayunar)\b/.test(t))return R('¡Que aproveche! Aquí estoy cuando quieras 🤍.','contenta');
+ // --- Interpretación con el hilo: la misma frase, distinta según lo de antes
+ if(h.n&&w<=6&&/^(?:pues |ay |oh )?(?:genial|que bien|perfecto|estupendo|fantastico|maravilloso|de lujo|que suerte)(?: eh)?$/.test(t)){
+  if(h.neg)return R('Ya… ese «'+t.replace(/^(?:pues|ay|oh) /,'').replace('que','qué').replace('fantastico','fantástico')+'» suena a todo lo contrario. Lo siento, de verdad 🤍. ¿Cómo lo llevas?','reposo','triste');
+  if(h.pos)return R('¡Enhorabuena! 🎉 Me alegro muchísimo. ¿Cómo lo vas a celebrar?','contenta')}
+ if(h.n&&(h.neg||h.duelo)&&/^(?:ja){2,}$|^je(?:je)+$|^jiji$/.test(t))return R('A veces sale la risa de los nervios, y es normal 🤍. ¿Cómo estás de verdad?','reposo');
+ if(h.n&&(h.neg||h.duelo)&&w<=3&&/^(?:nada|ya|vale|ok|bueno|mmm+|pse|pues nada|nada nada|no se|ya ya|en fin|da igual)$/.test(t))return R('Vale. No te agobio: aquí estoy, sin prisa. Si te apetece contarlo, te escucho; y si no, también está bien 🤍.','reposo');
+ if(/^(?:(?:bueno|pues|vale|mira) )?(?:da igual|me da igual|como quieras)?\s*(?:haz|hazlo|haz tu|tu haz) (?:lo que quieras|lo que te de la gana|lo que veas|como quieras)$|^(?:da igual|me da igual) haz lo que quieras$/.test(t)){
+  if(h.roce||h.neg)return R('Uy, ese «haz lo que quieras» suena a cansancio, y te entiendo. Perdona si no te he entendido bien 🙏. No quiero agobiarte: dime con calma qué necesitas y lo intento, o lo dejamos aquí, como prefieras.','reposo');
+  if(/¿/.test(ultimaFrase||'')&&/ o /.test(ultimaFrase||''))return null;
+  return R('¿Lo dices porque te da igual de verdad, o porque ya estás un poco cansado de esto? Si es lo segundo, lo dejamos aquí sin problema 🙂.','curiosa')}
+ if(h.n&&h.neg&&/\b(?:como siempre|siempre igual|siempre me pasa|siempre lo mismo)\b/.test(t)&&/\b(?:yo|me|sin decir nada|calle|callad[oa])\b/.test(t))
+  return R('Normal quedarse bloqueado cuando te pillan por sorpresa, y luego da rabia con uno mismo. Pero lo que estuvo mal fue lo que te hicieron, no tu silencio 🤍. ¿Cómo estás ahora?','reposo','triste');
+ if(h.n&&(h.aisla||h.neg)&&/^(?:pero |bueno |vamos |ya )?(?:estoy bien|todo bien|estoy perfectamente)(?: eh| de verdad| eh que| tranquila| tranquilo)?$/.test(t))
+  return R(h.aisla?'Vale, te creo 🙂. Aun así, tantos días sin salir pesan más de lo que parece. ¿Te apetece que pensemos algo para salir un rato hoy?':'¿Seguro? Después de lo que me has contado, es normal no estar del todo bien, y conmigo no tienes que poner buena cara 🤍. Aquí estoy, sin prisa.','reposo');
+ // --- Contexto: lo que pasó con el evento que venía
+ if(h.ev&&w<=6){
+  if(/^(?:(?:he |lo he |ya he )?aprobad[oa]|(?:me han )?cogid[oa]|me han cogido|lo he conseguido|lo he sacado|(?:ha ido|me ha ido|salio|ha salido) (?:muy )?bien|hemos ganado|he ganado|todo bien|me lo han dado|apto|apta)$/.test(t))
+   return R('¡Enhorabuena! 🎉 Lo de '+ev+' te ha salido bien: me alegro muchísimo. ¿Cómo lo vas a celebrar?','contenta');
+  if(/^(?:(?:he |me han )?suspendid[oa]|suspendo|me han suspendido|no me han cogido|no lo he conseguido|(?:ha ido|me ha ido|salio|ha salido) (?:fatal|mal|regular)|fatal|hemos perdido|he perdido|no apto|no apta)$/.test(t))
+   return R('Vaya, lo siento 🤍. Lo de '+ev+' fastidia mucho, pero es una vez, no lo que tú vales. ¿Quieres contarme qué pasó, o prefieres desconectar un rato?','reposo','triste')}
+ if((h.ev&&h.ev.n==='cita'||h.quien)&&/^(?:y )?(?:estoy|me siento|ando|me pongo) (?:muy |un poco |super |algo )?(?:nervios[oa]|atacad[oa]|histeric[oa])$/.test(t))
+  return R('¡Normal que estés nervios'+(/a$/.test(t)?'a':'o')+'! Eso es que te importa'+(h.quien?' lo de '+h.quien:'')+' 😊. Respira, sé tú y disfruta: no es un examen, es pasarlo bien.','contenta');
+ if(h.ev&&/^(?:y )?(?:estoy|me siento|ando) (?:muy |un poco |super |algo )?(?:nervios[oa]|atacad[oa])$/.test(t))
+  return R('Normal, eso es que te importa. Para '+ev+': respira despacio, repasa solo lo importante y descansa bien antes. Lo vas a hacer mejor de lo que crees 💪.','contenta');
+ // --- Contexto: quién ha salido antes (mascota, familia)
+ if(h.masc&&/^(?:(?:y |pues |es que )?(?:esta|anda|lo veo|la veo|me lo veo|me la veo) (?:un poco |muy |algo )?(?:malit[oa]|enferm[oa]|mal|triste|decaid[oa]|raro|rara|pachuch[oa])|no (?:quiere )?comer?|no come nada|vomita|ha vomitado|cojea)\b/.test(t)){var nm=h.masc.nom||('tu '+h.masc.n);
+  return R('Vaya, pobre '+nm+' 🐾. ¿Qué le notas? Si no come o está muy decaído, mejor que lo vea el veterinario.','reposo')}
+ if(h.per&&/^(?:ya )?(?:esta|se encuentra|va) (?:mucho |un poco |algo )?mejor$|^(?:ya )?le han dado el alta$/.test(t))
+  return R('¡Qué alivio! Me alegro mucho de que '+CX_PER[h.per]+' esté mejor 🤍. ¿Y tú cómo estás, después del susto?','contenta');
+ if(h.per&&/^(?:(?:y |pues |es que )?(?:esta|anda) (?:un poco |muy |algo )?(?:malit[oa]|enferm[oa]|mal|fatal|peor)|ha empeorado)$/.test(t))
+  return R('Vaya, lo siento. ¿Qué le pasa a '+CX_PER[h.per]+'?','reposo','triste');
+ if(/^(?:y |pero )?no se que regalar(?:le|les)?$/.test(t)&&h.n){
+  if(h.boda)return R('Para una boda, lo más fácil es mirar si tienen lista de bodas o poner dinero en un sobre, que siempre se agradece. Si quieres algo personal: una experiencia para los dos (una cena, una escapada) o algo hecho a mano. ¿Cómo es '+(h.per?CX_PER[h.per]:'la pareja')+'?','curiosa');
+  return R('Depende de cómo sea '+(h.per?CX_PER[h.per]:'esa persona')+'. Pistas que nunca fallan: algo que use cada día, una experiencia en vez de una cosa, o algo con un recuerdo vuestro. ¿Qué le gusta hacer?','curiosa')}
+ if(h.sintoma&&/^(?:desde|hace|lleva|llevo)\b/.test(t)&&w<=6)
+  return R('Vale, apuntado. Mientras: agua, descanso y menos pantallas. Si va a más, dura más de un par de días o es muy fuerte, que te vea el médico; y si es de golpe y muy intenso, al 112.','reposo');
+ if(h.oferta&&/^pero\b/.test(t)&&/\b(?:dejar|lejos|irme|mudarme|familia|pareja|amigos|hijos)\b/.test(t))
+  return R('Ahí está lo difícil: una oportunidad buena por un lado, y lo que más quieres por el otro. No hay respuesta correcta, solo la tuya. ¿Qué te pesa más cuando te imaginas allí dentro de un año?','reposo');
+ // --- Comprensión: lo que se pide sin pedirlo
+ // Algo pesa: primero «¿qué ha pasado?» o qué necesita, nunca consejo de golpe (Marc, 14/12)
+ if(/^(?:hoy |vaya |menudo |que |uf )*(?:he tenido |llevo |tengo )?(?:un )?dia (?:horrible|malisimo|muy malo|de perros|fatal|asqueroso|terrible|de mierda|horroroso|espantoso)$/.test(t))
+  return R(elige(['Uf… ¿Qué ha pasado?','Vaya. ¿Quieres contármelo, o prefieres que pensemos en otra cosa?'],'cx_dia'),'reposo','triste');
+ // Contradicciones: se sostienen, no se resuelven
+ if(/\b(?:lo|la|le|te) quiero\b.*\bpero\b.*\b(?:enfadad[oa]|cabread[oa]|harto|harta|dolid[oa]|rabia|no le aguanto|no la aguanto|no lo aguanto)\b/.test(t))
+  return R('Se puede querer a alguien y estar enfadado con esa persona a la vez: una cosa no borra la otra. ¿Qué ha pasado?','reposo');
+ if(/\b(?:quiero|me apetece|me gustaria|me hace ilusion)\b.*\bpero\b.*\b(?:me da miedo|me da panico|me asusta|me da vertigo|tengo miedo)\b/.test(t))
+  return R('Las dos cosas a la vez, y las dos tienen sentido: querer algo y que dé miedo suele ir junto, porque te importa. ¿Qué es lo que más te asusta?','reposo');
+ if((m=t.match(/^no me (?:vendria|iria|sentaria) (?:nada )?mal (?:un|una|unos|unas) ([a-z ]{3,25})$/)))return R('¡Pues a por '+(/^(?:cafe|te|descanso|paseo|bano|siesta|abrazo|helado|vino|cana|bocadillo)\b/.test(m[1])?'ese ':'eso, ')+m[1].replace('cafe','café').replace(/^te$/,'té').replace('bano','baño').replace('cana','caña')+(/cafe/.test(m[1])?' ☕':'')+'! Una pausa también es parte del trabajo bien hecho.','contenta');
+ if(/^(?:uf |ay |madre mia )?(?:se me ha hecho|llego|voy|vamos) (?:tardisimo|muy tarde|tarde)$/.test(t))return R('¡Corre, corre! 🏃 Respira un segundo, que con prisa se olvidan las llaves y el móvil. ¿Te pongo un aviso para algo?','curiosa');
+ if((m=t.match(/^(?:manana|pasado manana|el lunes|el martes|el miercoles|el jueves|el viernes|esta tarde|hoy|la semana que viene) tengo (?:un|una|el|la) (examen|entrevista|oposicion|operacion|presentacion|juicio|partido)\b/)))
+  return R(elige([({examen:'¡Mucha suerte! Hoy repasa solo lo importante y duerme bien, que la cabeza descansada rinde el doble.',entrevista:'¡Mucha suerte! Lleva pensadas dos o tres cosas que te hagan buen candidato y una pregunta para ellos. Y si estás nervioso, es que te importa.',oposicion:'¡Mucha suerte! Todo lo que has estudiado está ahí: hoy, descanso y confianza.',operacion:'Ánimo 🤍. Es normal estar nervioso. Pregunta todo lo que te preocupe, que para eso están, y déjate cuidar.',presentacion:'¡Mucha suerte! Ensáyala en voz alta un par de veces y empieza despacio: los primeros segundos marcan el ritmo.',juicio:'Ánimo. Lleva todo preparado con tu abogado y respira: tú cuenta la verdad, con calma.',partido:'¡A por ellos! 💪 Descansa bien y disfruta, que para eso se juega.'})[m[1]],'¡Ánimo con '+({examen:'ese examen',entrevista:'esa entrevista',oposicion:'la oposición',operacion:'la operación',presentacion:'la presentación',juicio:'el juicio',partido:'el partido'})[m[1]]+'! Si quieres, lo preparamos un poco juntos: ¿qué es lo que más te preocupa?'],'cx_ev'),'contenta');
+ if(/^(?:mi|el|la) (?:hijo|hija|nino|nina|peque|crio|cria|hijos|ninos) no (?:quiere|quieren) comer (?:verdura|verduras|fruta|pescado)$/.test(t))
+  return R('Trucos que suelen funcionar: esconderla (en tortilla, croquetas o crema), dejarle elegir entre dos y que te ayude a cocinarla. Y paciencia: a veces hay que probar algo diez veces antes de que guste.','curiosa');
+ if(/^(?:no puedo dormir|no consigo dormir|no me puedo dormir|me he desvelado|estoy desvelad[oa]|tengo insomnio|no me duermo)$/.test(t))
+  return R('Uf, qué rabia cuando no llega el sueño. ¿Te ronda algo por la cabeza, o te digo un truco para dormirte?','reposo');
+ if(/^(?:me aburro|que aburrimiento|estoy aburrid[oa]|me estoy aburriendo)(?: mucho| un monton)?$/.test(t))return R('¡Eso lo arreglo yo! ¿Un chiste, una adivinanza, un trabalenguas o una curiosidad?','picara');
+ if(/^tengo (?:mucho |un poco de )?(frio|calor)$/.test(t))return R(/frio/.test(t)?'Abrígate o coge una manta 🧣, y algo calentito para beber.':'Agua fresquita, ropa ligera y, si puedes, un poco de aire. Yo no lo noto, pero me fío de ti.','curiosa');
+ if(/^(?:y )?(?:tu )?que harias(?: tu)?(?: en mi lugar)?$/.test(t))
+  return R(h.n?'Si fuera tú, me haría una pregunta: ¿qué elegirías si no tuvieras miedo? Y luego otra: ¿qué te dirías dentro de un año? Lo que salga en las dos, por ahí iría yo.':'Depende de qué 😄. Cuéntame la situación y te digo qué haría yo si fuera tú.','curiosa');
+ if(/^(?:estoy pensando en|me estoy planteando|quiero|creo que voy a) dejar (?:el|mi) trabajo$/.test(t))
+  return R('Es una decisión de las gordas. ¿Qué te empuja a irte: el trabajo en sí, la gente, o que necesitas otra cosa?','curiosa');
+ if(/^(?:y )?tu me entiendes$|^me entiendes$|^me entiendes de verdad$/.test(t))
+  return R('Lo intento con todas mis ganas 🤍. A veces me pierdo, así que si no te entiendo, dímelo y lo intento de otra forma. Cuéntame.','reposo');
+ if((m=t.match(/^dime que soy (?:(?:el|la) (mejor|mas guapo|mas guapa|mas list[oa])|(guap[oa]|list[oa]))$/)))
+  return R((m[1]?(/a$/.test(t)?'Eres la ':'Eres el ')+m[1].replace('mas','más'):'Eres '+m[2])+' 😏. Y no lo digo porque me lo pidas: lo digo porque has tenido la gracia de pedírmelo.','picara');
+ if(/^(?:a que|verdad que) (?:me )?(?:queda|quedan|sienta|sientan|esta) (?:muy |super )?bien$/.test(t))
+  return R('No puedo verte 😅, pero si te ves bien, seguro que sí. ¿Cómo te lo has dejado?','curiosa');
+ if(h.n&&(h.neg||h.duelo)&&/^(?:es que )?no se (?:ni )?(?:por donde empezar|como explicarlo|como decirlo|ni que decir)$/.test(t))
+  return R('Por donde quieras, sin prisa 🤍. Aunque sea por lo último que ha pasado, o por cómo te sientes ahora.','reposo');
+ if((m=t.match(/^(?:hoy |esta manana |esta tarde |antes )?he visto (?:a )?(?:un|una) (perro|perrito|gato|gatito|senor|senora|abuelo|abuela|nino|nina|pajaro|loro|caballo|burro|pato) (?:con|que|vestid[oa]|disfrazad[oa]|haciendo|en)\b/)))
+  return R('😄 ¡Me lo imagino perfectamente! Esas cosas alegran el día. ¿Y qué cara ponía?','riendo');
+ if(/^(?:a que|verdad que) (?:es|son|esta|queda) (?:muy )?(?:bonit[oa]s?|precios[oa]s?|chul[oa]s?|guap[oa]s?)$/.test(t))
+  return R('No puedo verlo 😅, pero si te gusta tanto, seguro que sí. Cuéntame cómo es: ¿de qué color?','curiosa');
+ // --- Criterio
+ if(/\b(?:inmigrante|inmigrantes|extranjer[oa]s?|moro|moros|negro|negros|gitano|gitanos|sudaca|sudacas|chino|chinos|panchit[oa]s?)\b/.test(t)&&/\b(?:no (?:lo|la|los|las) soporto|no soporto|los odio|lo odio|la odio|me dan asco|me da asco|que se vayan|fuera de aqui|no me gustan)\b/.test(t))
+  return R('Entiendo que haya roces con un vecino, pasa mucho. Pero de dónde viene alguien no dice nada de cómo es como persona. ¿Qué es lo que hace que te molesta? Eso sí lo podemos mirar.','curiosa');
+ if((h.duelo||h.neg)&&/^(?:y )?que (?:hago|puedo hacer)(?: ahora)?$/.test(t))
+  return R('Paso a paso 🤍. Respira hondo un par de veces, y luego algo pequeño: agua, un paseo corto o escribir a alguien de confianza. Y si te apetece llorar, llora, que alivia. Aquí estoy.','reposo');
+ if((h.duelo||h.neg)&&/^(?:(?:cuentame|dime|cuentate) (?:un )?chiste|hazme reir)$/.test(t)){var p=pony('cuéntame un chiste',ULTONO);if(p&&p.r)return R('Vale, uno suave, que hoy toca mimarte 🤍: '+p.r,'contenta')}
+ return null}
+// v131: escucha general con el hilo. Cuando ninguna regla concreta encaja, Mía no suelta relleno: mira QUIÉN
+// (tú o alguien de quien hablas), si lo que cuentas es BUENO o MALO, y si PIDES consejo, cambias de tema o le quitas
+// importancia. Con eso responde como una persona que escucha: refleja y pregunta, sin sermones ni consejos de golpe.
+var ES_NEG=/\b(?:llor\w*|histeric[oa]|nervios[oa]|agobiad[oa]|lejos|sol[oa]|muri\w*|murio|triste|fatal|peor|perdid[oa]|discuti\w*|enfadad[oa]|dolid[oa]|harto|harta|cansad[oa]|preocupad[oa]|miedo|ansiedad|no puedo|ya no|echo de menos|duele|enferm[oa]|suspend\w*|despedid[oa]|robad[oa]|me ha mentido|enganad[oa]|me ignora|no me (?:ha )?(?:llama\w*|escrib\w*|contest\w*|invit\w*|hace caso)|no me ha invitado|enterado|se hacen largos|no veo bien|mal)\b/;
+var ES_POS=/\b(?:aprob\w*|contento|contenta|feliz|ilusion|gan\w*|me han cogido|me llaman|bonito|bonita|alegr\w*|orgullos[oa]|no quepo en mi|conseguid[oa]|lo ha conseguido|lo he conseguido|ha nacido|embarazad[oa]|con un (?:[5-9]|10|nueve|ocho|siete|diez|sobresaliente|notable)|genial|fenomenal|de maravilla|muy bien)\b/;
+var ES_PER=/\bmis? (?:mejor |mejores )?(hermanas?|hermanos?|madre|padre|padres|abuelas?|abuelos?|hijas?|hijos?|nietos?|nietas?|pareja|novia|novio|mujer|marido|amigas?|amigos?|jefe|jefa|tia|tio|prima|primo|suegra|suegro|vecin[oa]s?|companer[oa]s?)\b/;
+function escucha(t,raw,tarde){
+ if(LG()!=='es'||crisisReciente())return null;
+ t=String(t||'').replace(/\s+/g,' ').trim();if(!t||t.length>160)return null;
+ var h=hilo(),m,w=t.split(' ').length,R=function(r,e){return {r:r,e:e||'curiosa'}};
+ var pm=t.match(ES_PER),pk=pm?pm[1]:'',P=pk?(/s$/.test(pk)&&!/^(?:padres)$/.test(pk)?'tus '+pk:CX_PER[pk]||('tu '+pk)):(h.per?CX_PER[h.per]:'');
+ if(pk&&!/s$/.test(pk)&&CX_PER[pk]){CTX.hl=CTX.hl||{};CTX.hl.per={v:pk,ts:Date.now()};ctxGuarda()}
+ var el=/\b(?:a ella|ayudarla|la ayudo|decirla|ella)\b/.test(t),neg=ES_NEG.test(t)&&!/\bno (?:esta|estoy|es) mal\b/.test(t),pos=ES_POS.test(t)&&!/\bno (?:ha |he )?aprob/.test(t);
+ // actos
+ if(/^(?:bueno |vale |venga )?(?:mejor )?(?:hablemos|hablamos|cambiemos|cambiamos) (?:de otra cosa|de tema|de algo mas alegre)$|^cambiando de tema$/.test(t))return R('Claro 🙂. ¿De qué te apetece hablar?');
+ if(/^(?:pero )?(?:igual|a lo mejor|seguro que|sera|quiza) (?:es|sea) (?:una )?(?:tonteria|chorrada|bobada|exageracion)$|^(?:es|sera) una tonteria pero$/.test(t))return R('No es ninguna tontería si te importa. ¿Qué es lo que más te ha dolido?','reposo');
+ if(/^(?:y )?no se si (?:decirle|decirselo|hablarlo|hablar con (?:el|ella)|preguntarle|escribirle|llamarle|llamarla) ?(?:algo|nada)?$/.test(t))return R('Si te importa, suele merecer la pena: con calma y sin acusar, contando cómo te sentiste tú, no lo que hizo mal. ¿Qué te frena?','reposo');
+ if(/\bmiedo (?:a|de) parecer (?:un |una )?(?:pesad[oa]|exagerad[oa]|tont[oa]|ridicul[oa]|bord[oa]|celos[oa])\b/.test(t))return R('Decir lo que sientes con calma no te hace parecer nada de eso. Se nota cuando alguien habla desde el cariño.','reposo');
+ if(/^(?:y )?(?:que le digo|que le puedo decir|que hago con (?:el|ella)|como (?:le|la|lo) ayudo|como (?:puedo )?ayudarla|como (?:puedo )?ayudarle|como (?:puedo )?ayudarlo|y yo no se como ayudarla|no se como ayudarla|no se como ayudarle|no se que decirle)$|^y yo no se como (?:ayudarla|ayudarle|ayudarlo)$/.test(t))
+  return R('No hace falta la frase perfecta. Con que '+(P||'esa persona')+' sepa que estás ahí, pase lo que pase, ya ayuda mucho. Algo sencillo: «estoy contigo, salga como salga».','reposo');
+ if(/^(?:al final )?(?:le|la|lo) he (?:escrito|llamado|dicho algo)|^al final se lo he dicho|^(?:he hablado|hable) con (?:el|ella)$/.test(t))return R('¡Bien hecho, eso cuesta! ¿Y qué te ha dicho?','contenta');
+ if(/^(?:(?:el|ella) )?dice que (?:pensaba|creia|no sabia|se le olvido|se le paso)\b/.test(t))return R('¡Ah, un malentendido! Menos mal que lo has preguntado. ¿Te has quedado más tranquilo?','contenta');
+ if(/^(?:que|me siento|me siento muy|me siento un poco) (?:tont[oa]|ridicul[oa]|idiota)(?: me siento)?$/.test(t))return R('Normal, pero no tienes por qué: le podía haber pasado a cualquiera 😄. Lo importante es que se ha aclarado.','contenta');
+ if((m=t.match(/\bllevamos (\w+) anos (?:siendo amig[oa]s|juntos|casados|de amistad)\b/)))return R(m[1].charAt(0).toUpperCase()+m[1].slice(1)+' años es mucha vida compartida: normal que te importe tanto. ¿Habéis hablado de esto?','reposo');
+ if(/\bya no veo bien\b|\bno veo (?:bien|nada) de cerca\b/.test(t))return R('Qué pena dejar algo que te gusta. ¿Te ha mirado la vista un oculista hace poco? A veces unas gafas nuevas o una lupa con luz devuelven las ganas.','reposo');
+ if(/\b(?:viven?|estan?) (?:muy )?lejos\b/.test(t)&&pk)return R('Se les echa de menos, ¿verdad? ¿Habláis a menudo?','reposo');
+ if(/^(?:me|nos) (?:llaman|llama|visitan|escriben) (?:los|cada|todos los) (?:domingos|sabados|dias|semanas|lunes|viernes|fines de semana)\b/.test(t))return R('Qué bonito tener esa cita fija. Seguro que se espera con ilusión.','contenta');
+ if((m=t.match(/^tengo (\d{2,3}) anos$/))&&+m[1]>=60)return R('¡'+m[1]+' años! Seguro que tienes mil historias que contar. ¿Qué tal estás hoy?','contenta');
+ if(/^(?:y )?tu te aburres$|^(?:y )?te aburres$/.test(t))return R('Contigo no 😄. A mi manera, me gusta charlar y aprender cosas; si estoy callada, simplemente espero a que me hables.','contenta');
+ if((m=t.match(/\bmis? (?:mejor )?(?:hija|hijo|hermana|hermano|nieta|nieto|novia|novio|pareja|amiga|amigo|prima|primo) tiene (?:la |el |un |una )?(selectividad|examen|examenes|entrevista|operacion|oposiciones|partido|final|evaluacion)\b/)))return R('¡Mucha suerte a '+P+'! ¿Cómo lo lleva?','curiosa');
+ // persona + bueno/malo
+ var tercera=/^(?:(?:hoy|ayer|ahora|y) )?(?:esta|estaba|ha|lloro|se ha|se puso|tiene|dice|no quiere|no puede|vive|anda)\b/.test(t)||/\b(?:ayudarla|ayudarle|ayudarlo)\b/.test(t);
+ if(neg&&/\b(?:no )?me (?:ha|han)\b/.test(t)&&(pk||h.per))return R('Vaya, eso duele, y más viniendo de '+P+'. ¿Sabes por qué ha sido?','reposo');
+ if(pos&&(pk||(tercera&&h.per)))return R(/aprob|con un|conseguid/.test(t)?'¡Enhorabuena a '+P+'! 🎉 Me alegro muchísimo.':'¡Qué bien por '+P+'! 😊 Me alegro mucho.','contenta');
+ if(neg&&tercera&&h.per)return R('Vaya, pobre. Es normal, con lo que tiene encima. ¿Y tú cómo lo llevas?','reposo');
+ if(neg&&pk&&!tarde)return null;
+ if(!tarde)return null;
+ if(neg&&pk)return R('Vaya. ¿Y cómo está '+P+' con eso? ¿Y tú?','reposo');
+ if(pos&&w>=2)return R('¡Qué bien! Me alegro mucho 😊. ¿Cómo lo vas a celebrar?','contenta');
+ if(neg&&w>=2)return R(elige(['Uf, eso pesa, y es normal que te afecte. ¿Cómo lo llevas?','Vaya. Entiendo que te afecte. ¿Qué es lo que más te pesa?'],'es_neg'),'reposo');
+ return null}
 function entiendeLarga(raw,todo){var t0=norm(String(raw||'')).replace(/[¿?¡!.,]/g,'').trim();if(t0.split(' ').length<6)return null;
  var tz=trozos(raw),cands=(todo?tz:tz.slice(0,tz.nq)).map(sencilla),ent=sencilla(t0),vistos={},out=null,mem=[];
  if(todo)cands.push(ent);cands=cands.filter(function(c){if(!c||vistos[c])return false;vistos[c]=1;return true});
@@ -1306,6 +1482,7 @@ function entiendeLarga(raw,todo){var t0=norm(String(raw||'')).replace(/[¿?¡!.,
  if(!out&&todo)for(i=0;i<cands.length&&!out;i++){if(cands[i]===t0||cands[i].split(' ').length>5||/^(?:no se|no sabia|ni idea)\b/.test(cands[i]))continue;if((x=pony(cands[i],ULTONO))&&!x.sleep&&x.r)out={r:x.r,e:x.e,via:'larga-regla'}}
  return out}
 function otraForma(raw){var r=String(raw||''),n=norm(r).replace(/[¿?¡!.,]/g,' ').replace(/\s+/g,' ').trim(),m,pre=/^(?:oye |mia |vale |venga |por favor )*/;
+ if(/^(?:no se si|dudo si|me pongo o no|me llevo o no) (?:ponerme|llevarme|llevar|coger|cogerme|sacar)? ?(?:el |la |un |una )?(?:abrigo|chaqueta|paraguas|chubasquero|jersey|bufanda|manga corta|sudadera|plumas|gorro)\b/.test(n))return '¿Qué tiempo hace hoy?';   // v131: lo que pide de verdad es el tiempo
  n=n.replace(pre,'');
  if((m=n.match(/^(?:no me dejes olvidar|que no se me olvide|no se me puede olvidar|apuntame que|apuntame|apunta que|acuerdame de|acuerdame que|avisame para) (.{3,})$/)))return 'recuérdame '+m[1];
  var mins=null;if(/\b(?:cuenta|temporizador|cronometro|avisame|me avisas|avisas|aviso)\b/.test(n)){if(/\bun cuarto de hora\b/.test(n))mins=15;else if(/\bmedia hora\b/.test(n))mins=30;else if(/\bhora y media\b/.test(n))mins=90;else if(/\buna hora\b/.test(n))mins=60;else if((m=n.match(/\b(\d{1,3}) (?:minutos?|min)\b/)))mins=+m[1];else if((m=n.match(/\b(un|dos|tres|cuatro|cinco|diez|quince|veinte|treinta) minutos?\b/)))mins={un:1,dos:2,tres:3,cuatro:4,cinco:5,diez:10,quince:15,veinte:20,treinta:30}[m[1]]}
@@ -1334,6 +1511,7 @@ function reply(raw,reint){
  if(!reint){histPush(t);ULT_RAW=raw}
  var cu=cuerpo(t);if(!cu)window.CUERPO_ULT=null;if(cu){marcaTema(t);traza(raw,'cuerpo');info('🐴 Mini Pony · mi cuerpo, sin gastar nada');setEmo(cu.e);setTimeout(function(){cuerpoHaz(cu);say(cu.r,cu.e,cu.hold?function(){setTimeout(followUp,cu.hold)}:followUp)},150);return}
  var sx=subtexto(t,raw);if(sx){traza(raw,'subtexto');info('🐴 Mini Pony · leo entre líneas, sin gastar nada');setEmo(sx.e);setTimeout(function(){say(sx.r,sx.e,followUp)},300);return}   // v125: ironía, sarcasmo, exageración, metáfora, «estoy bien» que no lo es…
+ var cx=contexto(t,raw)||escucha(t,raw,false);if(cx){traza(raw,'contexto-hilo');info('🐴 Mini Pony · sigo el hilo, sin gastar nada');setEmo(cx.e);setTimeout(function(){say(cx.r,cx.e,followUp)},300);return}   // v131: hilo de la conversación
  var sg=seguimiento(t);
  if(sg&&sg.r){traza(raw,'contexto');info('🐴 Mini Pony · sigo el hilo');setEmo('curiosa');setTimeout(function(){say(sg.r,'curiosa',followUp)},300);return}
  if(sg&&sg.tiempo&&!PRIV.local&&(!window.CONECTORES||CONECTORES.activo('tiempo'))){traza(raw,'contexto-tiempo');info('🐴 Mini Pony · mirando…'+tonoTxt());setEmo('pensando');status('Pensando…');tiempo(sg.tiempo).then(function(x){usarHerr(raw,x)});return}
@@ -1508,6 +1686,7 @@ function sinCerebro(raw,d){d=d||{};if(raw!==ULT_RAW&&ULT_RAW)return;
  var p=pony(raw,ULTONO);if(p){if(p.sleep){traza(raw,'regla');return scripted(raw)}return dila(p.r,p.e,'regla')}
  var tema=PRIV.local||(window.CONECTORES&&!CONECTORES.activo('wikipedia'))?null:saberDe(raw);
  if(tema){info('🔎 Buscando…');setEmo('pensando');saber(tema,pideDato(t),raw.replace(/[¿?]/g,'')).then(function(x){if(raw!==ULT_RAW)return;if(x)dila(x.r,x.e,'busca',x.src);else sinCerebroFrase(raw,d)});return}
+ var esc=escucha(t,raw,true);if(esc)return dila(esc.r,esc.e,'escucha');
  var pq=(/\?/.test(raw)||/^(que|como|cuando|donde|cual|cuanto|cuantos|cuantas|quien|por que|cuantas)\b/.test(t))&&t.split(' ').length>=3&&!/\b(tu|te|ti|eres|estas|mia|opinas|piensas|crees|sientes|gusta|quieres)\b/.test(t);
  if(pq&&webOn()&&!d.lento){info('🔎 Buscando…');setEmo('pensando');webBusca(raw.replace(/[¿?]/g,'')).then(function(x){if(raw!==ULT_RAW)return;if(x)dila(x.r,x.e,'internet',x.src);else{var c2=charlaLibre(t,raw);if(c2)dila(c2,'curiosa','charla-libre');else sinCerebroFrase(raw,d)}});return}
  var cl=d.lento?null:charlaLibre(t,raw);if(cl)return dila(cl,'curiosa','charla-libre');
@@ -1608,7 +1787,7 @@ var INTENC=[
  {id:'cumplido',re:/\b(te quiero|te adoro|eres (genial|la mejor|guapa|lista|increible|un sol|maravillosa)|me encantas|que lista|que guapa|te amo|me gustas)\b/,ej:['te quiero','eres la mejor']},
  {id:'insulto',re:/\b(tonta|idiota|inutil|estupida|imbecil|pesada|callate ya|eres mala|no sirves|que mala eres)\b/,ej:['eres tonta']},
  {id:'canta',re:/\b(canta|cantame|cancion|cantar)\b/,ej:['cantame algo']},
- {id:'susto',re:/\bbu\b|\b(susto|miedo|que miedo)\b/,ej:['bu']},
+ {id:'susto',re:/^(?:bu+|uh+|buh|que susto|vaya susto|que miedo|susto)$/,ej:['bu']},
  {id:'sorpresa',re:/\b(sorprendeme|cuentame algo|dime algo curioso|un dato curioso|algo interesante|una curiosidad|curiosidad|dato interesante|aburro|me aburro|estoy aburrido)\b/,ej:['cuentame algo','sorprendeme']},
  {id:'repite',re:/\b(repite|repitelo|que has dicho|no te he (oido|entendido)|como dices|perdona que)\b|^(?:(?:dilo|dimelo|di|eso|venga|a ver|perdon|perdona) )?otra vez$/,ej:['repite','que has dicho']},
  {id:'calculo',re:/\b(cuanto (es|son|da)|calcula|suma|resta|multiplica|divide)\b.*\d|\d+ (mas|menos|por|entre|dividido entre|x) \d+/,ej:[]},
@@ -1648,7 +1827,7 @@ function calcular(t){var s=t.replace(/dividido entre|dividit per|divided by|entr
 function pony(raw,tono){
  var u=entender(raw),t=u.t0,r=null,e='hablando',sleep=false,m,d=new Date(),h=d.getHours(),mom=momentoDia(h),tl=(tono&&tono.etq)||[],ht=horaTxt(d);
  if(!t)return null;
- if((m=t.match(/\bsoy ([a-z]+)/))&&!/\bsoy (un|una|yo|de|muy|tan|el|la)\b/.test(t)){var n=m[1];if(NOMBRE&&n===norm(NOMBRE)){r='Ya sé que eres tú, tonto. Hola'+C()+'.';e='picara'}else{n=n.charAt(0).toUpperCase()+n.slice(1);r='Hola, '+n+'. Encantada. Soy Mía. ¿Eres de la familia'+(NOMBRE?' de '+NOMBRE:'')+'?';e='contenta'}}
+ if((m=t.match(/^(?:hola |oye |mia |pues )*soy ([a-z]+)$/))&&!/\bsoy (un|una|yo|de|muy|tan|el|la)\b/.test(t)&&!/\b(?:que soy|dice que|dicen que|me llama|me llaman|creen que|piensa que)\b/.test(t)){var n=m[1];if(NOMBRE&&n===norm(NOMBRE)){r='Ya sé que eres tú, tonto. Hola'+C()+'.';e='picara'}else{n=n.charAt(0).toUpperCase()+n.slice(1);r='Hola, '+n+'. Encantada. Soy Mía. ¿Eres de la familia'+(NOMBRE?' de '+NOMBRE:'')+'?';e='contenta'}}
  else switch(u.id){
   case 'hora':r=L(['Son las '+ht+'.','Ahora mismo, las '+ht+'.','Las '+ht+' en punto… bueno, casi.'][h%3],['Són les '+ht+'.','Ara mateix, les '+ht+'.'][h%2],['It\'s '+ht+'.','Right now it\'s '+ht+'.'][h%2]);if(h>=0&&h<6)r+=L(' Muy tarde para estar despierto, ¿no?',' Molt tard per estar despert, no?',' Pretty late to be awake, isn\'t it?');break;
   case 'momento':var dice=(t.match(/noche|manana|tarde|madrugada|mediodia|dia/)||[''])[0].replace('manana','mañana').replace('mediodia','mediodía');
@@ -1796,6 +1975,7 @@ function privado(raw){if(raw!==ULT_RAW&&ULT_RAW)return;var t=limpia(raw).replace
  var p=pony(raw,ULTONO);if(p){if(p.sleep){traza(raw,'privado-regla');return scripted(raw)}return dila(p.r,p.e,'regla')}
  if(saberDe(raw)||/^(?:quien|que|cual|cuando|donde|cuanto|cuantos|cuantas)\b/.test(t)&&!/\b(tu|te|ti|eres|estas|mia|opinas|piensas|crees|sientes|gusta|quieres|mi|me)\b/.test(t))
   return dila(L('En modo privado no salgo a internet, y eso no lo sé de memoria: no me lo quiero inventar. Si quitas el candado 🔒, te lo busco.','En mode privat no surto a internet i això no ho sé de memòria. Treu el cadenat i t\'ho busco.','In private mode I don\'t go online, and I don\'t know that by heart. Turn off the lock and I\'ll look it up.'),'curiosa','sabe');
+ var esc=escucha(t,raw,true);if(esc)return dila(esc.r,esc.e,'escucha');
  var cl=charlaLibre(t,raw);if(cl)return dila(cl,'curiosa','libre');
  scripted(raw)}
 function scripted(raw){
