@@ -79,8 +79,8 @@ MEM.listo.then(pintarPrivado);
 
 /* ---------- v95: Creador (oculto: 5 toques en la versión de abajo) ---------- */
 /* v105: apariencia de Mía (la cara de siempre o Maui). La app lo lee al volver a ella. */
-(function () { var s = $('aparSel'); if (!s) return; s.value = ls('mia_apariencia') === 'maui' ? 'maui' : 'mia';
-  s.onchange = function () { ls('mia_apariencia', s.value === 'maui' ? 'maui' : null); $('aparOk').textContent = '✓ Guardado: la verás al volver a Mía'; }; })();
+(function () { var s = $('aparSel'); if (!s) return; s.value = ls('mia_apariencia') === 'mia' ? 'mia' : 'maui';   // v118: Maui por defecto
+  s.onchange = function () { ls('mia_apariencia', s.value === 'mia' ? 'mia' : 'maui'); $('aparOk').textContent = '✓ Guardado: la verás al volver a Mía'; }; })();
 function creador() { return ls('mia_creador') === '1'; }
 function pintarCreador() {
   var c = creador(); $('m-creador').hidden = !c; $('crCerrado').hidden = c; $('crAbierto').hidden = !c;

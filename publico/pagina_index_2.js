@@ -54,7 +54,8 @@ function dyn(T,tl,tr){
    Se elige en Ajustes ▸ Personalización (localStorage mia_apariencia = 'mia' | 'maui'). Recibe lo mismo que la cara de siempre:
    emoción, si habla y con qué fuerza (la luz de la piedra), si escucha y cuánto oye (las orejas) y la energía (el logo del pecho). */
 var MAUI=null,MAUI_C=null,MAUI_E='',ENE_MAUI=1;
-function apariencia(){var a='mia';try{a=localStorage.getItem('mia_apariencia')||'mia'}catch(e){}return a==='maui'&&window.MAUI?'maui':'mia'}
+/* v118: Maui sale por defecto; quien eligió la de siempre la conserva (guardada como 'mia') */
+function apariencia(){var a='';try{a=localStorage.getItem('mia_apariencia')||''}catch(e){}return a!=='mia'&&window.MAUI?'maui':'mia'}
 function aplicaApariencia(){var a=apariencia();
  if(a==='maui'){if(!MAUI_C){MAUI_C=window.MAUI.monta($('maui'),'maui/',{toque:function(q){sfx(q==='salto'?'salto':q==='brazo'?'brazo':'suelta')}});MAUI_C.energia(ENE_MAUI)}
   if(!MAUI){MAUI=MAUI_C;MAUI_E='';document.body.classList.add('maui');MAUI.pausa(false);MAUI.entrada();setTimeout(function(){sfx('aparece')},150)}}
@@ -1578,7 +1579,7 @@ function cuerpo(t){
   try{localStorage.setItem('mia_apariencia','maui')}catch(e){}aplicaApariencia();
   return {r:L('¡Aquí estoy, con mi cuerpo de Maui! 🤖 Pídeme que baile, que dé una vuelta o que salude.','Ja sóc aquí, amb el cos de Maui! 🤖','Here I am, as Maui! 🤖 Ask me to dance, spin or wave.'),e:'contenta',hold:2600}}
  if(R('(?:quitate|quita|quitame|vuelve a|ponte|pon|ponme|cambiate a|cambia a)\\s+(?:el |la |tu |tus )?(?:robot|maui|cuerpo de robot|modo robot|apariencia de siempre|de siempre|cara de siempre|cara normal|ojos de luz|ojos de siempre|ojos)')&&!/(?:ponte|pon|ponme|cambiate a|cambia a)\s+(?:el |la )?(?:robot|maui)/.test(t)){
-  try{localStorage.removeItem('mia_apariencia')}catch(e){}aplicaApariencia();
+  try{localStorage.setItem('mia_apariencia','mia')}catch(e){}aplicaApariencia();
   return {r:L('Hecho: vuelvo a mis ojos de luz. Cuando quieras a Maui, dime «ponte Maui».','Fet: torno als meus ulls de llum.','Done: back to my light eyes.'),e:'contenta'}}
  // ¿qué sabes hacer con el cuerpo?
  if(/\b(que|cuales|como) (?:cosas )?(sabes|puedes) hacer con (tu|el|ese) (cuerpo|robot|maui|cuerpo de robot)|que (sabes|puedes) hacer (como|siendo) (robot|maui)|que (movimientos|emociones|caras|gestos|trucos) (sabes|tienes|puedes|haces)|ensename (tus|las) (emociones|caras|movimientos|trucos)|(que|como) (te|se te) (mueves|puede mover|puedes mover)|por que no te mueves|no te mueves|te puedes mover|puedes moverte|sabes moverte|que hace (el robot|maui|el monigote|el muneco)|que puede hacer (el robot|maui|el monigote|el muneco)|como funciona (el robot|maui)|tienes cuerpo|no tienes cuerpo|donde esta tu cuerpo\b/.test(t))
