@@ -340,6 +340,8 @@ var SFX={
  lanza:{t:'sine',lp:2400,vib:[9,20],n:[[392,1047,0,.32,.6],[1047,880,.3,.2,.4]]},          // lanzas el brazo: «wiiiish»
  atrapa:{t:'triangle',lp:2000,n:[[988,660,0,.09,.55],[784,880,.1,.08,.45]]},                // el brazo vuelve a su sitio: «shiw-tic»
  vueltaCuerpo:{t:'triangle',lp:2400,vib:[12,30],n:[[392,880,0,.3,.6],[880,659,.28,.22,.5],[659,988,.48,.22,.45],[988,523,.68,.4,.4]]}, // vuelta entera: «wishiwiwiwishuush»
+ cae:{t:'sine',lp:2200,vib:[6,12],n:[[1175,392,0,.5,.55]]},                                    // v135 Maui: cae desde arriba «fiiiiuuu»
+ golpe:{t:'sine',lp:1400,n:[[170,55,0,.3,1.3],[523,784,.07,.18,.35],[784,1047,.17,.22,.25]]},       // v135 Maui: aterriza fuerte, «pum» y un brillo
  asustada:{t:'triangle',lp:2600,vib:[22,30],n:[[880,988,0,.07,.8],[988,880,.07,.07,.8],[880,988,.14,.07,.8],[988,1100,.21,.14,.8]]}
 };
 var sfxM=null,ultRx='';
