@@ -81,12 +81,19 @@ html{background:#050305}
 #habla{width:84px;height:84px;border-radius:50%;border:2px solid var(--c);background:radial-gradient(circle at 50% 40%,#16303a 0,#0d1a20 70%);color:var(--c);font-size:34px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;
  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent;box-shadow:0 0 22px rgba(94,235,255,.28);transition:transform .15s,box-shadow .2s,background .2s;position:relative;z-index:2}
 #habla svg{width:36px;height:36px;pointer-events:none}
-#habla[data-st=escucha]{background:radial-gradient(circle,#1f5566 0,#0f2a33 75%);box-shadow:0 0 calc(22px + var(--lv,0)*40px) rgba(94,235,255,.55)}
+#habla[data-st=escucha]{background:radial-gradient(circle,#1f5566 0,#0f2a33 75%);box-shadow:0 0 22px rgba(94,235,255,.45)}
+/* v122: cuando hablas tú, dos ondas salen del micro y crecen con tu voz */
+#habla[data-st=escucha]::before,#habla[data-st=escucha]::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid rgba(94,235,255,.7);pointer-events:none;transition:transform .08s linear,opacity .08s linear}
+#habla[data-st=escucha]::before{transform:scale(calc(1 + var(--lv,0)*.3));opacity:calc(var(--lv,0)*1.6)}
+#habla[data-st=escucha]::after{transform:scale(calc(1 + var(--lv,0)*.6));opacity:calc(var(--lv,0)*.9)}
 #habla[data-st=mantiene]{transform:scale(1.18);background:radial-gradient(circle,#27707f 0,#123640 75%);box-shadow:0 0 calc(30px + var(--lv,0)*50px) rgba(94,235,255,.7)}
 #habla[data-st=bloqueado]{background:radial-gradient(circle,#5a2340 0,#2a1020 75%);border-color:#ff7ab8;color:#ff9cca;box-shadow:0 0 calc(22px + var(--lv,0)*40px) rgba(255,122,184,.5)}
-#habla[data-st=habla]{border-color:#ffd27a;color:#ffd27a;box-shadow:0 0 22px rgba(255,210,122,.4)}
-#habla[data-st=toca]{border-color:#ffd27a;color:#ffd27a;animation:toca 1.4s ease-in-out infinite}
-@keyframes toca{0%,100%{box-shadow:0 0 6px rgba(255,210,122,.3)}50%{box-shadow:0 0 26px rgba(255,210,122,.75)}}
+#habla[data-st=habla]{box-shadow:none;background:#0e1418;border-color:rgba(94,235,255,.3);color:rgba(94,235,255,.5)}   /* v122: habla ella: el micro se queda tranquilo (las ondas van en la cara) */
+/* v122: espera tu toque: micro gris, sin brillo, y un aro blanco a trozos que gira y parpadea alrededor */
+#habla[data-st=toca]{border-color:#6a7a80;color:#c9d3d6;background:#14181c;box-shadow:none}
+#habla[data-st=toca]::before{content:'';position:absolute;inset:-11px;border-radius:50%;border:2px dashed rgba(255,255,255,.9);pointer-events:none;animation:tocagira 4s linear infinite,tocaluz 1.4s ease-in-out infinite}
+@keyframes tocagira{to{transform:rotate(360deg)}}
+@keyframes tocaluz{0%,100%{opacity:.15}50%{opacity:1}}
 #habla[data-st=otro]{opacity:.55;border-style:dashed}
 #habla[data-st=off]{opacity:.5;border-color:#6a5560;color:#8a7580;background:#14101a;position:relative}
 #habla[data-st=off]::after{content:'';position:absolute;left:18%;right:18%;top:50%;height:3px;background:#ff7ab8;border-radius:2px;transform:rotate(-45deg)}
@@ -182,7 +189,7 @@ body.kbopen #app{padding-bottom:0}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v121</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v122</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <canvas id="onda" aria-hidden="true"></canvas>
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">

@@ -351,7 +351,12 @@ function reaccion(t,to){
 }
 function goDormir(){if(!LOCAL){dormir();return}sfx('dormir');sinSonidoRest=true;goRest()}
 var sinSonidoRest=false;
+/* v122: con el reconocimiento de voz del navegador no hay medidor del micro (no se abre otro para no pedir permiso otra vez):
+   las ondas del botón se mueven con lo que va entendiendo mientras hablas. */
+var METRO=false,LV_SR=0;
+setInterval(function(){if(METRO)return;LV_SR*=.82;var v=LV_SR<.02?0:LV_SR*(.55+.45*Math.abs(Math.sin(Date.now()/110)));try{$('habla').style.setProperty('--lv',v.toFixed(2))}catch(e){}},60);
 function meter(stream){
+ METRO=true;
  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();
  var src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=512;src.connect(an);var buf=new Uint8Array(an.fftSize);
  tonoIniciar(src);
@@ -1695,7 +1700,7 @@ var STOP=/\bm[ií]a[\s,]+(?:para|stop|calla|c[aá]llate|basta|silencio|vale ya)\
 function stopSpeaking(){try{au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}if(curFin)curFin()}
 var curFin=null;
 var WAKE=/\b(?:oye|hoy|hey|ey)[\s,]+(?:m[ií]a|mi a|miya|milla|mila|mina|maya|mi)\b|\b(?:m[ií]a|miya|milla)\b/i;
-function onResult(e){
+function onResult(e){LV_SR=.85;
  if(speaking){var sp='';for(var j=e.resultIndex;j<e.results.length;j++)sp+=e.results[j][0].transcript+' ';
   if(esEco(sp))return;   // es su propia voz que entra por el micrófono
   if(STOP.test(sp)){PAUSA=null;stopSpeaking()}else if(PAUSA_RE.test(norm(sp))&&sp.trim().split(/\s+/).length<=7)pausar();return}
