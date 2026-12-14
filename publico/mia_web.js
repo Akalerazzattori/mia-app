@@ -100,9 +100,11 @@
     'GET /historial': function (d, u) {
       var m = /[?&]dia=(\d{8})/.exec(u || ''), h = new Date(), hoy = h.getFullYear() + ('0' + (h.getMonth() + 1)).slice(-2) + ('0' + h.getDate()).slice(-2), dia = m ? m[1] : hoy;
       return Promise.all([MEM.delDiaTodo(dia), MEM.diaAntes(dia)]).then(function (r) {
-        return { dia: dia, antes: r[1], msgs: r[0].slice(-300).map(function (x) { return { rol: x.rol === 'user' ? 'user' : 'assistant', texto: String(x.texto || '').slice(0, 4000) }; }) };
+        return { dia: dia, antes: r[1], msgs: r[0].slice(-300).map(function (x) { return { rol: x.rol === 'user' ? 'user' : 'assistant', texto: String(x.texto || '').slice(0, 4000), k: x.k }; }) };
       });
     },
+    // v136: eliminar un mensaje mal transcrito (queda marcado; Mía deja de tenerlo en cuenta)
+    'POST /charla/borrar': function (d) { return MEM.borrarMsg({ k: d.k, texto: d.texto, desde: d.desde }).then(function (n) { return { ok: 1, n: n }; }); },
     'GET /perfil': function () { return { nombre: PONY.nombre() }; },
     'GET /energia': function () { return PONY.energia(); },
     'GET /privado': function () { return Object.assign({}, priv(), { piper: vozLocalHay(), oido: 'aparato' }); },

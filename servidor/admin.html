@@ -14,6 +14,7 @@ button.on,button.pri{background:var(--pl);border-color:var(--a);color:#111316;fo
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--b);vertical-align:top}
 tr.fila{cursor:pointer}tr.fila:hover{background:var(--c)}input,select{background:var(--f);color:var(--t);border:1px solid var(--b);border-radius:8px;padding:8px;font-size:14px}
 .msg{padding:8px 11px;border-radius:10px;margin:6px 0;max-width:85%;white-space:pre-wrap;word-wrap:break-word}.msg.user{background:#2b3440;margin-left:auto}.msg.assistant{background:var(--c)}
+.msg.borrado{opacity:.55;text-decoration:line-through}.msg.borrado .peq{text-decoration:none;display:inline-block;color:#ffb3a7}
 .barra{height:10px;background:var(--b);border-radius:6px;overflow:hidden;margin-top:6px}.barra i{display:block;height:100%;background:var(--ok)}
 pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font-size:13px}.oculto{display:none}.dias{display:flex;align-items:flex-end;gap:3px;height:90px;margin:8px 0}.dias i{flex:1;background:var(--a);border-radius:3px 3px 0 0;min-height:2px}.etq{display:flex;gap:3px}.etq span{flex:1;font-size:10px;color:var(--s);text-align:center}.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.chip{display:inline-block;background:var(--b);border-radius:8px;padding:2px 8px;margin:2px;font-size:13px}.ancho{width:min(380px,100%)}.sep{margin-top:14px}.arriba{margin-top:0}.est{display:inline-block;width:1.4em;font-weight:700}.est.ok{color:var(--ok)}.est.aviso{color:var(--w)}.est.mal{color:var(--m)}code.uri{display:block;word-break:break-all;background:var(--f);border:1px solid var(--b);border-radius:7px;padding:6px 8px;margin:4px 0;user-select:all}
 </style><style>html{touch-action:manipulation;-webkit-text-size-adjust:100%}</style></head>
@@ -95,7 +96,7 @@ function ficha(id){api('usuario?id='+encodeURIComponent(id)).then(function(d){va
  document.querySelectorAll('#ficha tr.fila').forEach(function(tr){tr.onclick=function(){verConv(id,tr.dataset.c)}});
  $('ficha').scrollIntoView({behavior:'smooth'})})}
 function verConv(id,conv){api('conv?id='+encodeURIComponent(id)+'&conv='+encodeURIComponent(conv)).then(function(d){var ms=[];try{ms=JSON.parse(d.datos)}catch(e){}
- $('conv').innerHTML='<h4>'+esc(conv)+'</h4>'+ms.map(function(m){return '<div class="msg '+(m.r==='user'?'user':'assistant')+'"><span class="peq">'+fecha(m.s)+'</span><br>'+esc(m.t)+'</div>'}).join('');
+ $('conv').innerHTML='<h4>'+esc(conv)+'</h4>'+ms.map(function(m){return '<div class="msg '+(m.r==='user'?'user':'assistant')+(m.b?' borrado':'')+'"><span class="peq">'+fecha(m.s)+(m.b?' · 🗑 eliminado por la persona (Mía no lo tiene en cuenta)':'')+'</span><br>'+esc(m.t)+'</div>'}).join('');
  $('conv').scrollIntoView({behavior:'smooth'})})}
 
 function uso(){api('uso').then(function(d){var dias=ultimos(14),cer={},oi={};d.dias.forEach(function(x){(x.uid==='*'?cer:oi)[x.dia]=x.n});

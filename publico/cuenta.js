@@ -152,10 +152,10 @@ var CUENTA = (function () {
         function llenar() {
           if (i >= convs.length || envio.length >= 50 || bytes > 700000) return Promise.resolve();
           var conv = convs[i++];
-          return MEM.delDia(conv).then(function (ms) {
+          return MEM.delDia(conv, true).then(function (ms) {
             hechosC[conv] = s.c[conv];
             if (ms.length) {
-              var pack = function (l) { return JSON.stringify(l.map(function (m) { return { k: m.k, r: m.rol, t: m.texto, s: m.ts, f: m.fuente }; })); };
+              var pack = function (l) { return JSON.stringify(l.map(function (m) { var x = { k: m.k, r: m.rol, t: m.texto, s: m.ts, f: m.fuente }; if (m.b) x.b = 1; return x; })); };
               var datos = pack(ms);
               while (datos.length > 1700000 && ms.length > 10) { ms = ms.slice(Math.floor(ms.length / 4)); datos = pack(ms); }   // una conversación enorme: se suben las más recientes
               envio.push({ conv: conv, fuente: ms[0].fuente, datos: datos, n: ms.length, ts: ms[ms.length - 1].ts }); bytes += datos.length;
@@ -184,7 +184,7 @@ var CUENTA = (function () {
       });
       d.convs.forEach(function (c) {
         var ms = []; try { ms = JSON.parse(c.datos); } catch (e) {}
-        ps.push(MEM.guardarVarios(ms.map(function (m) { return { k: m.k, fuente: m.f || c.fuente, conv: c.conv, rol: m.r, texto: m.t, ts: m.s }; }), true));
+        ps.push(MEM.guardarVarios(ms.map(function (m) { return { k: m.k, fuente: m.f || c.fuente, conv: c.conv, rol: m.r, texto: m.t, ts: m.s, b: m.b }; }), true));
       });
       return Promise.all(ps).then(function () { lsSet('mia_sync_rev', d.hasta); if (d.mas) return bajar(); });
     });

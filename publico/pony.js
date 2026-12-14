@@ -428,7 +428,7 @@ var PONY = (function () {
     if (!forzar && r0.ultima && new Date(r0.ultima * 1000).toDateString() === new Date().toDateString()) return Promise.resolve(r0);
     var notas = [], n = fusionarHechos(); if (n) notas.push('Junté ' + n + ' dato' + (n === 1 ? '' : 's') + ' repetido' + (n === 1 ? '' : 's') + ' de «Lo que sé de ti».');
     var desde = ahora() - 30 * 86400, mios = [];
-    return MEM.recorrer(function (m) { if (m.fuente === 'mia' && m.rol === 'user' && m.conv !== 'mia-prueba' && m.conv.indexOf('priv-') !== 0 && m.ts > desde) mios.push(m); }).then(function () {
+    return MEM.recorrer(function (m) { if (m.fuente === 'mia' && m.rol === 'user' && !m.b && m.conv !== 'mia-prueba' && m.conv.indexOf('priv-') !== 0 && m.ts > desde) mios.push(m); }).then(function () {
       var hab = habitos(mios), diario = MEM.get('diario', {}), vs = vetos(), hoy = new Date();
       for (var i = 1; i <= 3; i++) {
         var d = new Date(hoy.getTime() - i * 86400000), cl = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);

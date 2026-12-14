@@ -116,12 +116,61 @@ var MEM = (function () {
         lista.forEach(function (m) {
           var texto = String(m.texto).trim(), ts = m.ts || Date.now() / 1000;
           var reg = { k: m.k || m.fuente + '|' + m.conv + '|' + (m.idx !== undefined && m.idx !== null ? m.idx : ts) + '|' + m.rol, fuente: m.fuente, conv: String(m.conv), rol: m.rol, texto: texto, tn: sinTildes(texto), ts: ts, r: raices(texto) };
+          if (m.b || pendiente(reg)) reg.b = 1;   // v136: mensaje eliminado por la persona (mal transcrito)
           var r = st.add(reg);
-          r.onsuccess = function () { nuevos++; dfSuma(texto, 1); if (!silencio) cambiadas[reg.conv] = 1; };
-          r.onerror = function (ev) { ev.preventDefault(); ev.stopPropagation(); };   // ya estaba
+          r.onsuccess = function () { nuevos++; if (!reg.b) dfSuma(texto, 1); if (!silencio) cambiadas[reg.conv] = 1; };
+          r.onerror = function (ev) { ev.preventDefault(); ev.stopPropagation();   // ya estaba
+            if (reg.b) { var g = st.get(reg.k); g.onsuccess = function () { var v = g.result; if (v && !v.b) { v.b = 1; st.put(v); } }; } };   // llega eliminado desde otro aparato
         });
         tx.oncomplete = tx.onerror = tx.onabort = function () { Object.keys(cambiadas).forEach(function (c) { contar_('conv', c); }); res(nuevos); };
       } catch (e) { res(nuevos); }
+    });
+  }
+  /* ---------- v136: eliminar un mensaje mal transcrito ----------
+     No se borra de verdad: queda marcado (b = 1). Mía ya no lo tiene en cuenta (contexto, recuerdos, diario, historial de la persona),
+     y el Panel del Creador lo enseña tachado con «eliminado». Con el mensaje de la persona se marca también la respuesta de Mía a él.
+     Si aún no se había guardado (la respuesta estaba en camino), queda pendiente 3 minutos y se marca al guardarse. */
+  var PEND = [];
+  function igual(a, b) { var f = function (x) { return sinTildes(x).replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim(); }; return f(a) === f(b); }
+  function pendiente(reg) {
+    var ahora = Date.now(); PEND = PEND.filter(function (p) { return p.hasta > ahora; });
+    for (var i = 0; i < PEND.length; i++) {
+      var p = PEND[i];
+      if (reg.rol === 'user' && !p.conv && igual(reg.texto, p.texto)) { p.conv = reg.conv; return true; }
+      if (reg.rol !== 'user' && p.conv === reg.conv) { PEND.splice(i, 1); return true; }
+      if (reg.rol === 'user' && p.conv === reg.conv) { PEND.splice(i, 1); i--; }   // la persona ya dijo otra cosa: la respuesta no llegó
+    }
+    return false;
+  }
+  function marcar(st, v) { if (v && !v.b) { v.b = 1; st.put(v); dfSuma(v.texto, -1); return true; } return false; }
+  // o = { k: clave } (mensajes del historial) o { texto: lo que dijo, desde: ms } (el de ahora mismo)
+  function borrarMsg(o) {
+    o = o || {};
+    if (MODO !== 'idb') return Promise.resolve(0);
+    var h = new Date(), dia = h.getFullYear() + ('0' + (h.getMonth() + 1)).slice(-2) + ('0' + h.getDate()).slice(-2);
+    var buscarUser = o.k ? new Promise(function (res) {
+      try { var g = db.transaction('msg').objectStore('msg').get(o.k); g.onsuccess = function () { res(g.result || null); }; g.onerror = function () { res(null); }; } catch (e) { res(null); }
+    }) : delDiaTodo(dia).then(function (ms) {
+      var desde = (o.desde || 0) / 1000 - 5;
+      for (var i = ms.length - 1; i >= 0; i--) if (ms[i].rol === 'user' && ms[i].ts >= desde && igual(ms[i].texto, o.texto)) return ms[i];
+      return null;
+    });
+    return buscarUser.then(function (u) {
+      if (!u) { if (o.texto) PEND.push({ texto: String(o.texto), hasta: Date.now() + 180000 }); return 0; }
+      return delDia(u.conv, true).then(function (ms) {
+        var i = -1; ms.forEach(function (m, j) { if (m.k === u.k) i = j; });
+        var lista = [u];
+        for (var j = i + 1; i >= 0 && j < ms.length && ms[j].rol !== 'user'; j++) lista.push(ms[j]);   // su respuesta
+        if (i >= 0 && i === ms.length - 1 && !o.k) PEND.push({ texto: u.texto, conv: u.conv, hasta: Date.now() + 180000 });   // la respuesta aún no se ha guardado
+        return new Promise(function (res) {
+          var n = 0;
+          try {
+            var tx = db.transaction('msg', 'readwrite'), st = tx.objectStore('msg');
+            lista.forEach(function (m) { var g = st.get(m.k); g.onsuccess = function () { if (marcar(st, g.result)) n++; }; });
+            tx.oncomplete = tx.onerror = tx.onabort = function () { if (n) contar_('conv', u.conv); res(n); };
+          } catch (e) { res(n); }
+        });
+      });
     });
   }
   function guardar(fuente, conv, rol, texto) { return guardarVarios([{ fuente: fuente, conv: conv, rol: rol, texto: texto, ts: Date.now() / 1000 + Math.random() / 1000 }]); }
@@ -132,7 +181,7 @@ var MEM = (function () {
       var out = [];
       try {
         var c = db.transaction('msg').objectStore('msg').index('conv').openCursor(IDBKeyRange.only(conv));
-        c.onsuccess = function () { var cur = c.result; if (cur) { out.push(cur.value); cur.continue(); } else {
+        c.onsuccess = function () { var cur = c.result; if (cur) { if (!cur.value.b) out.push(cur.value); cur.continue(); } else {
           out.sort(function (a, b) { return a.ts - b.ts; });
           res(out.slice(-n).map(function (m) { return { role: m.rol === 'user' ? 'user' : 'assistant', content: m.texto }; }));
         } };
@@ -155,13 +204,13 @@ var MEM = (function () {
     var f = {}, t = 0;
     return recorrer(function (m) { t++; f[m.fuente] = (f[m.fuente] || 0) + 1; }).then(function () { return { total: t, fuentes: f }; });
   }
-  function delDia(conv) {   // mensajes de un día (para el diario)
+  function delDia(conv, conBorrados) {   // mensajes de un día (para el diario; con los eliminados solo para subirlos a la cuenta)
     if (MODO !== 'idb') return Promise.resolve([]);
     return new Promise(function (res) {
       var out = [];
       try {
         var c = db.transaction('msg').objectStore('msg').index('conv').openCursor(IDBKeyRange.only(conv));
-        c.onsuccess = function () { var cur = c.result; if (cur) { out.push(cur.value); cur.continue(); } else res(out.sort(function (a, b) { return a.ts - b.ts; })); };
+        c.onsuccess = function () { var cur = c.result; if (cur) { if (conBorrados || !cur.value.b) out.push(cur.value); cur.continue(); } else res(out.sort(function (a, b) { return a.ts - b.ts; })); };
         c.onerror = function () { res([]); };
       } catch (e) { res([]); }
     });
@@ -175,7 +224,7 @@ var MEM = (function () {
         var out = [];
         try {
           var c = db.transaction('msg').objectStore('msg').index('conv').openCursor(IDBKeyRange.bound(pref + dia + '-', pref + dia + '-\uffff'));
-          c.onsuccess = function () { var cur = c.result; if (cur) { out.push(cur.value); cur.continue(); } else res(out); };
+          c.onsuccess = function () { var cur = c.result; if (cur) { if (!cur.value.b) out.push(cur.value); cur.continue(); } else res(out); };
           c.onerror = function () { res([]); };
         } catch (e) { res([]); }
       });
@@ -217,7 +266,7 @@ var MEM = (function () {
       });
     })).then(function (ls) { var out = []; ls.forEach(function (l) { l.forEach(function (m) { if (!vistos0[m.k]) { vistos0[m.k] = 1; out.push(m); } }); }); return out; });
     return leer.then(function (ms) { ms.forEach(function (m) {
-      if (m.conv === convActual) return;
+      if (m.conv === convActual || m.b) return;
       var dentro = utiles.filter(function (w) { return re[w].test(m.tn); });
       if (!dentro.length) return;
       var vale = dentro.length >= 2 || dentro.some(function (w) { return fr[w] <= muy; }) || pedido;
@@ -270,7 +319,7 @@ var MEM = (function () {
 
   return {
     listo: listo, modo: function () { return MODO; }, get: get, set: set, borrarClave: borrarClave, alCambiar: alCambiar,
-    guardar: guardar, guardarVarios: guardarVarios, ultimos: ultimos, delDia: delDia, delDiaTodo: delDiaTodo, diaAntes: diaAntes, recorrer: recorrer, contar: contar, buscar: buscar, dfGuardar: dfGuardar,
+    guardar: guardar, borrarMsg: borrarMsg, guardarVarios: guardarVarios, ultimos: ultimos, delDia: delDia, delDiaTodo: delDiaTodo, diaAntes: diaAntes, recorrer: recorrer, contar: contar, buscar: buscar, dfGuardar: dfGuardar,
     exportar: exportar, importarCopia: importarCopia, borrarTodo: borrarTodo,
     util: { sinTildes: sinTildes, raiz: raiz, raices: raices, tapar: tapar, STOPW: STOPW }
   };

@@ -167,7 +167,8 @@ aplicaApariencia();requestAnimationFrame(frame);
 /* ---------- UI ---------- */
 var active=false,awake=false,speaking=false,rec=null,committed='',interim='',endTimer=null,followTimer=null,ignoreUntil=0,ctx=null,micStream=null,restarts=0,lastStart=0,quick=0,sessions=0,baseEmo='dormida';
 var ETQ={fuerte:'fuerte',bajito:'bajito',agudo:'aguda',grave:'grave',monotono:'plana',expresivo:'expresiva',rapido:'deprisa',lento:'despacio',apagado:'suenas apagado',alterado:'suenas alterado',animado:'suenas animado',dudas:'dudando',risa:'risa',pregunta:'sube al final'};
-function tonoTxt(){if(!ULTONO)return '';if(ULTONO.sinDatos&&!ULTONO.etq.length)return ' · tono: no lo he podido medir';if((BASE.n||0)<3&&!ULTONO.etq.length)return ' · aprendiendo tu voz ('+(BASE.n||0)+'/3)';return ' · tono: '+(ULTONO.etq.length?ULTONO.etq.map(function(e){return ETQ[e]||e}).join(', '):'normal')}
+function tonoTxt(){if(!ULTONO)return '';if(ULTONO.sinDatos&&!ULTONO.etq.length)return '';   // v136: sin micro que medir (móvil) no se pone «no lo he podido medir» en cada mensaje
+ if(ULTONO.sinDatos)return ' · tono: '+ULTONO.etq.map(function(e){return ETQ[e]||e}).join(', ');if((BASE.n||0)<3&&!ULTONO.etq.length)return ' · aprendiendo tu voz ('+(BASE.n||0)+'/3)';return ' · tono: '+(ULTONO.etq.length?ULTONO.etq.map(function(e){return ETQ[e]||e}).join(', '):'normal')}
 var MODO_ANT=false,MODO_T=0;function modoMini(on,vuelve){try{if(on&&PRIV.local)on=false;var nuevo=!!on&&!MODO_ANT;MODO_ANT=!!on;clearTimeout(MODO_T);$('modo').classList.toggle('on',nuevo);if(nuevo)MODO_T=setTimeout(function(){$('modo').classList.remove('on')},5000);   /* v132: el aviso sale un momento; luego se ve tocando el 🐴 */
  $('modov').textContent=on&&vuelveLuego(vuelve)?L(' · a tope otra vez sobre las ',' · a tota màquina cap a les ',' · back to full power around ')+vuelve:''}catch(e){}}
 // v107: solo se dice la hora de vuelta si es de verdad más tarde (una hora igual a la de ahora confunde)
@@ -405,11 +406,16 @@ function tonoIniciar(src){try{
  },40)}catch(e){}}
 function med(a){if(!a.length)return 0;var b=a.slice().sort(function(p,q){return p-q});return b[Math.floor(b.length/2)]}
 var ULTONO=null,BASE=(function(){try{return JSON.parse(localStorage.getItem('mia_tono'))||{n:0}}catch(e){return {n:0}}})();
-function tonoLeer(texto){ // cómo has hablado, comparado con cómo hablas normalmente
+function tonoLeer(texto,dur){ // cómo has hablado, comparado con cómo hablas normalmente
  var todo=TONO.slice(),v=todo.filter(function(o){return o.f>0}),r={sube:false,fuerte:false,etq:[],resumen:''};TONO=[];
  var palabras=(texto||'').trim().split(/\s+/).filter(Boolean).length,risaTxt=/\b(ja){2,}|\bje(je)+|\bji(ji)+|\bjo(jo)+/i.test(texto||'');
  var muletillas=((texto||'').match(/\b(eh+|em+|mm+|este|esto|o sea|bueno|pues|no se|a ver)\b/gi)||[]).length;
- if(v.length<8){r.sinDatos=true;if(risaTxt){r.etq.push('risa');r.resumen='se está riendo'}return r}
+ if(v.length<8){r.sinDatos=true;   // v136: el móvil no deja medir el micro mientras reconoce la voz: se mira lo que se puede sin él
+  var B0=BASE,vs=dur>700&&palabras>=3?palabras/(dur/1000):0;
+  if(vs&&(B0.n2||0)>=3){if(vs>B0.ws*1.35)r.etq.push('rapido');else if(vs<B0.ws*0.65)r.etq.push('lento')}
+  if(muletillas>=2)r.etq.push('dudas');if(risaTxt)r.etq.push('risa');
+  if(vs&&vs<6){B0.ws=B0.n2?B0.ws*0.85+vs*0.15:vs;B0.n2=(B0.n2||0)+1;try{localStorage.setItem('mia_tono',JSON.stringify(B0))}catch(e){}}
+  var D0={rapido:'habla deprisa',lento:'habla despacio',dudas:'duda, se lo está pensando',risa:'se está riendo'};r.resumen=r.etq.map(function(e){return D0[e]}).join('; ');return r}
  var fin=v[v.length-1].t,ini=v[0].t,ult=v.filter(function(o){return o.t>fin-300}),ant=v.filter(function(o){return o.t<=fin-300&&o.t>fin-900}),cuerpo=v.filter(function(o){return o.t<=fin-300});
  var st=function(a,b){return a&&b?12*Math.log(a/b)/Math.LN2:0},F=v.map(function(o){return o.f}),fu=med(ult.map(function(o){return o.f})),fm=med(F);
  var sa=st(fu,med(cuerpo.map(function(o){return o.f}))),sb=st(fu,med(ant.map(function(o){return o.f})));r.sube=ult.length>=3&&cuerpo.length>=5&&((sa>2.5&&sb>1.5)||sa>4);
@@ -524,7 +530,10 @@ var SAYN=0;
 var ultimaFrase='',ultimaContenido='';var COMODIN_RE=/^(¿Cómo\? Esa no la he pillado|¿Eso era para mí\?|Perdona, no te he entendido|Te escucho\. ¿Y eso cómo lo ves tú\?|Mmm\. Cuéntame más|Vale\. ¿Y qué te gustaría hacer con eso\?|Ya\. ¿Por dónde quieres seguir\?|Te sigo\. ¿Y eso cómo te hace sentir\?|Ajá\. Cuéntame un poco más|Ya veo\. ¿Y qué te gustaría que pasara\?|Perdona, me he explicado fatal|Perdona, te lo digo más claro|Esa en 🔒 modo privado|Estoy en modo privado)/;
 // red de seguridad: una etiqueta de emoción ((pícara), [contenta]…) nunca se enseña ni se dice
 var EMO_ETQ=/[\[(]\s*(reposo|contenta|riendo|triste|enfadada|sorprendida|p[ií]cara|cansada|curiosa|enamorada|cantando|asustada|pensando|dormida|hablando|llorando|escuchando|girando|saludando)\s*[\])]/gi;
-function say(text,emotion,after,forzar,reanudar){text=String(text||'').replace(/^[\s*_]+/,'').replace(EMO_ETQ,'').replace(/\s{2,}/g,' ').trim()||'…';
+function say(text,emotion,after,forzar,reanudar){
+ // v136: la persona ha eliminado su mensaje (mal transcrito): la respuesta a ese mensaje ya no se dice
+ if(!reanudar&&TURNO&&TURNO.borrado&&Date.now()-TURNO.borrado<45000){if(window.__capt){var cp0=window.__capt;window.__capt=null;setTimeout(function(){cp0('')},0)}if(active)setTimeout(followUp,0);return}
+ text=String(text||'').replace(/^[\s*_]+/,'').replace(EMO_ETQ,'').replace(/\s{2,}/g,' ').trim()||'…';
  var ver=reanudar?text:conIcono(text,emotion),BOT=window.MIA_BOTONES;window.MIA_BOTONES=null;if(window.__capt){var cpt=window.__capt;window.__capt=null;setTimeout(function(){cpt(ver)},0)}
  text=text.replace(EMOJI_RE,' ').replace(/\s{2,}/g,' ').replace(/\s+([.,!?])/g,'$1').trim()||'…';ultimaFrase=text;if(!COMODIN_RE.test(text))ultimaContenido=text;   // los iconos se ven, no se leen en voz alta
  // Solo habla una frase a la vez: lo que estuviera sonando se corta y sus avisos pendientes quedan anulados
@@ -599,22 +608,38 @@ var JOKES={es:['¿Qué hace una abeja en el gimnasio? ¡Zumba!','¿Cómo se desp
  ca:['Què fa una abella al gimnàs? Zumba!','Per què el llibre de mates està trist? Perquè té molts problemes.','Què li diu un semàfor a un altre? No em miris, que m\'estic canviant!','Saps quin és el colmo d\'un electricista? Que la seva dona es digui Llum i els fills li surtin espavilats.','Com es diu un gos sense potes? És igual, no vindrà.'],
  en:['Why don\'t skeletons fight each other? They don\'t have the guts.','What do you call a fake noodle? An impasta.','Why did the scarecrow win an award? Because he was outstanding in his field.','I told my computer I needed a break, and it said: no problem, I\'ll go to sleep.','Why don\'t eggs tell jokes? They\'d crack each other up.']};
 var QW=/^(qu[eé]|qui[eé]n(es)?|cu[aá]ndo|d[oó]nde|ad[oó]nde|cu[aá]l(es)?|cu[aá]nt[oa]s?|c[oó]mo|por qu[eé]|para qu[eé]|puedes|podr[ií]as|podemos|sabes|sab[eé]is|tienes|eres|est[aá]s|hay|quieres|querr[ií]as|crees|recuerdas|te acuerdas|me puedes|me dices|me cuentas|me ayudas|me explicas|es verdad|a qu[eé]|de qu[eé]|en qu[eé]|con qui[eé]n|has|te gusta|te parece|conoces|vas a|vienes|se puede|me oyes|me escuchas|lo sabes|y si|qu[eé] tal|[eé]s|com|qu[eè]|qui|on|quan|per qu[eè]|what|who|where|when|why|how|can you|do you|are you|is it|did you)(?=\s|$)/i;
-var LEAD=/^((?:oye|mira|vale|bueno|pues|y|pero|entonces|o sea|a ver|m[ií]a|perdona|escucha|eh|hey)(?:[,\s]+|$))+/i;
+var LEAD=/^((?:hola|buenas|oye|mira|vale|bueno|pues|y|pero|entonces|o sea|a ver|m[ií]a|perdona|escucha|eh|hey)(?:[,\s]+|$))+/i;
 var EXW=/^(qu[eé] (bien|guay|bonito|bonita|fuerte|pasada|rollo|asco|horror|susto|risa|ilusi[oó]n|pena|suerte|maravilla|chulo|chula|raro|mal|bueno|rico|rica|gracia|verg[uü]enza|morro|cansancio|sue[ñn]o|hambre|fr[ií]o|calor)|madre m[ií]a|hala|ostras|guau|genial|incre[ií]ble|enhorabuena|felicidades|vaya|ay|uf|bravo|toma ya|venga ya|por fin|no me digas|me encanta|te quiero)\b/i;
-var TAG=/(?:,?\s)(verdad|no|vale|s[ií] o no|o qu[eé]|sabes|eh|a que s[ií]|cierto)$/i;
+var TAG=/(?:,?\s)(verdad|no|vale|s[ií] o no|o qu[eé]|o no|sabes|eh|a que s[ií]|cierto|no crees|te parece|me oyes|me entiendes)$/i;
+/* v136: preguntas sin palabra de pregunta delante («tienes hambre», «te ha gustado», «puedo pasar», «y eso para qué sirve»).
+   El reconocimiento del móvil casi nunca da la entonación, así que se mira cómo empieza y si lleva un «qué/cómo/cuándo…» con tilde. */
+var NOSI=/^(pues|entonces|antes|despu[eé]s|adem[aá]s|quiz[aá]s|lunes|martes|mi[eé]rcoles|jueves|viernes|mes|tres|seis|veces|m[aá]s|las|les|unas|esas|estas|aquellas|todas|muchas|pocas|otras|algunas|varias|tus|mis|sus|gracias|buenas|ganas|cosas|clases|personas|noches|tardes|horas|tienes que|has de)$/i;
+var QV=/^(?:(?:me|te|se|nos|os|lo|la|le|les|los|las)\s+){0,2}([a-záéíóúñ]{2,}(?:as|es|ás|és))(?=\s|$)/i;
+var QX=/^(puedo|podr[ií]a|podr[ií]as|debo|deber[ií]a|deber[ií]as|tengo que|hace falta|va a|van a|vamos a|quedamos|nos vemos|me (?:has|habr[aá]s|habías|has o[ií]do)|lo has|la has|le has|te ha|te han|me ha|ya (?:has|est[aá]s|tienes|sabes|lo|la)|todav[ií]a|a[uú]n (?:no|est[aá]s|tienes|sigues)|sigues|seguro que|verdad que|a que no|no (?:sabes|crees|te parece|tienes|puedes|quieres|ves|entiendes|eres|est[aá]s|has|me oyes|me escuchas|es verdad|hay))(?=\s|$)/i;
+var QTILDE=/(^|\s)(qué|quién|quiénes|cuándo|dónde|adónde|cuál|cuáles|cuánto|cuánta|cuántos|cuántas|cómo)(?=\s|$)/i;
+var QNO=/^(?:(?:tienes|ten[ií]as|llevas) raz[oó]n|hay que|estas [a-záéíóúñ]+s|que (?:s[ií]|no)$)|^que (?:tengas|tengáis|descanses|duermas|te vaya|os vaya|aproveches|disfrutes|te mejores|lo pases|vaya|sea|seas|te diviertas)\b/i;
+function esPregunta(x){x=x.replace(/^(y|pero|pues|o|entonces)\s+/i,'').replace(/^(t[uú]|usted|vosotros|vosotras)\s+/i,'');if(!x||QNO.test(x))return false;
+ if(QX.test(x))return true;
+ var m=x.match(QV);if(m&&!NOSI.test(m[1])&&!/^no\s/i.test(x))return true;
+ var q=x.match(QTILDE);if(q){var antes=x.slice(0,q.index).trim(),w=antes?antes.split(/\s+/):[];   // «y eso para qué sirve», «mañana qué tiempo hace»
+  if(w.length<=4&&!/\b(s[eé]|sabe|sabemos|dime|dile|decirte|pregunto|pregunta|imagina|imag[ií]nate|mira|depende|entiendo|explica|expl[ií]came|cuenta|cu[eé]ntame|sabr[aá]s|recuerdo|olvid[eé]|ni)$/i.test(antes)&&!EXW.test(x.slice(q.index).trim()))return true}
+ return false}
 function frase(t,tono){ // una frase sin puntuar → con ¿?/¡! donde toca
- t=t.trim();if(!t)return '';if(/[.?!…]$/.test(t)){if(/\?$/.test(t)&&!/¿/.test(t))t='¿'+t;if(/!$/.test(t)&&!/¡/.test(t))t='¡'+t;return may(t)}
- if(/^(en serio|de verdad|ah s[ií]|s[ií] o no)$/i.test(t))return may('¿'+t+'?');
+ t=t.trim();if(!t)return '';
+ if(/[^.]\.$/.test(t)&&!/\.\.$/.test(t))t=t.slice(0,-1).trim();   // v136: el punto final que pone el reconocimiento (iPhone, Whisper) no decide: se mira si es pregunta
+ if(/[.?!…]$/.test(t)){if(/\?$/.test(t)&&!/¿/.test(t))t='¿'+t;if(/!$/.test(t)&&!/¡/.test(t))t='¡'+t;return may(t)}
+ if(/^(en serio|de verdad|ah s[ií]|s[ií] o no|y t[uú]|y usted|y vosotros|y vosotras|y a ti|y ahora|y eso|y luego|y despu[eé]s|ah no|no\?)$/i.test(t))return may('¿'+t+'?');
  var m=t.match(LEAD);if(m&&!t.slice(m[0].length).trim())m=null;
  var pal=m?m[0].trim().split(/[,\s]+/).filter(Boolean):[],resto=m?t.slice(m[0].length):t,pre='';
  var pron=resto.match(/^(t[uú]|usted|vosotros|vosotras)\s+/i);
  if(!pron&&pal.length&&/^y$/i.test(pal[pal.length-1])&&/^(t[uú]|usted|vosotros|vosotras)$/i.test(resto.split(' ')[0]))pron=1;
- if(pal.length&&/^(y|pero|pues|o)$/i.test(pal[pal.length-1])&&(pron||QW.test(resto)||EXW.test(resto)||QW.test(pal[pal.length-1]+' '+resto))){resto=pal.pop()+' '+resto}
+ if(pal.length&&/^(y|pero|pues|o)$/i.test(pal[pal.length-1])&&(pron||QW.test(resto)||EXW.test(resto)||QW.test(pal[pal.length-1]+' '+resto)||esPregunta(resto))){resto=pal.pop()+' '+resto}
  pal.forEach(function(w,i){w=/^m[ií]a$/i.test(w)?'Mía':(NOMBRE&&norm(w)===norm(NOMBRE))?NOMBRE:w;pre+=w+(/^(y|pero|pues|o)$/i.test(w)?' ':', ')});
  var sinY=resto.replace(/^(y|pero|pues|o)\s+/i,''),pr=sinY.match(/^(t[uú]|usted|vosotros|vosotras)\s+(.*)$/i);
- if(resto&&!EXW.test(sinY)&&(QW.test(sinY)||QW.test(resto)||(pr&&QW.test(pr[2]))))return may(pre+'¿'+resto+'?');
+ if(resto&&!EXW.test(sinY)&&!QNO.test(sinY)&&(QW.test(sinY)||QW.test(resto)||(pr&&QW.test(pr[2]))))return may(pre+'¿'+resto+'?');
  var g=t.match(TAG);if(g&&t.length>g[0].length+3)return may(t.slice(0,g.index).replace(/,$/,'')+', ¿'+g[1]+'?');
  if(resto&&EXW.test(sinY))return may(pre+'¡'+resto+'!');
+ if(resto&&esPregunta(resto))return may(pre+'¿'+resto+'?');
  if(tono&&tono.sube)return may(pre+'¿'+(resto||t)+'?');
  if(tono&&tono.fuerte)return may(pre+'¡'+(resto||t)+'!');
  return may(t+'.')}
@@ -1528,14 +1553,14 @@ function reply(raw,reint){
  var t=norm(raw).replace(/[¿?¡!.,]/g,'').trim();
  if(!t)return followUp();
  // Crisis: antes que nada (ni la nube, ni el largo, ni la charla). Respuesta de cuidado con 024 / 112, siempre igual de clara.
- var cr=crisis(t);if(cr){if(!reint){histPush(t);ULT_RAW=raw}CTX.crisis=Date.now();ctxGuarda();traza(raw,'crisis-'+cr.n);info('');setEmo('triste');setTimeout(function(){say(cr.r,'triste',followUp)},250);return}
+ var cr=crisis(t);if(cr){if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}CTX.crisis=Date.now();ctxGuarda();traza(raw,'crisis-'+cr.n);info('');setEmo('triste');setTimeout(function(){say(cr.r,'triste',followUp)},250);return}
  if(t.length>600){traza(raw,'larguisimo');return say(L('Uf, eso es muy largo para mí 😅. ¿Me lo resumes en una frase?','Uf, això és molt llarg per a mi. M\'ho resumeixes?','Phew, that\'s too long for me. Can you sum it up?'),'curiosa',followUp)}
  // «Hola Mía, ahora eres más lista»: el saludo delante no tapa lo que viene detrás
  var sinSal=t.replace(/^(?:(?:hola|holi|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|oye|eh)(?: mia)?\s+)+/,'');
  if(sinSal!==t&&sinSal.split(' ').length>=3){t=sinSal;raw=raw.replace(/^[\s¡¿]*(?:(?:hola|holi|buenas|buenos d[ií]as|buenas tardes|buenas noches|hey|ey|oye|eh)(?:,)?(?:\s+m[ií]a)?[,.!]?\s+)+/i,'')}
  // trozo suelto del dictado («… por favor» que llega aparte): no merece otra respuesta
  if(!reint&&/^(por favor|porfa|porfavor|eh|em|mmm|pues|bueno)$/.test(t)&&HIST.length&&Date.now()-HIST[HIST.length-1].ts<6000)return followUp();
- if(!reint){histPush(t);ULT_RAW=raw}
+ if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}
  var cu=cuerpo(t);if(!cu)window.CUERPO_ULT=null;if(cu){marcaTema(t);traza(raw,'cuerpo');info('🐴 Mini Pony · mi cuerpo, sin gastar nada');setEmo(cu.e);setTimeout(function(){cuerpoHaz(cu);say(cu.r,cu.e,cu.hold?function(){setTimeout(followUp,cu.hold)}:followUp)},150);return}
  var sx=subtexto(t,raw);if(sx){traza(raw,'subtexto');info('🐴 Mini Pony · leo entre líneas, sin gastar nada');setEmo(sx.e);setTimeout(function(){say(sx.r,sx.e,followUp)},300);return}   // v125: ironía, sarcasmo, exageración, metáfora, «estoy bien» que no lo es…
  var cx=contexto(t,raw)||escucha(t,raw,false);if(cx){traza(raw,'contexto-hilo');info('🐴 Mini Pony · sigo el hilo, sin gastar nada');setEmo(cx.e);setTimeout(function(){say(cx.r,cx.e,followUp)},300);return}   // v131: hilo de la conversación
@@ -2022,7 +2047,23 @@ function scripted(raw){
 function goRest(q){if(!LOCAL){sinSonidoRest=false;bloqueado=false;holding=false;soloUna=false;awake=!!active;rest();status(textoEstado());vigilar();if(!q)pub({fin:1});latido();return}
  if(awake&&!q&&!sinSonidoRest)sfx('sedeja');sinSonidoRest=false;awake=false;bloqueado=false;holding=false;soloUna=false;rest();status(LOCAL?'Escuchando en local · di «Oye, Mía»':'Escuchando · di «Oye, Mía»');if(LOCAL){clearTimeout(endTimer);try{rec&&(rec.onend=null,rec.abort())}catch(e){}}if(!q)pub({fin:1});latido()}
 function followUp(){if(SIGO&&!SIGO.ofrecido&&!PAUSA){SIGO.ofrecido=1;SIGO.t=Date.now();return say('¿Sigo con lo de antes?','curiosa',followUp)}if(soloUna){soloUna=false;goRest();return}awake=true;setEmo('escuchando');graceUntil=Date.now()+25000;pub({emo:'escuchando'});latido();status(textoEstado());if(!LOCAL&&!SR&&OIDO_G)OIDO_G.empezar();if(LOCAL){clearTimeout(followTimer);followTimer=setTimeout(function(){if(!speaking&&!bloqueado&&!holding){goRest()}},9000)}else vigilar()}
-function finalize(){clearTimeout(endTimer);var bruto=(committed+' '+interim).trim(),tono=tonoLeer(bruto),text=conTono((committed+' '+fmt(interim)).trim(),tono);ULTONO=tono;committed='';interim='';$('me').textContent=text;reply(text)}
+var HABLA0=0,HABLA1=0;
+/* v136: que el dictado no escriba palabrotas que no has dicho. Cuando el reconocimiento duda entre varias lecturas,
+   se queda con la que no lleva palabrota; si aun así sale una y no parece dicha a propósito, se tapa («j***»).
+   Se deja tal cual si el reconocimiento está muy seguro, si es una expresión que nadie dice sin querer («me cago en…»,
+   «joder, …» al empezar) o si tú mismo escribes así con el teclado (entonces Mía no te censura). */
+var TACO=/(^|[^a-záéíóúñ])(joder|jod[ií]os?|j[oó]dete|co[ñn]o|co[ñn]azo|putas?|putos?|putada|putear|mierdas?|cabr[oó]n(?:es|a|as)?|gilipollas|pollas?|cojones|cojonud[oa]|hostias?|follar|follando|foll[oó]|zorras?|maric[oó]n(?:es)?|capull[oa]s?|mam[oó]n(?:es)?|chochos?|cagar|cago|cagad[oa]|pedorr[oa])(?=[^a-záéíóúñ]|$)/gi;
+var TACO_ADREDE=/^(joder|hostia|co[ñn]o|mierda|me cago)\b|\bme cago en\b|\bhij[oa]s? de puta\b|\bde puta madre\b|\bqu[eé] (co[ñn]o|cojones|mierda|hostias)\b|\b(vete|vaya|a) la mierda\b|\bni de co[ñn]a\b|\bpor (los )?cojones\b/i;
+function tieneTaco(t){TACO.lastIndex=0;return TACO.test(t||'')}
+function tacosMios(){try{return localStorage.getItem('mia_tacos')==='1'}catch(e){return false}}
+function sinTacos(t,conf){t=String(t||'');if(!tieneTaco(t))return t;
+ if(tacosMios()||(conf&&conf>=0.9)||TACO_ADREDE.test(t.trim()))return t;
+ TACO.lastIndex=0;return t.replace(TACO,function(m,a,w){return a+w.charAt(0)+w.slice(1).replace(/./g,'*')})}
+function lectura(r){ // de las lecturas que propone el reconocimiento, la mejor que no lleve palabrota (si está casi igual de segura)
+ var a=r[0];if(!a)return '';if(!tieneTaco(a.transcript))return a.transcript;
+ for(var i=1;i<r.length;i++){var b=r[i];if(b&&b.transcript&&!tieneTaco(b.transcript)&&(!a.confidence||!b.confidence||b.confidence>=a.confidence*0.5))return b.transcript}
+ return sinTacos(a.transcript,r.isFinal?a.confidence:0)}
+function finalize(){clearTimeout(endTimer);var bruto=(committed+' '+interim).trim(),tono=tonoLeer(bruto,HABLA0?HABLA1-HABLA0:0),text=conTono((committed+' '+fmt(interim)).trim(),tono);ULTONO=tono;HABLA0=0;committed='';interim='';$('me').textContent=text;reply(text)}
 function waitFor(text){var w=parseFloat($('pause').value)*1000;if(/(,|\b(y|pero|que|porque|o|entonces|es que|mmm|eh))\s*$/i.test(text.trim()))w+=1300;return w}
 var STOP=/\bm[ií]a[\s,]+(?:para|stop|calla|c[aá]llate|basta|silencio|vale ya)\b|\b(?:stop|basta ya|c[aá]llate)\b/i;
 function stopSpeaking(){try{au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}if(curFin)curFin()}
@@ -2034,7 +2075,7 @@ function onResult(e){LV_SR=.85;
   if(STOP.test(sp)){PAUSA=null;stopSpeaking()}else if(PAUSA_RE.test(norm(sp))&&sp.trim().split(/\s+/).length<=7)pausar();return}
  if(Date.now()<ignoreUntil)return;
  var fin='',tmp='';
- for(var i=e.resultIndex;i<e.results.length;i++){var r=e.results[i];if(r.isFinal)fin+=fmt(r[0].transcript)+' ';else tmp+=r[0].transcript}
+ for(var i=e.resultIndex;i<e.results.length;i++){var r=e.results[i];if(r.isFinal)fin+=fmt(lectura(r))+' ';else tmp+=lectura(r)}
  committed=(committed+' '+fin).trim();interim=tmp;
  var all=(committed+' '+interim).trim();
  if(!awake){
@@ -2042,12 +2083,13 @@ function onResult(e){LV_SR=.85;
    awake=true;sfx('escucho');setEmo('escuchando');status('Te escucho');
    var mm=all.match(WAKE),after=mm?all.slice(mm.index+mm[0].length).replace(/^[\s,.:;!]+/,''):all;
    if(!after.trim()&&/hola|buenas|buenos d/.test(norm(all)))after='hola';
-   committed='';interim=after;clearTimeout(followTimer);
+   committed='';interim=after;clearTimeout(followTimer);HABLA0=HABLA1=Date.now();
    meVivo(after||'…');
    clearTimeout(endTimer);endTimer=setTimeout(finalize,Math.max(1800,waitFor(after)));
   }else{if(all.length>200){committed='';interim=''}}
   return;
  }
+ if(all){if(!HABLA0)HABLA0=Date.now();HABLA1=Date.now()}
  meVivo((committed+' '+fmt(interim)).trim()||'…');
  if(Date.now()-pubVivo>350){pubVivo=Date.now();pub({tu:(committed+' '+interim).trim(),emo:'escuchando',mia:''})}
  clearTimeout(followTimer);clearTimeout(endTimer);
@@ -2064,7 +2106,7 @@ function startSR(){
  if(quick>12){active=false;diag('Otro programa o ventana está usando el reconocimiento de voz. Cierra las demás ventanas de Mía y pulsa Despertar.',1);uiOff();return}
  if(quick>3&&!startSR.__w){startSR.__w=1;diag('El micrófono se corta, reintentando…',1);setTimeout(function(){startSR.__w=0;startSR()},Math.min(8000,quick*700));return}
  try{rec&&(rec.onend=null,rec.abort())}catch(e){}
- rec=new SR();rec.continuous=!IOS;rec.interimResults=true;rec.lang=$('lang').value;
+ rec=new SR();rec.continuous=!IOS;rec.interimResults=true;try{rec.maxAlternatives=3}catch(e){}rec.lang=$('lang').value;
  rec.onstart=function(){sessions++;srOk=true;diag('Escuchando ✓')};
  rec.onresult=onResult;
  rec.onend=function(){if(active&&(!LOCAL||awake)&&!(IOS&&speaking))setTimeout(function(){if(active&&(!LOCAL||awake))startSR()},speaking?1500:250)};
@@ -2083,16 +2125,17 @@ function startSR(){
 
 /* ---------- oído de reserva: si el aparato no tiene reconocimiento de voz (p. ej. la app instalada en algunos iPhone),
    Mía graba cada frase (empieza cuando oye voz, termina tras un silencio) y la pasa a texto en el servidor (Whisper). ---------- */
+var OIDO_DUR=0;
 var OIDO_G=(!SR&&window.MIA_WEB&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)?(function(){
  var st=null,an=null,ac=null,mr=null,trozos=[],oye=false,silDesde=0,ini=0,vivo=false,tm=0;
  function nivel(){var a=new Uint8Array(an.fftSize);an.getByteTimeDomainData(a);var m=0;for(var i=0;i<a.length;i++){var v=Math.abs(a[i]-128);if(v>m)m=v}return m/128}
  function bucle(){if(!vivo)return;var lv=nivel(),t=Date.now();
-  if(lv>0.09){if(!oye){oye=true;ini=t;trozos=[];try{mr.start()}catch(e){}$('me').style.opacity=1;$('me').textContent='…';clearTimeout(followTimer)}silDesde=0}
-  else if(oye){if(!silDesde)silDesde=t;if(t-silDesde>1300||t-ini>15000){oye=false;vivo=false;try{mr.stop()}catch(e){}return}}
+  if(lv>0.09){if(!oye){oye=true;ini=t;OIDO_DUR=0;trozos=[];try{mr.start()}catch(e){}$('me').style.opacity=1;$('me').textContent='…';clearTimeout(followTimer)}silDesde=0}
+  else if(oye){if(!silDesde)silDesde=t;if(t-silDesde>1300||t-ini>15000){OIDO_DUR=(silDesde||t)-ini;oye=false;vivo=false;try{mr.stop()}catch(e){}return}}
   tm=setTimeout(bucle,60)}
  function enviar(b){if(b.size<1500){O.empezar();return}status(L('Pensando…','Pensant…','Thinking…'));setEmo('pensando');
   fetch('/api/oir?lg=auto',{method:'POST',body:b,headers:{'Content-Type':b.type||'audio/mp4'},credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){
-   if(d.texto){$('me').textContent=d.texto;ULTONO=null;reply(fmt(d.texto));return}
+   if(d.texto){d.texto=sinTacos(d.texto,0);$('me').textContent=d.texto;ULTONO=tonoLeer(d.texto,OIDO_DUR);reply(fmt(d.texto));return}
    if(d.error)diag(d.error==='cupo_usuario'||d.error==='cupo_global'?L('Hoy ya no puedo oírte más por aquí: escríbeme con ⌨','Avui ja no et puc sentir més: escriu-me amb ⌨','I can\'t listen any more today: type to me'):L('No te he entendido bien','No t\'he entès bé','I didn\'t catch that'),1);
    rest();status(textoEstado());O.empezar()}).catch(function(){diag(L('Sin internet: no te puedo oír','Sense internet: no et puc sentir','No internet: I can\'t hear you'),1);rest();O.empezar()})}
  var O={empezar:function(){if(vivo||!active||speaking)return;vivo=true;sesionAudio('escuchar');
@@ -2249,20 +2292,21 @@ $('typed').onkeydown=function(e){if(e.key==='Enter'&&this.value.trim()){e.preven
 if(window.MIA_WEB)document.documentElement.classList.add('web');
 if(/[?&]emos=1/.test(location.search)){document.body.classList.add('emos');try{$('emosdet').open=true}catch(e){}}
 var TURNO={me:'',mia:[]},PEGADO=true;
-function burbuja(quien,t){var d=document.createElement('div');d.className='b '+quien;d.textContent=t;return d}
+function burbuja(quien,t,k){var d=document.createElement('div');d.className='b '+quien;d.textContent=t;if(k)d.setAttribute('data-k',k);return d}
+var TURNON=0;
 function turnoMia(t){if(!TURNO)return;t=String(t||'').trim();if(t&&TURNO.mia[TURNO.mia.length-1]!==t)TURNO.mia.push(t)}
 function meVivo(x){if(!speaking&&($('mia').textContent||'').trim()&&TURNO&&!TURNO.abierto){turnoNuevo('');TURNO.abierto=1}$('me').style.opacity=1;$('me').textContent=x}
 function turnoNuevo(raw){var h=$('hist');if(!TURNO)TURNO={me:'',mia:[]};document.querySelectorAll('.denb').forEach(function(z){z.remove()});
  if(!TURNO.me&&!TURNO.mia.length){var m0=($('mia').textContent||'').trim();if(m0)TURNO.mia.push(m0)}   // el saludo escrito al abrir
- if(TURNO.me)h.appendChild(burbuja('yo',TURNO.me));
+ if(TURNO.me){var by=burbuja('yo',TURNO.me);by.setAttribute('data-raw',TURNO.env||TURNO.raw||'');by.setAttribute('data-desde',TURNO.t0||0);h.appendChild(by)}
  TURNO.mia.forEach(function(t){h.appendChild(burbuja('ella',t))});
  while(h.children.length>400)h.removeChild(h.firstChild);
- TURNO={me:conInterrog(String(raw||'').trim()),mia:[]};$('mia').textContent='';PEGADO=true;bajar()}
+ TURNO={me:conInterrog(String(raw||'').trim()),mia:[],raw:String(raw||'').trim(),t0:Date.now(),id:++TURNON};$('mia').textContent='';PEGADO=true;bajar()}
 function alFondo(){var e=$('subs');return e.scrollHeight-e.scrollTop-e.clientHeight<40}
 function bajar(){var e=$('subs');e.scrollTop=e.scrollHeight;$('abajo').classList.remove('on')}
 $('subs').addEventListener('scroll',function(){PEGADO=alFondo();$('abajo').classList.toggle('on',!PEGADO)},{passive:true});
 $('abajo').onclick=function(){PEGADO=true;bajar()};
-try{new MutationObserver(function(){var m=$('me');m.classList.toggle('esc',!/[^\s….]/.test(m.textContent));if(PEGADO)bajar();else $('abajo').classList.add('on')}).observe($('subs'),{childList:true,subtree:true,characterData:true})}catch(e){}
+try{new MutationObserver(function(rs){if(rs.every(function(r){var n=[].slice.call(r.addedNodes).concat([].slice.call(r.removedNodes));return n.length&&n.every(function(x){return x.classList&&x.classList.contains('borrab')})}))return;var m=$('me');m.classList.toggle('esc',!/[^\s….]/.test(m.textContent));if(PEGADO)bajar();else $('abajo').classList.add('on')}).observe($('subs'),{childList:true,subtree:true,characterData:true})}catch(e){}
 window.addEventListener('resize',function(){if(PEGADO)bajar()});
 // conversaciones guardadas: hoy al abrir; «Ver días anteriores» arriba (solo en la app: lo da mia_web.js)
 var DIA_ANT=null,DIA_CARGANDO=false;
@@ -2275,7 +2319,7 @@ function cargarDia(dia,arriba){if(!window.MIA_WEB||DIA_CARGANDO)return;DIA_CARGA
  fetch('/historial'+(dia?'?dia='+dia:'')).then(function(r){return r.json()}).then(function(d){DIA_CARGANDO=false;if(!d||!d.dia)return;
   var h=$('hist'),e=$('subs'),alto=e.scrollHeight,fr=document.createDocumentFragment(),b=$('masdias');if(b)b.remove();
   if((d.msgs||[]).length){var et=document.createElement('div');et.className='dia';et.textContent=etiquetaDia(d.dia);fr.appendChild(et);
-   d.msgs.forEach(function(m){fr.appendChild(burbuja(m.rol==='user'?'yo':'ella',m.texto))})}
+   d.msgs.forEach(function(m){fr.appendChild(burbuja(m.rol==='user'?'yo':'ella',m.texto,m.k))})}
   h.insertBefore(fr,h.firstChild);DIA_ANT=d.antes||null;botonDias();
   if(arriba){e.scrollTop+=e.scrollHeight-alto}else{PEGADO=true;bajar()}}).catch(function(){DIA_CARGANDO=false})}
 cargarDia('',false);
@@ -2302,6 +2346,30 @@ $('subs').addEventListener('click',function(e){if(!window.MIA_WEB)return;
  var b=e.target.closest&&e.target.closest('#hist .ella,#mia');if(!b||!(b.textContent||'').trim()||speaking)return;
  var y=b.querySelector('.denb');if(y){y.remove();return}document.querySelectorAll('.denb').forEach(function(z){z.remove()});
  var d=document.createElement('button');d.type='button';d.className='denb';d.textContent='⚑ '+L('Denunciar','Denunciar','Report');b.appendChild(d)});
+/* v136: eliminar un mensaje tuyo que se ha transcrito mal. Se toca → sale una papelera a su lado → se quita de la pantalla
+   (con la respuesta de Mía a ese mensaje), Mía deja de tenerlo en cuenta y, si estaba diciendo la respuesta, se calla.
+   En el Panel del Creador queda tachado con «eliminado». */
+var ICO_PAPELERA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+function quitaPapeleras(){document.querySelectorAll('.borrab').forEach(function(z){z.remove()})}
+function sinHist(f){for(var i=HIST.length-1;i>=0;i--)if(f(HIST[i]))HIST.splice(i,1);ctxGuarda()}
+function borrarMio(b){quitaPapeleras();var datos;
+ if(b.id==='me'){var tx=TURNO&&(TURNO.env||TURNO.raw)||($('me').textContent||'').trim();if(!tx)return;
+  var t0=TURNO&&TURNO.t0||Date.now()-60000;datos={texto:tx,desde:t0};
+  ULT_RAW='';clearTimeout(rt);clearTimeout(endTimer);committed='';interim='';sinHist(function(h){return h.ts>=t0-50});CTX.p=null;
+  TURNO={me:'',mia:[],borrado:Date.now(),t0:Date.now(),id:++TURNON};
+  $('me').textContent='';$('mia').textContent='';info('');
+  if(speaking)stopSpeaking();else if(active)followUp();else{rest();status(textoEstado())}
+ }else{var raw=b.getAttribute('data-raw')||b.textContent,k=b.getAttribute('data-k');datos=k?{k:k}:{texto:raw,desde:+b.getAttribute('data-desde')||0};
+  var nt=norm(raw).replace(/[¿?¡!.,]/g,'').trim(),hecho=false;sinHist(function(h){if(!hecho&&h.t===nt){hecho=true;return true}return false});
+  var quitar=[b],x=b.nextElementSibling;while(x&&x.classList.contains('ella')){quitar.push(x);x=x.nextElementSibling}
+  quitar.forEach(function(z){z.classList.add('fuera');setTimeout(function(){z.remove()},260)})}
+ try{fetch('/charla/borrar',{method:'POST',body:JSON.stringify(datos)}).catch(function(){})}catch(e){}}
+$('subs').addEventListener('click',function(e){
+ var pb=e.target.closest&&e.target.closest('.borrab');if(pb){e.stopPropagation();borrarMio(pb.parentNode);return}
+ var b=e.target.closest&&e.target.closest('#hist .yo,#me');if(!b){quitaPapeleras();return}
+ if(!(b.textContent||'').trim()||b.classList.contains('esc'))return;
+ var y=b.querySelector('.borrab');quitaPapeleras();if(y)return;
+ var d=document.createElement('button');d.type='button';d.className='borrab';d.title=L('Eliminar este mensaje','Eliminar aquest missatge','Delete this message');d.setAttribute('aria-label',d.title);d.innerHTML=ICO_PAPELERA;b.appendChild(d)});
 // modo teclado: la cara arriba, la conversación en medio y la barra de escribir abajo
 var DIC=null;
 function caja(){$('caja').classList.toggle('lleno',!!$('typed').value.trim())}
@@ -2311,19 +2379,20 @@ function modoTeclado(on){var b=document.body;if(on===b.classList.contains('kb'))
   setTimeout(function(){if(emo==='dormida')setEmo('reposo')},60);try{$('typed').focus()}catch(e){}}
  else{dictarParar();try{$('typed').blur()}catch(e){}rest()}
  caja();ajustaVV();PEGADO=true;setTimeout(bajar,60)}
-function enviarTexto(){var v=$('typed').value.trim();if(!v)return;dictarParar();ULTONO=null;$('typed').value='';caja();awake=true;$('me').textContent=v;if(emo==='dormida')setEmo('reposo');reply(v)}
+function enviarTexto(){var v=$('typed').value.trim();if(!v)return;if(!DIC_USADO&&tieneTaco(v)&&!/\*/.test(v)){try{localStorage.setItem('mia_tacos','1')}catch(e){}}DIC_USADO=false;dictarParar();ULTONO=null;$('typed').value='';caja();awake=true;$('me').textContent=v;if(emo==='dormida')setEmo('reposo');reply(v)}
 $('enviar').onclick=function(){enviarTexto();try{$('typed').focus()}catch(e){}};
 $('kbx').onclick=function(){modoTeclado(false)};
 $('typed').addEventListener('input',caja);
 // dictado: escucho y lo escribo en el cuadro; tú lo revisas y lo envías
+var DIC_USADO=false;
 function dictarParar(){if(DIC){try{DIC.stop()}catch(e){}}}
 if(!SR)$('dicta').style.display='none';   // sin reconocimiento en este aparato: queda el dictado del propio teclado
 $('dicta').onclick=function(){if(DIC){dictarParar();return}if(!SR)return;
  var r=new SR(),base=$('typed').value.replace(/\s*$/,'');if(base)base+=' ';
- r.lang=$('lang').value;r.interimResults=true;r.continuous=false;
- r.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;$('typed').value=base+t;caja()};
+ r.lang=$('lang').value;r.interimResults=true;r.continuous=false;try{r.maxAlternatives=3}catch(e){}
+ r.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++)t+=lectura(e.results[i]);$('typed').value=base+t;caja()};
  r.onend=r.onerror=function(){if(DIC===r){DIC=null;$('dicta').classList.remove('on')}};
- DIC=r;$('dicta').classList.add('on');try{r.start()}catch(e){DIC=null;$('dicta').classList.remove('on')}};
+ DIC=r;DIC_USADO=true;$('dicta').classList.add('on');try{r.start()}catch(e){DIC=null;$('dicta').classList.remove('on')}};
 // iPhone/Android: con el teclado abierto, la app ocupa solo lo que queda visible (la cabecera no se va hacia arriba)
 function ajustaVV(){var vv=window.visualViewport,a=$('app');if(!vv||!a)return;
  if(document.body.classList.contains('kb')){a.style.height=vv.height+'px';a.style.transform='translateY('+vv.offsetTop+'px)';document.body.classList.toggle('kbopen',window.innerHeight-vv.height>120)}
@@ -2333,7 +2402,7 @@ if(window.visualViewport){visualViewport.addEventListener('resize',ajustaVV);vis
 /* ---------- probar emociones ---------- */
 var box=$('emos');
 Object.keys(EMO).forEach(function(k){var b=document.createElement('button');b.textContent=k;b.onclick=function(){setEmo(k);talking=(k==='hablando'||k==='riendo');clearTimeout(box._t);box._t=setTimeout(function(){talking=false;rest()},3800)};box.appendChild(b)});
-window.__mia={estado:function(){return {active:active,awake:awake,speaking:speaking,saludo:SALUDO_PEND,oidoReserva:!!OIDO_G,sorda:SORDA,audio:AUDIO_OK}},dormirEn:function(ms){DORMIR_MS=ms;vigilar()},say:say,pausar:pausar,onResult:onResult,followUp:followUp,cur:function(){return CUR},noServerVoice:function(){serverVoice=false},pausa:function(){return {hablando:speaking,pausa:!!PAUSA,sigo:!!SIGO}},halo:function(){return +document.getElementById("halo").style.opacity},setEmo:setEmo,setTalking:function(v){talking=v},fmt:fmt,stop:stopSpeaking,STOP:STOP,state:function(){return {speaking:speaking}}};
+window.__mia={estado:function(){return {active:active,awake:awake,speaking:speaking,saludo:SALUDO_PEND,oidoReserva:!!OIDO_G,sorda:SORDA,audio:AUDIO_OK}},dormirEn:function(ms){DORMIR_MS=ms;vigilar()},say:say,pausar:pausar,onResult:onResult,followUp:followUp,cur:function(){return CUR},noServerVoice:function(){serverVoice=false},pausa:function(){return {hablando:speaking,pausa:!!PAUSA,sigo:!!SIGO}},halo:function(){return +document.getElementById("halo").style.opacity},setEmo:setEmo,setTalking:function(v){talking=v},fmt:fmt,sinTacos:sinTacos,lectura:lectura,stop:stopSpeaking,STOP:STOP,state:function(){return {speaking:speaking}}};
 if(location.protocol==='file:')diag('Abierto como archivo (si Chrome vuelve a pedir el micrófono, es normal)');
 if(!SR){$('mia').textContent='Para usar la voz abre esta página con Google Chrome. Mientras, escríbeme abajo.'}
 setEmo('dormida');
