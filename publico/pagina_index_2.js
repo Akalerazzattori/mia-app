@@ -71,6 +71,34 @@ window.MIA_CUERPO={apariencia:function(){return apariencia()},tiene:function(){r
  haz:function(n,v){return MAUI?!!MAUI.accion(n,v):false},acciones:function(){return MAUI_C?MAUI_C.acciones():{}}};
 window.addEventListener('storage',function(e){if(e.key==='mia_apariencia')aplicaApariencia()});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')aplicaApariencia()});
+/* ---------- ondas de voz alrededor de la cara (sustituye al círculo de antes) ----------
+   Solo cuando habla Mía: un aura sin bordes que late con su voz y ondas muy difuminadas que salen en cada sílaba fuerte.
+   Escuchar a la persona va en el botón del micro, no aquí. Sirve para las dos apariencias. */
+var OND={w:[],aura:0,prev:0,ult:0,W:0,H:0,dpr:1,vacio:true};
+function onda(dt){var cv=$('onda');if(!cv)return;var g=cv.getContext('2d');
+ var r=cv.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+ if(r.width<2||r.height<2)return;
+ if(OND.W!==r.width||OND.H!==r.height||OND.dpr!==dpr){OND.W=r.width;OND.H=r.height;OND.dpr=dpr;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
+ var lv=talking?ta:0,now=performance.now()/1000;
+ OND.aura+=((talking?.35+.65*lv:0)-OND.aura)*(1-Math.exp(-dt*(talking?10:3)));
+ if(talking&&lv>.35&&lv>OND.prev+.05&&now-OND.ult>.22){OND.ult=now;OND.w.push({t:0,a:.45+.55*lv})}
+ OND.prev=lv;OND.w=OND.w.filter(function(o){o.t+=dt;return o.t<1.8});
+ if(OND.aura<.004&&!OND.w.length){if(!OND.vacio){g.clearRect(0,0,cv.width,cv.height);OND.vacio=true}return}
+ OND.vacio=false;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
+ var W=cv.width,Hh=cv.height,cx=W/2,cy=Hh*.47,R=Math.min(W*.5,Hh*.5)*.78;
+ if(!MAUI){try{var m=$('face').getScreenCTM();if(m){cx=(m.a*500+m.e-r.left)*dpr;cy=(m.d*340+m.f-r.top)*dpr;R=Math.min(m.a*430,Math.min(r.width,r.height)*.5)*dpr}}catch(e){}}
+ var col=MAUI?[110,245,225]:cur.col.map(function(v){return Math.round(v)}),rgb=col.join(',');
+ g.globalCompositeOperation='lighter';
+ /* aura: luz sin bordes que respira con la voz */
+ var a=OND.aura,ar=R*(.78+.1*a);var gr=g.createRadialGradient(cx,cy,R*.15,cx,cy,ar);
+ gr.addColorStop(0,'rgba('+rgb+','+(.10*a).toFixed(3)+')');gr.addColorStop(.55,'rgba('+rgb+','+(.06*a).toFixed(3)+')');gr.addColorStop(1,'rgba('+rgb+',0)');
+ g.fillStyle=gr;g.fillRect(0,0,W,Hh);
+ /* ondas: anillos muy anchos y difuminados que se abren y se apagan, sin línea */
+ OND.w.forEach(function(o){var p=o.t/1.8,rr=R*(.55+.65*(1-Math.pow(1-p,2))),bw=R*(.16+.18*p),al=o.a*Math.pow(1-p,1.6)*.13;
+  var r0=Math.max(0,rr-bw),wg=g.createRadialGradient(cx,cy,r0,cx,cy,rr+bw);
+  wg.addColorStop(0,'rgba('+rgb+',0)');wg.addColorStop(.5,'rgba('+rgb+','+al.toFixed(3)+')');wg.addColorStop(1,'rgba('+rgb+',0)');
+  g.fillStyle=wg;g.beginPath();g.arc(cx,cy,rr+bw,0,6.2832);g.fill()});
+ g.globalCompositeOperation='source-over'}
 var last=performance.now(),T=0;
 /* v103: solo se toca la página cuando un valor cambia de verdad (antes se reescribía todo ~33 veces por segundo y el móvil iba lento) */
 var colPrev='';function sa(el,k,v){var c=el.__a||(el.__a={});if(c[k]!==v){c[k]=v;el.setAttribute(k,v)}}
@@ -88,6 +116,7 @@ function frame(now){
  for(var i=0;i<3;i++)cur.col[i]=lerp(cur.col[i],tg.col[i],k);
  var asleep=emo==='dormida';
  ta=lerp(ta,talking?(ampExt>=0?Math.min(1,ampExt*3):(.35+.65*Math.abs(Math.sin(T*9.3)*Math.sin(T*4.1+1)))):0,1-Math.exp(-dt*18));
+ onda(dt);   /* ondas suaves alrededor de la cara cuando habla ella */
  if(MAUI){puenteMaui();requestAnimationFrame(frame);return}   /* v105: con la apariencia Maui, la cara SVG no se pinta */
  nextBlink-=dt;
  if(nextBlink<=0&&!asleep&&emo!=='enamorada'){blinkT=.16;nextBlink=Math.random()<.2?.28:2.4+Math.random()*3.6}
