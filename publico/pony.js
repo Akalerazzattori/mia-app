@@ -178,8 +178,13 @@ var PONY = (function () {
   var NOVETO_RE = /\b(?:ya puedes (?:recordar|hablar de|volver a hablar de|sacar|mencionar|acordarte de)|puedes volver a (?:hablar de|recordar|sacar)|vuelve a recordar|ya no me importa que (?:recuerdes|hables de))\b\s*(.*)$/;
   var APUNTA_RE = /^(?:oye[, ]+|mia[, ]+)*(?:recuerda|acuerdate de|apunta|apuntate|que no se te olvide) que (.{6,200})$/;
   var SINMEM = 'Ahora estoy sin memoria, así que esto no lo apunto. Si quieres que me acuerde, quita «sin memoria».';
+  // v106: «borra todo lo que sabes de mí» ya no contesta «Hecho» sin borrar (lo vio un lector de prueba). Mía no borra la memoria
+  // por voz (una frase mal entendida lo borraría todo): dice con claridad dónde se borra de verdad (lo exige la ley: Ajustes).
+  var BORRAR_TODO_RE = /\b(?:borra|borrame|borrad|elimina|eliminame|olvida|olvidate de|quita|resetea|reinicia)\b.{0,30}\b(?:todo|toda tu memoria|tu memoria|mi memoria|mis datos|todos mis datos|lo que sabes de mi|todo de mi|mi informacion|mi cuenta)\b|\b(?:(?:quiero|puedo|como) (?:borrar|eliminar)|como (?:borro|elimino)) (?:mi cuenta|mis datos|mi memoria|todo lo que sabes)/;
+  var BORRAR_TODO = 'Eso no lo hago por voz, para que una frase mal entendida no te lo borre todo. Lo borras tú en Ajustes ⚙ ▸ Memoria y datos ▸ «Borrar toda mi memoria», o la cuenta entera en Ajustes ⚙ ▸ Tu cuenta.';
   function ordenesMemoria(texto, prevUser) {
     var t = st(texto).replace(/^[ .!¡?¿]+|[ .!¡?¿]+$/g, ''), m = t.match(NOVETO_RE), vs;
+    if (BORRAR_TODO_RE.test(t)) return BORRAR_TODO;
     if (m) { var tema = palabras(m[1]); vs = vetos();
       var q = tema.length ? vs.filter(function (v) { return !v.palabras.some(function (w) { return tema.indexOf(w) >= 0; }); }) : vs.slice(0, -1);
       MEM.set('vetos', q); return q.length < vs.length ? 'Vale, ya puedo volver a hablar de eso.' : 'No tenía apuntado nada que no pudiera recordar.'; }
@@ -190,7 +195,7 @@ var PONY = (function () {
       var pal = palabras(tt); if (!pal.length) return '¿De qué no quieres que me acuerde? Dímelo con un par de palabras.';
       vs = vetos(); vs.push({ palabras: pal, texto: tt.slice(0, 120), t: ahora() }); MEM.set('vetos', vs.slice(-100));
       MEM.set('hechos', hechos().filter(function (h) { return !palabras(h).some(function (w) { return pal.indexOf(w) >= 0; }); }));
-      return 'Hecho. No volveré a sacar eso, a no ser que tú me digas que puedo.';
+      return 'Vale, no volveré a sacar eso, salvo que tú me digas que puedo. Sigue en las conversaciones guardadas: si quieres borrarlo de ahí, está en Ajustes ⚙ ▸ Memoria y datos.';
     }
     m = t.match(APUNTA_RE);
     if (m && !otraActiva()) {

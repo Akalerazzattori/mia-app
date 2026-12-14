@@ -55,13 +55,14 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
  <a href="#tu"><span class="ic">✨</span><span><b>Personalización</b><small>Tu nombre, lo que sé de ti, cómo te hablo</small></span><i>›</i></a>
  <a href="#creador" id="m-creador" hidden><span class="ic">👑</span><span><b>Creador</b><small>Herramientas de este aparato (solo Marc)</small></span><i>›</i></a>
  <a href="#memoria"><span class="ic">🗂</span><span><b>Memoria y datos</b><small>Tus conversaciones, copia y borrar</small></span><i>›</i></a>
+ <a href="#ayuda"><span class="ic">⚑</span><span><b>Ayuda y denuncias</b><small>Denunciar una respuesta, contactar</small></span><i>›</i></a>
 </nav>
 
 <div class="sec pag" id="s-cuenta" data-pag="cuenta">
  <h2>👤 Tu cuenta</h2>
  <div class="peq">M.I.A. es la misma en todos tus aparatos: lo que ves aquí se guarda en tu cuenta.</div>
  <div id="cuentaInfo" class="res"></div>
- <div class="fila"><button id="sincro">Sincronizar ahora</button><button id="salir">Cerrar sesión en este aparato</button></div>
+ <div class="fila"><button id="sincro">Sincronizar ahora</button><button id="salir">Cerrar sesión en este aparato</button><a class="bt" id="entrarInv" href="entrar.html#crear" hidden>Crear cuenta o entrar</a></div>
  <div class="peq av" id="avisoPrestada" hidden>En este aparato entraste con Google y tu cuenta tiene contraseña: tus claves de cerebros guardadas no se pueden abrir aquí. Para traerlas, cierra sesión y entra con tu contraseña.</div>
  <details id="detClave" hidden><summary>Ponerle contraseña a mi cuenta</summary>
   <div class="peq">Tu cuenta entra con Google. Si le pones contraseña, podrás entrar también con tu correo y tus claves de cerebros irán cifradas con ella (nadie más las podrá abrir). Se cerrará la sesión en tus otros aparatos.</div>
@@ -71,7 +72,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
   <div class="fila"><button class="pri" id="guardarClave" type="button">Guardar contraseña</button></div></div>
   <div class="res" id="claveRes"></div>
  </details>
- <details><summary>Borrar mi cuenta</summary>
+ <details id="detBorrar"><summary>Borrar mi cuenta</summary>
   <div class="peq">Se borran para siempre tu cuenta, tu memoria y tus conversaciones de M.I.A. en el servidor y en este aparato. <span id="borrarComo">Escribe tu contraseña para confirmarlo.</span></div>
   <div class="fila" id="filaPassBorrar"><input type="password" id="passBorrar" autocomplete="current-password" placeholder="Tu contraseña" style="flex:1"><button class="rojo" id="borrarCuenta">Borrar mi cuenta</button></div>
   <div class="fila" id="gBorrar" hidden></div>
@@ -144,6 +145,14 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
   <div class="peq">Se borran tus conversaciones, lo que sé de ti y tus preferencias, en tu cuenta y en todos tus aparatos. Tus cerebros conectados se quedan.</div>
   <div class="fila"><button class="rojo" id="borrar">Borrar toda mi memoria</button></div>
  </details>
+</div>
+
+<div class="sec pag" id="s-ayuda" data-pag="ayuda">
+ <h2>⚑ Ayuda y denuncias</h2>
+ <p><b>Denunciar una respuesta de Mía.</b> Si Mía te dice algo ofensivo, peligroso, falso o que no debería, <b>toca esa respuesta</b> en la conversación y pulsa <b>«⚑ Denunciar»</b>. Eliges el motivo y, si quieres, añades una nota.</p>
+ <div class="peq">Solo se manda lo que eliges al denunciar: esa respuesta, tu pregunta de justo antes, el motivo y tu nota. Nada más de tu memoria. Lo revisa la persona responsable de M.I.A. para corregir a Mía, y se borra a los 180 días.</div>
+ <p><b>Si estás pasando un mal momento</b>, llama al <a href="tel:024">024</a> (atención a la conducta suicida, gratis y a cualquier hora) o al <a href="tel:112">112</a> si es una emergencia.</p>
+ <p><b>Contacto.</b> Para cualquier otra cosa (un fallo, una duda, tus datos): <a href="mailto:akale.razzattori@gmail.com?subject=M.I.A.">akale.razzattori@gmail.com</a>.</p>
 </div>
 
 <div class="sec pag" id="s-creador" data-pag="creador">

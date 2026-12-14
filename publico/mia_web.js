@@ -1,11 +1,23 @@
 /* M.I.A. · une la cara (mia.html) con las capas del aparato: memoria.js, conexiones.js, pony.js y cuenta.js.
    La cara pide cosas a «/ask», «/charla», «/perfil»…; aquí se contestan dentro del propio aparato (Pony y Mini Pony),
-   y cuenta.js sincroniza la memoria con la cuenta de la persona. Sin cuenta no se entra (entrar.html).
+   y cuenta.js sincroniza la memoria con la cuenta de la persona. v106: sin cuenta se puede probar (invitado): una franja abajo invita a crearla.
    Si alguna capa falla, la cara recibe un error y contesta Mini Pony: nunca silencio. */
 (function () {
   'use strict';
   window.MIA_WEB = 1;
-  if (window.CUENTA) MEM.listo.then(CUENTA.exigir);   // sin sesión → entrar.html
+  if (window.CUENTA) MEM.listo.then(CUENTA.exigir);   // sin sesión → se entra como invitado (v106)
+  // v106: franja para quien prueba sin cuenta. Sin estilos escritos en el HTML (la política de seguridad no los deja): se ponen desde aquí
+  function franjaInvitado() {
+    if (document.getElementById('invbar')) return;
+    var b = document.createElement('div'); b.id = 'invbar'; b.setAttribute('role', 'note');
+    b.innerHTML = 'Estás probando a Mía sin cuenta: lo que hables se queda solo en este aparato. <a href="entrar.html#crear">Crear cuenta</a> · <a href="entrar.html">Entrar</a><br><small>Mía es una IA (mínimo 14 años). Al usarla aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a> y la <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a>.</small>';
+    var st = b.style; st.position = 'fixed'; st.left = '0'; st.right = '0'; st.top = '0'; st.zIndex = '30'; st.background = '#1d1620'; st.color = '#cfd3ea'; st.fontSize = '12.5px';
+    st.lineHeight = '1.35'; st.textAlign = 'center'; st.padding = 'calc(env(safe-area-inset-top, 0px) + 5px) 12px 5px'; st.borderBottom = '1px solid #3a2c34';
+    Array.prototype.forEach.call(b.querySelectorAll('a'), function (a) { a.style.color = '#9db4ff'; });
+    var sm = b.querySelector('small'); sm.style.color = '#8d97c4'; sm.style.fontSize = '11px';
+    document.body.appendChild(b); document.body.style.boxSizing = 'border-box'; document.body.style.paddingTop = b.offsetHeight + 'px';
+  }
+  window.addEventListener('mia-invitado', function () { if (document.body) franjaInvitado(); else window.addEventListener('load', franjaInvitado); });
   var real = window.fetch.bind(window);
   function J(o, st) { return new Response(JSON.stringify(o), { status: st || 200, headers: { 'Content-Type': 'application/json' } }); }
   function cuerpo(op) { try { return JSON.parse((op && op.body) || '{}'); } catch (e) { return {}; } }

@@ -4,7 +4,7 @@
 <title>M.I.A. · Panel del Creador</title>
 <style nonce="{{N}}">
 :root{--f:#120e08;--c:#1d160c;--b:#3a2d17;--t:#f3ecdf;--s:#b0a28a;--a:#e5a52e;--ok:#5fd39a;--w:#e5c35a;--m:#ff7a6b}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--f);color:var(--t)}
+*{box-sizing:border-box}.den{margin:10px 0}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--f);color:var(--t)}
 header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--b);position:sticky;top:0;background:var(--f);z-index:2}
 header h1{font-size:18px;margin:0;flex:1}nav{display:flex;gap:6px;padding:10px 18px;flex-wrap:wrap}
 button{background:var(--c);color:var(--t);border:1px solid var(--b);border-radius:9px;padding:8px 13px;font-size:14px;cursor:pointer}
@@ -19,7 +19,7 @@ pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font
 </style><style>html{touch-action:manipulation;-webkit-text-size-adjust:100%}</style></head>
 <body>
 <header><h1>👑 Panel del Creador</h1><span class="peq" id="hora"></span><button id="salir">Salir</button></header>
-<nav><button data-v="resumen" class="on">Resumen</button><button data-v="visitas">Visitas</button><button data-v="usuarios">Usuarios</button><button data-v="uso">Cerebros y gasto</button><button data-v="voces">Voces</button><button data-v="servicio">Servicio</button><button data-v="registro">Registro</button></nav>
+<nav><button data-v="resumen" class="on">Resumen</button><button data-v="visitas">Visitas</button><button data-v="usuarios">Usuarios</button><button data-v="uso">Cerebros y gasto</button><button data-v="voces">Voces</button><button data-v="servicio">Servicio</button><button data-v="denuncias">Denuncias</button><button data-v="registro">Registro</button></nav>
 <main>
 <p class="peq">Solo para el Creador de M.I.A. Lo de cada persona (voz, cerebros propios, memoria) lo gestiona ella en sus <b>Ajustes ⚙</b>. Aquí nunca se ven claves ni contraseñas.<br>👑 Las herramientas de <b>cada aparato</b> («espera al callarte», probar emociones) están en la app de Mía: <b>Ajustes → toca 5 veces el número de versión de abajo</b> y escribe esta misma clave. Van ahí porque en el iPhone cada app instalada guarda sus cosas aparte.</p>
  <section id="v-resumen"></section>
@@ -31,6 +31,7 @@ pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font
  <section id="v-uso" class="oculto"></section>
  <section id="v-voces" class="oculto"></section>
  <section id="v-servicio" class="oculto"></section>
+ <section id="v-denuncias" class="oculto"></section>
  <section id="v-registro" class="oculto"></section>
 </main>
 <script nonce="{{N}}">
@@ -42,7 +43,7 @@ function fecha(t){if(!t)return '—';var d=new Date(t*1000);return d.toLocaleDat
 function api(p,cuerpo){return fetch('/api/admin/'+p,cuerpo?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)}:{}).then(function(r){if(r.status===401){location.reload();throw new Error('sesión')}return r.json()})}
 function caja(t,n,sub){return '<div class="caja">'+esc(t)+'<b>'+esc(n)+'</b>'+(sub?'<span class="peq">'+esc(sub)+'</span>':'')+'</div>'}
 var NOMBRE_CER={gemini:'Gemini',groq:'Groq',openrouter:'OpenRouter',pollinations:'Pollinations'};
-var VISTAS={resumen:resumen,visitas:visitas,usuarios:usuarios,uso:uso,voces:voces,servicio:servicio,registro:registro};
+var VISTAS={resumen:resumen,visitas:visitas,usuarios:usuarios,uso:uso,voces:voces,servicio:servicio,denuncias:denuncias,registro:registro};
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.classList.toggle('on',x===b)});
  Object.keys(VISTAS).forEach(function(v){$('v-'+v).classList.toggle('oculto',v!==b.dataset.v)});VISTAS[b.dataset.v]()}});
 $('salir').onclick=function(){fetch('/api/admin/salir',{method:'POST'}).then(function(){location.reload()})};
@@ -53,11 +54,12 @@ function barras(cont,dias,valores){var mx=Math.max.apply(null,[1].concat(valores
 function ultimos(n){var out=[];for(var i=n-1;i>=0;i--)out.push(new Date(Date.now()-i*864e5).toISOString().slice(0,10));return out}
 function lista(t,pares){return '<div class="caja"><h3 class="arriba">'+esc(t)+'</h3><table>'+(pares.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td>'+x[1]+'</td></tr>'}).join('')||'<tr><td class="peq">Nada todavía.</td></tr>')+'</table></div>'}
 
-function resumen(){api('resumen').then(function(d){var a=d.ajustes,pc=Math.min(100,Math.round(100*d.cerebro_hoy/Math.max(1,+a.tope_global)));
+function resumen(){api('resumen').then(function(d){var a=d.ajustes,pc=Math.min(100,Math.round(100*(d.neuronas_hoy||0)/Math.max(1,+a.neuronas_dia)));
  $('v-resumen').innerHTML='<div class="cajas">'+
   caja('Visitas hoy',d.visitas_hoy,d.visitas_7+' en 7 días')+caja('Usuarios',d.usuarios,'+'+d.nuevos_hoy+' hoy · +'+d.nuevos_7+' en 7 días')+caja('Activos (24 h)',d.activos_hoy,d.activos_7+' en 7 días')+
   caja('Conversaciones',d.conversaciones)+caja('Mensajes',d.mensajes)+
-  '<div class="caja">Cerebro de M.I.A. hoy<b>'+d.cerebro_hoy+' / '+esc(a.tope_global)+'</b><div class="barra"><i id="bar"></i></div><span class="peq">Se reinicia a la 01:00 (hora de España)</span></div>'+
+  '<div class="caja">Cerebro de M.I.A. hoy<b>'+d.cerebro_hoy+' respuestas</b><div class="barra"><i id="bar"></i></div><span class="peq">'+pc+' % de lo gratis del día ('+(d.neuronas_hoy||0)+' de '+esc(a.neuronas_dia)+' neuronas). Se reinicia a la 01:00 (hora de España)</span></div>'+
+  caja('Denuncias sin revisar',d.denuncias_nuevas||0,'en la pestaña Denuncias')+
   caja('Oído de reserva hoy',(d.oido_hoy||0)+' / 4000','frases pasadas a texto')+'</div>'+
   '<p class="peq">Gasto en dinero: 0 €. Todo va en el plan gratis de Cloudflare, sin tarjeta: si se acaba el cupo del día, se para y contesta Mini Pony.</p>';
  var b=$('bar');b.style.width=pc+'%';b.style.background=pc>80?'var(--m)':pc>50?'var(--w)':'var(--ok)';
@@ -134,12 +136,22 @@ function servicio(){api('resumen').then(function(d){var a=d.ajustes,regalo=+a.pr
   '<p><label><input id="a0" type="checkbox"'+(regalo?' checked':'')+'> <b>Regalar respuestas del cerebro de M.I.A.</b> a quien no tiene cerebros propios</label><br><span class="peq">Apagado: sin cerebros propios, contesta solo Mini Pony.</span></p>'+
   '<p>Respuestas al día por persona en <b>prueba</b>: <input id="a1" type="number" min="0" value="'+esc(a.prueba_dia)+'"></p>'+
   '<p>Respuestas al día por persona en <b>plus</b>: <input id="a2" type="number" min="0" value="'+esc(a.plus_dia)+'"></p>'+
-  '<p>Tope total al día (todas las personas juntas): <input id="a3" type="number" min="0" value="'+esc(a.tope_global)+'"></p>'+
-  '<p class="peq">Las 10.000 neuronas gratis al día dan para unas 150–300 respuestas en total. Si se acaban, cada persona sigue con sus propios cerebros o con Mini Pony.</p>'+
+  '<p>Respuestas al día para quien prueba <b>sin cuenta</b> (por conexión): <input id="a5" type="number" min="0" value="'+esc(a.invitado_dia)+'"></p>'+
+  '<p>Gasto máximo al día (todas las personas juntas), en neuronas: <input id="a6" type="number" min="0" max="10000" value="'+esc(a.neuronas_dia)+'"></p>'+
+  '<p>Freno de seguridad: como mucho estas respuestas al día entre todos: <input id="a3" type="number" min="0" value="'+esc(a.tope_global)+'"></p>'+
+  '<p class="peq">Cloudflare regala 10.000 neuronas al día. Cada respuesta corta gasta unas 20–30, así que caben unas 300–450 respuestas al día. Quien no tiene cuenta solo puede usar hasta el 60 % del día. Si se acaba, cada persona sigue con sus propios cerebros o con Mini Pony. No pongas más de 10.000: en el plan gratis daría error, y en uno de pago costaría dinero.</p>'+
   '<p><label><input id="a4" type="checkbox"'+(a.registro==='1'?' checked':'')+'> Se pueden crear cuentas nuevas</label></p><button class="pri" id="ag">Guardar</button> <span id="agr" class="peq"></span></div>';
  $('a0').onchange=function(){$('a1').value=this.checked?(+$('a1').value||15):0};
- $('ag').onclick=function(){api('ajustes',{prueba_dia:$('a0').checked?$('a1').value:0,plus_dia:$('a2').value,tope_global:$('a3').value,registro:$('a4').checked}).then(function(){$('agr').textContent='✓ Guardado'})}})}
+ $('ag').onclick=function(){api('ajustes',{prueba_dia:$('a0').checked?$('a1').value:0,plus_dia:$('a2').value,tope_global:$('a3').value,invitado_dia:$('a5').value,neuronas_dia:Math.min(10000,+$('a6').value||0),registro:$('a4').checked}).then(function(){$('agr').textContent='✓ Guardado'})}})}
 
+var MOTIVO={ofensiva:'Ofensiva o de odio',peligrosa:'Peligrosa',sexual:'Sexual o inapropiada',falsa:'Falsa o engañosa',privacidad:'Datos personales',otra:'Otra'};
+function denuncias(){api('denuncias').then(function(d){var l=d.denuncias||[];
+ $('v-denuncias').innerHTML='<h3>Denuncias de respuestas de Mía</h3><p class="peq">Las manda la gente con el botón ⚑ que sale al tocar una respuesta. Solo llega lo que la persona eligió mandar (la respuesta, su pregunta, el motivo y su nota). Se borran solas a los 180 días. Google Play pide revisarlas y actuar: si una respuesta es mala de verdad, pásala al hilo de Mini Pony o de líneas rojas para corregirla.</p>'+
+  (l.length?l.map(function(x){return '<div class="caja den"><div class="peq">'+fecha(x.t)+' · '+esc(MOTIVO[x.motivo]||x.motivo)+' · '+esc(x.quien)+(x.cerebro?' · '+esc(x.cerebro):'')+' · <b>'+(x.estado==='nueva'?'sin revisar':'revisada')+'</b></div>'+
+   (x.pregunta?'<div class="msg user">'+esc(x.pregunta)+'</div>':'')+'<div class="msg assistant">'+esc(x.respuesta)+'</div>'+(x.nota?'<p>Nota: '+esc(x.nota)+'</p>':'')+
+   '<button data-r="'+x.id+'" data-e="'+(x.estado==='nueva'?'revisada':'nueva')+'">'+(x.estado==='nueva'?'Marcar revisada':'Volver a sin revisar')+'</button> <button data-b="'+x.id+'">Borrar</button></div>'}).join(''):'<p class="peq">Ninguna todavía.</p>');
+ $('v-denuncias').querySelectorAll('button[data-r]').forEach(function(b){b.onclick=function(){api('denuncia',{id:b.dataset.r,estado:b.dataset.e}).then(denuncias)}});
+ $('v-denuncias').querySelectorAll('button[data-b]').forEach(function(b){b.onclick=function(){if(confirm('¿Borrar esta denuncia?'))api('denuncia',{id:b.dataset.b,borrar:1}).then(denuncias)}})})}
 function registro(){api('resumen').then(function(d){
  $('v-registro').innerHTML='<h3>Lo último que se ha hecho en este panel</h3><p class="peq">Cada vez que se mira la ficha o una conversación de alguien, queda apuntado aquí.</p><table>'+(d.registro.map(function(r){return '<tr><td class="peq">'+fecha(r.t)+'</td><td>'+esc(r.accion)+'</td></tr>'}).join('')||'<tr><td class="peq">Nada todavía.</td></tr>')+'</table>'})}
 resumen();

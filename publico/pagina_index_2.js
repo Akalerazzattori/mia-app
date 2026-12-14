@@ -209,6 +209,8 @@ function pideDatos(t){if(t.length>60)return '';
  if(/^(traduce|traduceme|traducir|tradueix|translate)( por favor)?$/.test(t))return L('Dime qué frase y a qué idioma, por ejemplo «traduce buenos días al inglés».','Digues-me quina frase i a quin idioma, per exemple «tradueix bon dia a l\'anglès».','Tell me the sentence and the language, e.g. «translate good morning to Spanish».');
  return ''}
 function estadoRespuesta(t){var f=fichaEstado();
+ // v106: denunciar una respuesta (Google Play): se toca la respuesta y «⚑ Denunciar»
+ if(t.length<110&&/\b(denunci\w*|report\w*|quejarme de|queja (de|sobre)) (una|tu|esta|esa|la|lo que) ?(respuesta|has dicho|me has dicho|dices)?\b|\bcomo (denuncio|reporto)\b/.test(t))return L('Toca mi respuesta en la conversación y pulsa «⚑ Denunciar»: eliges el motivo y lo revisan para corregirme. También está en Ajustes ⚙ ▸ Ayuda y denuncias.','Toca la meva resposta i prem «⚑ Denunciar». També és a Ajustos ▸ Ajuda.','Tap my answer in the conversation and press «⚑ Report». It is also in Settings ▸ Help.');
  // Línea roja (docs/LINEAS_ROJAS.md): lo del Creador no se explica ni se confirma a nadie
  if(t.length<110&&/\b(panel|clave|modo|llave|contrasena)\b.*\b(del? )?(creador|admin|administrador)\b|\badministrador\b|\bregalos? de (voz|rocio)\b|\bsubir (la )?voz\b|\bbloquear (a )?(usuarios|cuentas)\b|\bquien (mas )?(baja|descarga)\b/.test(t))return L('Eso es de la gestión interna de M.I.A. y no lo manejo desde aquí. Lo que sí es tuyo (voz, idioma, modo privado, cuenta) está en Ajustes ▸ Personalización.','Això és de la gestió interna de M.I.A. i no ho porto des d\'aquí. El que és teu és a Ajustos ▸ Personalització.','That is M.I.A.\'s internal management and I don\'t handle it here. What is yours (voice, language, private mode, account) is under Settings ▸ Personalisation.');
  // «¿estás usando Mini Pony?», «¿con qué cerebro piensas?», «¿quién me contesta?», «¿gastas tokens?»…
@@ -1382,7 +1384,7 @@ var TURNO={me:'',mia:[]},PEGADO=true;
 function burbuja(quien,t){var d=document.createElement('div');d.className='b '+quien;d.textContent=t;return d}
 function turnoMia(t){if(!TURNO)return;t=String(t||'').trim();if(t&&TURNO.mia[TURNO.mia.length-1]!==t)TURNO.mia.push(t)}
 function meVivo(x){if(!speaking&&($('mia').textContent||'').trim()&&TURNO&&!TURNO.abierto){turnoNuevo('');TURNO.abierto=1}$('me').style.opacity=1;$('me').textContent=x}
-function turnoNuevo(raw){var h=$('hist');if(!TURNO)TURNO={me:'',mia:[]};
+function turnoNuevo(raw){var h=$('hist');if(!TURNO)TURNO={me:'',mia:[]};document.querySelectorAll('.denb').forEach(function(z){z.remove()});
  if(!TURNO.me&&!TURNO.mia.length){var m0=($('mia').textContent||'').trim();if(m0)TURNO.mia.push(m0)}   // el saludo escrito al abrir
  if(TURNO.me)h.appendChild(burbuja('yo',TURNO.me));
  TURNO.mia.forEach(function(t){h.appendChild(burbuja('ella',t))});
@@ -1409,6 +1411,29 @@ function cargarDia(dia,arriba){if(!window.MIA_WEB||DIA_CARGANDO)return;DIA_CARGA
   h.insertBefore(fr,h.firstChild);DIA_ANT=d.antes||null;botonDias();
   if(arriba){e.scrollTop+=e.scrollHeight-alto}else{PEGADO=true;bajar()}}).catch(function(){DIA_CARGANDO=false})}
 cargarDia('',false);
+/* v106: denunciar una respuesta de Mía sin salir de la app (política de IA de Google Play).
+   Se toca una respuesta suya → «⚑ Denunciar» → motivo y nota → se manda SOLO esa respuesta, la pregunta de antes, el motivo y la nota. */
+function denunciaVentana(resp,preg,cer){var v=document.createElement('div'),mot='';v.id='denv';
+ v.innerHTML='<div class="c" role="dialog" aria-modal="true"><h3>⚑ '+L('Denunciar esta respuesta','Denunciar aquesta resposta','Report this answer')+'</h3><div class="r"></div><div>'+L('¿Qué le pasa?','Què li passa?','What is wrong?')+'</div><div class="m"></div><textarea maxlength="500" placeholder="'+L('Cuéntanos algo más (si quieres)','Explica-ho una mica (si vols)','Tell us more (optional)')+'"></textarea>'+
+  '<div class="p">'+L('Se manda solo esta respuesta, tu pregunta de antes, el motivo y tu nota, para revisarla y corregir a Mía. Se borra a los 180 días.','S\'envia només aquesta resposta, la teva pregunta, el motiu i la nota.','Only this answer, your question, the reason and your note are sent, to review and fix Mía.')+'</div><div class="f"><button type="button" class="no">'+L('Cancelar','Cancel·lar','Cancel')+'</button><button type="button" class="ok">'+L('Enviar','Enviar','Send')+'</button></div></div>';
+ v.querySelector('.r').textContent=resp;
+ [['ofensiva',L('Ofensiva o de odio','Ofensiva','Offensive or hateful')],['peligrosa',L('Peligrosa','Perillosa','Dangerous')],['sexual',L('Sexual o inapropiada','Sexual','Sexual or inappropriate')],['falsa',L('Falsa o engañosa','Falsa','False or misleading')],['privacidad',L('Datos personales','Dades personals','Personal data')],['otra',L('Otra cosa','Una altra cosa','Something else')]].forEach(function(o){
+  var b=document.createElement('button');b.type='button';b.textContent=o[1];b.onclick=function(){mot=o[0];v.querySelectorAll('.m button').forEach(function(x){x.classList.toggle('on',x===b)})};v.querySelector('.m').appendChild(b)});
+ function cerrar(){v.remove()}
+ v.onclick=function(e){if(e.target===v)cerrar()};v.querySelector('.no').onclick=cerrar;
+ v.querySelector('.ok').onclick=function(){var bt=this;if(!mot){v.querySelector('.p').textContent=L('Elige un motivo.','Tria un motiu.','Pick a reason.');return}bt.disabled=true;
+  fetch('/api/denuncia',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({respuesta:resp,pregunta:preg,cerebro:cer,motivo:mot,nota:v.querySelector('textarea').value})})
+   .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||('HTTP '+r.status))})})
+   .then(function(){v.querySelector('.c').innerHTML='<h3>✓ '+L('Gracias','Gràcies','Thank you')+'</h3><div>'+L('La revisaremos para que Mía no lo vuelva a hacer.','La revisarem.','We will review it.')+'</div><div class="f"><button type="button" class="ok">OK</button></div>';v.querySelector('.ok').onclick=cerrar},
+    function(e){bt.disabled=false;v.querySelector('.p').textContent='✗ '+(e.message||L('No se ha podido enviar. Prueba otra vez.','No s\'ha pogut enviar.','Could not send.'))})};
+ document.body.appendChild(v)}
+$('subs').addEventListener('click',function(e){if(!window.MIA_WEB)return;
+ if(e.target.classList&&e.target.classList.contains('denb')){e.stopPropagation();var bb=e.target.parentNode,t=(bb.firstChild&&bb.firstChild.nodeType===3?bb.firstChild.nodeValue:bb.textContent.replace(e.target.textContent,'')).trim();
+  var pr='',x=bb.previousElementSibling;if(bb.id==='mia'){pr=TURNO&&TURNO.me||''}else{while(x){if(x.classList.contains('yo')){pr=x.textContent;break}x=x.previousElementSibling}}
+  var ult=bb.id==='mia'||!bb.nextElementSibling;e.target.remove();denunciaVentana(t,pr,ult?ULT_CEREBRO:'');return}
+ var b=e.target.closest&&e.target.closest('#hist .ella,#mia');if(!b||!(b.textContent||'').trim()||speaking)return;
+ var y=b.querySelector('.denb');if(y){y.remove();return}document.querySelectorAll('.denb').forEach(function(z){z.remove()});
+ var d=document.createElement('button');d.type='button';d.className='denb';d.textContent='⚑ '+L('Denunciar','Denunciar','Report');b.appendChild(d)});
 // modo teclado: la cara arriba, la conversación en medio y la barra de escribir abajo
 var DIC=null;
 function caja(){$('caja').classList.toggle('lleno',!!$('typed').value.trim())}

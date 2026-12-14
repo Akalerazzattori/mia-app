@@ -6,7 +6,7 @@ function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&
 var VUELTA = location.origin + location.pathname;
 
 /* ---------- apartados: lista principal y una página por apartado (#cuenta, #cerebros…) ---------- */
-var NOMBRES = { cuenta: 'Tu cuenta', cerebros: 'Cerebros y energía', conectores: 'Conectores', tu: 'Personalización', memoria: 'Memoria y datos', creador: 'Creador' };
+var NOMBRES = { cuenta: 'Tu cuenta', cerebros: 'Cerebros y energía', conectores: 'Conectores', tu: 'Personalización', memoria: 'Memoria y datos', ayuda: 'Ayuda y denuncias', creador: 'Creador' };
 function mostrar() {
   var h = location.hash.slice(1); if (!NOMBRES[h]) h = '';
   document.body.classList.toggle('en-pag', !!h);
@@ -220,7 +220,7 @@ $('borrar').onclick = function () {
   if (!confirm('¿Borrar TODA tu memoria de M.I.A. (conversaciones, lo que sabe de ti y preferencias) en tu cuenta y en todos tus aparatos? Tus conexiones a cerebros se quedan. No se puede deshacer.')) return;
   if (!confirm('¿Seguro? Si quieres, antes descarga tus datos.')) return;
   var cx = CONEX.exportar();
-  CUENTA.borrarMemoria().then(function () { return MEM.borrarTodo(); }).then(function () { CONEX.importar(cx, true); location.reload(); }, function (e) { alert('No se ha podido: ' + e.message); });
+  (CUENTA.invitado() ? Promise.resolve() : CUENTA.borrarMemoria()).then(function () { return MEM.borrarTodo(); }).then(function () { CONEX.importar(cx, true); location.reload(); }, function (e) { alert('No se ha podido: ' + e.message); });
 };
 
 /* ---------- copia ---------- */
@@ -260,6 +260,10 @@ $('conectores').addEventListener('click', function (ev) {
 /* ---------- cuenta ---------- */
 function pintarCuenta() {
   var d = CUENTA.datos(), c = CUENTA.cerebro(), u = CUENTA.ultima();
+  $('sincro').hidden = $('salir').hidden = $('entrarInv').hidden = false;
+  if (CUENTA.invitado()) { $('cuentaInfo').textContent = 'Estás probando sin cuenta: lo que hablas con Mía se queda solo en este aparato.' + (c ? '\nCerebro de M.I.A. hoy: ' + c.usadas + ' de ' + c.tope + ' respuestas.' : '') + '\nCrea tu cuenta para guardar tu memoria y tenerla en todos tus aparatos (lo de aquí se conserva).';
+    $('sincro').hidden = $('salir').hidden = $('detBorrar').hidden = true; return; }
+  $('entrarInv').hidden = true;
   if (!d) { $('cuentaInfo').textContent = 'Sin conexión: M.I.A. funciona con lo que hay en este aparato y subirá los cambios al volver internet.'; return; }
   $('cuentaInfo').textContent = d.email + (d.nombre ? ' · ' + d.nombre : '') + '\nPlan: ' + ({ prueba: 'prueba', gratis: 'gratis', plus: 'Plus' }[d.plan] || d.plan) +
     (c ? ' · cerebro de M.I.A. hoy: ' + c.usadas + ' de ' + c.tope : '') +
@@ -305,7 +309,7 @@ $('borrarCuenta').onclick = function () {
 
 function pintarMenu() {
   var d = CUENTA.datos(), c = CUENTA.cerebro(), e = PONY.energia();
-  if (d) $('m-cuenta').textContent = d.email;
+  if (d) $('m-cuenta').textContent = d.email; else if (CUENTA.invitado()) $('m-cuenta').textContent = 'Sin cuenta: crear cuenta o entrar';
   $('m-cerebros').textContent = e.sin ? 'Contesta Mini Pony' : e.todos ? 'Agotado por hoy: contesta Mini Pony' : e.pct === null ? 'Aprendiendo cuánto aguantan' : '⚡ ' + e.pct + '% hoy';
   $('regaloTxt').textContent = c && c.tope > 0 ? 'regalo de M.I.A.: ' + c.tope + ' respuestas al día (hoy llevas ' + c.usadas + ') para charlas más difíciles. Cuando se acaban, contesta Mini Pony.' : 'ahora no viene incluido: contesta Mini Pony o tus propios cerebros.';
 }

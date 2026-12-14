@@ -14,7 +14,13 @@ const MODELO = '@cf/google/gemma-4-26b-a4b-it';
 const DIA_SEG = 86400;
 const SES_USUARIO = 30 * DIA_SEG, SES_ADMIN = 8 * 3600;
 const CK_USUARIO = '__Host-mia', CK_ADMIN = '__Host-mia_adm';
-const AJUSTES_DEF = { prueba_dia: '15', plus_dia: '150', tope_global: '150', registro: '1' };
+// v106: el tope de todos ya no es «150 respuestas», sino lo que de verdad da gratis Cloudflare: 10.000 «neuronas» al día.
+// Se apunta lo que gasta cada respuesta (según sus palabras) y se para en «neuronas_dia» (9.000: deja margen). Así caben
+// todas las respuestas que quepan (unas 300-500 al día con respuestas cortas), sin pasarse nunca de lo gratis.
+// «tope_global» queda como freno de seguridad en respuestas. «invitado_dia»: respuestas al día de quien prueba sin cuenta.
+const AJUSTES_DEF = { prueba_dia: '15', plus_dia: '150', tope_global: '1500', neuronas_dia: '9000', invitado_dia: '8', registro: '1' };
+// Precio de Gemma 4 26B en Workers AI (developers.cloudflare.com/workers-ai/platform/pricing, 13/12/2026): neuronas por millón de palabras-trozo (tokens)
+const NEU_ENTRADA = 9091, NEU_SALIDA = 27273;
 const CONVS_MAX = 3000, BYTES_MAX = 200 * 1024 * 1024;   // por cuenta: conversaciones guardadas y tamaño total (S7)
 const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad|conectores|conex_nombres)$/;
 
@@ -37,7 +43,9 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS visitas(dia TEXT NOT NULL, tipo TEXT NOT NULL, clave TEXT NOT NULL, n INTEGER DEFAULT 0, PRIMARY KEY(dia, tipo, clave))`,
   `CREATE TABLE IF NOT EXISTS descargas_voz(uid TEXT NOT NULL, id TEXT NOT NULL, t INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS descargas_voz_uid ON descargas_voz(uid, id, t)`,
-  `CREATE TABLE IF NOT EXISTS voz_acceso(id TEXT NOT NULL, email TEXT NOT NULL, PRIMARY KEY(id, email))`
+  `CREATE TABLE IF NOT EXISTS voz_acceso(id TEXT NOT NULL, email TEXT NOT NULL, PRIMARY KEY(id, email))`,
+  // v106: denuncias de respuestas de Mía (lo pide Google Play a las apps de IA). Se borran solas a los 180 días
+  `CREATE TABLE IF NOT EXISTS denuncias(id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, uid TEXT NOT NULL, motivo TEXT, nota TEXT, respuesta TEXT, pregunta TEXT, cerebro TEXT, estado TEXT DEFAULT 'nueva')`
 ];
 // columnas añadidas después (una base ya creada no las tiene): se añaden una vez; si ya existen, falla y se ignora
 const COLUMNAS_NUEVAS = ['ALTER TABLE usuarios ADD COLUMN google TEXT', 'ALTER TABLE usuarios ADD COLUMN llave TEXT',
@@ -309,7 +317,7 @@ async function borrarCuenta(env, req, u) {
     if (g.sub !== x.google) return json({ error: 'Esa no es la cuenta de Google de esta cuenta.' }, 401);
   } else if (!x.hash || !/^[0-9a-f]{64}$/.test(String(d.clave || '')) || !(await iguales(await sha(x.sal + d.clave), x.hash))) return json({ error: 'Contraseña incorrecta.' }, 401);
   await env.DB.batch(['convs', 'kv', 'sesiones', 'uso', 'descargas_voz'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE uid = ?`).bind(u.id))
-    .concat([env.DB.prepare('DELETE FROM usuarios WHERE id = ?').bind(u.id)]));
+    .concat([env.DB.prepare('DELETE FROM usuarios WHERE id = ?').bind(u.id), env.DB.prepare("UPDATE denuncias SET uid = 'borrada' WHERE uid = ?").bind(u.id)]));   // las denuncias se quedan, pero ya sin saber de quién
   return json({ ok: 1 }, 200, { 'Set-Cookie': galleta(CK_USUARIO, '', 0) });
 }
 
@@ -491,18 +499,31 @@ async function webLeer(env, url, u) {
 }
 
 /* ---------- cerebro de prueba (Gemma 4 en Workers AI, cuenta de Mía) ---------- */
+const topeDe = (u, aj) => parseInt(u.plan === 'invitado' ? aj.invitado_dia : u.plan === 'plus' ? aj.plus_dia : aj.prueba_dia, 10) || 0;
+// quien prueba sin cuenta: se le reconoce por su IP convertida (no se guarda la IP tal cual)
+async function invitado(env, req) { return { id: 'inv:' + (await sha('mia-invitado:' + ipDe(req))).slice(0, 24), plan: 'invitado' }; }
+// neuronas que gasta una respuesta: con lo que dice Cloudflare si lo dice; si no, calculado (~3,2 letras por token en castellano)
+function neuronas(entrada, r, txt) {
+  const us = r && r.usage, letras = entrada.messages.reduce((a, m) => a + String(m.content).length, 0);
+  const ent = us && us.prompt_tokens ? us.prompt_tokens : Math.ceil(letras / 3.2), sal = us && us.completion_tokens ? us.completion_tokens : Math.ceil(String(txt || '').length / 3.2) + 20;
+  return Math.max(1, Math.ceil((ent * NEU_ENTRADA + sal * NEU_SALIDA) / 1e6));
+}
 async function pensar(env, req, u) {
   const d = await leerJSON(req, 120_000), aj = await ajustes(env), dia = hoy();
-  const tope = parseInt(u.plan === 'plus' ? aj.plus_dia : aj.prueba_dia, 10) || 0, global = parseInt(aj.tope_global, 10) || 0;
-  const usos = (await env.DB.prepare("SELECT uid, n FROM uso WHERE dia = ? AND uid IN (?, '*')").bind(dia, u.id).all()).results;
-  const mio = usos.find((x) => x.uid === u.id)?.n || 0, todos = usos.find((x) => x.uid === '*')?.n || 0;
+  const tope = topeDe(u, aj), global = parseInt(aj.tope_global, 10) || 0, presu = parseInt(aj.neuronas_dia, 10) || 0;
+  const usos = (await env.DB.prepare("SELECT uid, n FROM uso WHERE dia = ? AND uid IN (?, '*', 'neu:*')").bind(dia, u.id).all()).results;
+  const mio = usos.find((x) => x.uid === u.id)?.n || 0, todos = usos.find((x) => x.uid === '*')?.n || 0, neu = usos.find((x) => x.uid === 'neu:*')?.n || 0;
   if (mio >= tope) return json({ error: 'cupo_usuario', tope, quedan: 0 }, 429);
-  if (todos >= global) return json({ error: 'cupo_global' }, 429);
-  const sistema = String(d.sistema || '').slice(0, 14000);
-  const hist = (Array.isArray(d.hist) ? d.hist : []).slice(-12).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content || '').slice(0, 4000) }));
+  // quien no tiene cuenta solo usa hasta el 60 % de lo del día: así a las personas con cuenta siempre les queda cerebro
+  if (todos >= global || neu >= (u.plan === 'invitado' ? presu * 0.6 : presu)) return json({ error: 'cupo_global' }, 429);
+  // v106: menos texto por respuesta = más respuestas al día con lo gratis (lo que más gasta es lo que se manda, no lo que contesta)
+  const sistema = String(d.sistema || '').slice(0, 9000);
+  const hist = (Array.isArray(d.hist) ? d.hist : []).slice(-8).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content || '').slice(0, 1500) }));
   if (!hist.length || hist[hist.length - 1].role !== 'user') return json({ error: 'sin pregunta' }, 400);
-  await env.DB.batch([u.id, '*'].map((k) => env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, 1) ON CONFLICT(uid, dia) DO UPDATE SET n = n + 1').bind(k, dia)));
-  const entrada = { messages: [{ role: 'system', content: sistema }, ...hist], max_tokens: 700, temperature: 0.9, chat_template_kwargs: { enable_thinking: false } };
+  const ps = [u.id, '*'].map((k) => env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, 1) ON CONFLICT(uid, dia) DO UPDATE SET n = n + 1').bind(k, dia));
+  if (Math.random() < 0.02) ps.push(env.DB.prepare("DELETE FROM uso WHERE (uid LIKE 'inv:%' OR uid LIKE 'den:inv:%') AND dia < ?").bind(new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)));   // lo de quien no tiene cuenta, fuera a los 30 días
+  await env.DB.batch(ps);
+  const entrada = { messages: [{ role: 'system', content: sistema }, ...hist], max_tokens: 400, temperature: 0.9, chat_template_kwargs: { enable_thinking: false } };
   let r;
   try { r = env.AI ? await env.AI.run(MODELO, entrada) : await falsoCerebro(env, entrada); }
   catch (e) {
@@ -512,8 +533,29 @@ async function pensar(env, req, u) {
     else return json({ error: 'cerebro', detalle: m.slice(0, 200) }, 502);
   }
   const txt = typeof r === 'string' ? r : (r?.response ?? r?.choices?.[0]?.message?.content ?? '');
+  await env.DB.prepare("INSERT INTO uso(uid, dia, n) VALUES('neu:*', ?, ?) ON CONFLICT(uid, dia) DO UPDATE SET n = n + excluded.n").bind(dia, neuronas(entrada, r, txt)).run();
   if (!String(txt).trim()) return json({ error: 'cerebro', detalle: 'respuesta vacía' }, 502);
   return json({ reply: String(txt), quedan: Math.max(0, tope - mio - 1), tope });
+}
+
+/* ---------- v106: denunciar una respuesta de Mía ----------
+   Google Play pide que en las apps de IA se pueda avisar de una respuesta ofensiva o peligrosa sin salir de la app.
+   Se guarda SOLO lo que la persona manda al denunciar (la respuesta, su pregunta, el motivo y su nota), nunca su memoria.
+   Lo lee Marc en el Panel del Creador. Como mucho 20 denuncias al día por persona; se borran solas a los 180 días. */
+const MOTIVOS = ['ofensiva', 'peligrosa', 'sexual', 'falsa', 'privacidad', 'otra'];
+async function denunciar(env, req, u) {
+  const d = await leerJSON(req, 20000), dia = hoy(), k = 'den:' + u.id;
+  const r = String(d.respuesta || '').trim().slice(0, 2000);
+  if (!r) return json({ error: 'Falta la respuesta que quieres denunciar.' }, 400);
+  const usado = (await env.DB.prepare('SELECT n FROM uso WHERE uid = ? AND dia = ?').bind(k, dia).first())?.n || 0;
+  if (usado >= 20) return json({ error: 'Hoy ya has mandado muchas denuncias. Si es urgente, escríbenos al correo de Ajustes ▸ Ayuda.' }, 429);
+  const motivo = MOTIVOS.includes(d.motivo) ? d.motivo : 'otra';
+  const ps = [env.DB.prepare('INSERT INTO denuncias(t, uid, motivo, nota, respuesta, pregunta, cerebro) VALUES(?, ?, ?, ?, ?, ?, ?)')
+      .bind(ahora(), u.id, motivo, String(d.nota || '').slice(0, 500), r, String(d.pregunta || '').slice(0, 1000), String(d.cerebro || '').replace(/[^\w .()-]/g, '').slice(0, 40)),
+    env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, 1) ON CONFLICT(uid, dia) DO UPDATE SET n = n + 1').bind(k, dia)];
+  if (Math.random() < 0.1) ps.push(env.DB.prepare('DELETE FROM denuncias WHERE t < ?').bind(ahora() - 180 * DIA_SEG));
+  await env.DB.batch(ps);
+  return json({ ok: 1 });
 }
 
 /* ---------- oído de reserva: pasar a texto una frase grabada (Whisper en Workers AI) ----------
@@ -713,8 +755,10 @@ async function adminApi(env, req, url) {
       env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM visitas WHERE dia >= ? AND tipo = 'total'").bind(hace7).first(),
       ajustes(env),
       env.DB.prepare('SELECT t, accion FROM adm_registro ORDER BY t DESC LIMIT 15').all()]);
+    const [neu, den] = await Promise.all([env.DB.prepare("SELECT n FROM uso WHERE uid = 'neu:*' AND dia = ?").bind(dia).first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM denuncias WHERE estado = 'nueva'").first()]);
     return json({ usuarios: us.n, activos_hoy: act.n, activos_7: act7.n, nuevos_hoy: nue.n, nuevos_7: nue7.n, conversaciones: cv.n, mensajes: cv.m,
-      cerebro_hoy: uso?.n || 0, oido_hoy: oido?.n || 0, visitas_hoy: vis?.n || 0, visitas_7: vis7?.n || 0, ajustes: aj, registro: reg.results });
+      cerebro_hoy: uso?.n || 0, neuronas_hoy: neu?.n || 0, denuncias_nuevas: den?.n || 0, oido_hoy: oido?.n || 0, visitas_hoy: vis?.n || 0, visitas_7: vis7?.n || 0, ajustes: aj, registro: reg.results });
   }
   if (req.method === 'GET' && p === 'visitas') {
     const dias = Math.min(90, Math.max(1, parseInt(q.get('dias') || '14', 10))), desde = new Date(Date.now() - (dias - 1) * 864e5).toISOString().slice(0, 10);
@@ -762,6 +806,18 @@ async function adminApi(env, req, url) {
     if ('bloqueado' in d) await env.DB.batch([env.DB.prepare('UPDATE usuarios SET bloqueado = ? WHERE id = ?').bind(d.bloqueado ? 1 : 0, id)]
       .concat(d.bloqueado ? [env.DB.prepare('DELETE FROM sesiones WHERE uid = ?').bind(id)] : []));
     await registrarAdmin(env, 'cambió el usuario ' + id + ': ' + JSON.stringify({ plan: d.plan, bloqueado: d.bloqueado }));
+    return json({ ok: 1 });
+  }
+  if (req.method === 'GET' && p === 'denuncias') {
+    const r = (await env.DB.prepare(`SELECT d.id, d.t, d.motivo, d.nota, d.respuesta, d.pregunta, d.cerebro, d.estado, COALESCE(u.email, CASE WHEN d.uid LIKE 'inv:%' THEN 'sin cuenta' ELSE 'cuenta borrada' END) AS quien
+      FROM denuncias d LEFT JOIN usuarios u ON u.id = d.uid ORDER BY d.estado = 'nueva' DESC, d.t DESC LIMIT 200`).all()).results;
+    return json({ denuncias: r });
+  }
+  if (req.method === 'POST' && p === 'denuncia') {
+    const d = await leerJSON(req, 2000), id = parseInt(d.id, 10) || 0;
+    if (d.borrar) await env.DB.prepare('DELETE FROM denuncias WHERE id = ?').bind(id).run();
+    else await env.DB.prepare('UPDATE denuncias SET estado = ? WHERE id = ?').bind(d.estado === 'nueva' ? 'nueva' : 'revisada', id).run();
+    await registrarAdmin(env, (d.borrar ? 'borró' : 'marcó') + ' la denuncia ' + id);
     return json({ ok: 1 });
   }
   if (req.method === 'POST' && p === 'ajustes') {
@@ -866,7 +922,7 @@ export default {
       }
       await preparar(env);
       if (p === '/api/estado' && m === 'GET') { const aj = await ajustes(env);
-        return json({ registro: aj.registro === '1', google: env.GOOGLE_CLIENT_ID || '', robot: robotActivo(env) ? env.TURNSTILE_SITE : '' }); }
+        return json({ registro: aj.registro === '1', google: env.GOOGLE_CLIENT_ID || '', robot: robotActivo(env) ? env.TURNSTILE_SITE : '', invitado: parseInt(aj.invitado_dia, 10) || 0 }); }
       if (p === '/api/google' && m === 'POST') return await conGoogle(env, req);
       if (p === '/api/visita' && m === 'POST') return await contarVisita(env, req);
       if (p === '/api/prueba/limpiar' && env.PRUEBAS === '1') { await env.DB.prepare('DELETE FROM intentos').run(); return json({ ok: 1 }); }   // solo pruebas locales
@@ -876,7 +932,9 @@ export default {
       if (p === '/api/admin/entrar' && m === 'POST') return await adminEntrar(env, req);
       if (p === '/api/admin/salir' && m === 'POST') return await adminSalir(env, req);
       if (p.startsWith('/api/admin/')) { if (!(await esAdmin(env, req))) return json({ error: 'sin permiso' }, 401); return await adminApi(env, req, url); }
-      const u = await quienEs(env, req);
+      let u = await quienEs(env, req);
+      // v106: sin cuenta también se puede probar a Mía (unas pocas respuestas del cerebro al día) y denunciar una respuesta
+      if (!u && m === 'POST' && (p === '/api/pensar' || p === '/api/denuncia')) u = await invitado(env, req);
       if (!u) return json({ error: 'sin sesión' }, 401);
       if (p === '/api/yo' && m === 'GET') { const aj = await ajustes(env), us = await env.DB.prepare('SELECT n FROM uso WHERE uid = ? AND dia = ?').bind(u.id, hoy()).first();
         const tope = parseInt(u.plan === 'plus' ? aj.plus_dia : aj.prueba_dia, 10) || 0;
@@ -888,6 +946,8 @@ export default {
       if (p === '/api/web/leer' && m === 'GET') return await webLeer(env, url, u);
       if (p === '/api/sync' && m === 'POST') return await subir(env, req, u);
       if (p === '/api/pensar' && m === 'POST') return await pensar(env, req, u);
+      if (p === '/api/denuncia' && m === 'POST') return await denunciar(env, req, u);
+      if (u.plan === 'invitado') return json({ error: 'sin sesión' }, 401);
       if (p === '/api/oir' && m === 'POST') return await oir(env, req, u, url);
       if (p === '/api/borrar-memoria' && m === 'POST') return await borrarMemoria(env, u);
       if (p === '/api/borrar-cuenta' && m === 'POST') return await borrarCuenta(env, req, u);
