@@ -17,7 +17,7 @@
   function S(el, o) { for (var k in o) el.style[k] = o[k]; return el; }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} }
   function hoyL() { return new Date().toISOString().slice(0, 10); }
-  function tarjeta(o) {   // o: {id, titulo, texto, botones:[{t, href|fn, pri}], casilla, legal, alCerrar}
+  function tarjeta(o) {   // o: {id, titulo, texto, botones:[{t, href|fn, pri}], google, legal, alCerrar}
     if (document.getElementById(o.id) || document.querySelector('.mia-aviso')) return null;
     var v = document.createElement('div'); v.id = o.id; v.className = 'mia-aviso'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true');
     S(v, { position: 'fixed', left: '0', right: '0', top: '0', bottom: '0', zIndex: '60', background: 'rgba(5,6,10,.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', fontFamily: 'system-ui,-apple-system,"Segoe UI",sans-serif' });
@@ -31,6 +31,9 @@
     c.appendChild(S(document.createElement('div'), { fontSize: '22px', fontWeight: '700', letterSpacing: '.12em', textIndent: '.12em', marginBottom: '10px' })).textContent = 'M.I.A';
     var h = S(document.createElement('b'), { display: 'block', fontSize: '17px', marginBottom: '6px' }); h.className = 't'; h.textContent = o.titulo; c.appendChild(h);
     var p = S(document.createElement('p'), { margin: '0 0 14px', color: '#c9cfdc' }); p.textContent = o.texto; c.appendChild(p);
+    // v130: «Continuar con Google» directamente en el aviso (si Google está activado); al volver, la página de entrar termina el trabajo
+    var g = null;
+    if (o.google && window.ACCESO) { g = S(document.createElement('div'), { display: 'flex', justifyContent: 'center', minHeight: '44px', margin: '0 0 4px' }); g.className = 'gbtn'; c.appendChild(g); }
     function cerrar() { v.remove(); if (o.alCerrar) o.alCerrar(); }
     (o.botones || []).forEach(function (b) {
       var e = document.createElement(b.href ? 'a' : 'button'); e.textContent = b.t; e.className = b.clase || '';
@@ -44,23 +47,25 @@
       sm.innerHTML = 'Mía es una IA; su voz es sintética (mínimo 14 años). Al usarla aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a>, la <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> y las <a href="cookies.html" target="_blank" rel="noopener">Cookies</a>.';
       Array.prototype.forEach.call(sm.querySelectorAll('a'), function (a) { a.style.color = '#9db4ff'; }); c.appendChild(sm); }
     v.addEventListener('click', function (e) { if (e.target === v) cerrar(); }); x.onclick = cerrar;
-    document.body.appendChild(v); return v;
+    document.body.appendChild(v);
+    if (g) ACCESO.botonGoogle(g, 'entrar', 'continue_with', '').then(function (si) { if (!si) g.remove(); });
+    return v;
   }
   function bienvenida() {
     try { if (sessionStorage.getItem('mia_inv_visto')) return; sessionStorage.setItem('mia_inv_visto', '1'); } catch (e) {}
     var c = window.CUENTA && CUENTA.cerebro(), n = (c && c.tope) || 10;
     tarjeta({ id: 'invbar', titulo: 'Estás probando a Mía sin cuenta', legal: 1,
       texto: 'Puedes hablar con ella ya: tienes ' + n + ' respuestas avanzadas al día. Tu memoria se guarda solo en este aparato; lo que Mía no sabe contestar sola se pregunta a su cerebro en la nube. Con una cuenta, Mía te recuerda en todos tus aparatos.',
-      botones: [{ t: 'Crear cuenta', href: 'entrar.html#crear', pri: 1 }, { t: 'Entrar', href: 'entrar.html', sec: 1 }, { t: 'Seguir sin cuenta', clase: 'seguir' }] });
+      google: 1, botones: [{ t: 'Crear cuenta con tu correo', href: 'entrar.html#crear', pri: 1 }, { t: 'Entrar', href: 'entrar.html', sec: 1 }, { t: 'Seguir sin cuenta', clase: 'seguir' }] });
   }
   function plusAvisar(b) { try { MEM.set('plus_aviso', new Date().toISOString()); } catch (e) {} if (b) b.textContent = '✓ Te avisaremos'; }
   function alCupo(d) {
     if (!d || !d.tope) return;
     if (d.usadas >= d.tope) {
       var ka = 'mia_aviso_agotado_' + (d.invitado ? 'inv' : 'cuenta'); if (ls(ka) === hoyL()) return; ls(ka, hoyL());
-      if (d.invitado) tarjeta({ id: 'aviso-agotado', titulo: 'Has usado tus ' + d.tope + ' respuestas avanzadas de hoy',
+      if (d.invitado) tarjeta({ id: 'aviso-agotado', legal: 1, titulo: 'Has usado tus ' + d.tope + ' respuestas avanzadas de hoy',
         texto: 'Crea tu cuenta gratis y sigue hoy mismo con 10 más cada día. Mientras, Mía sigue contigo con sus respuestas básicas.',
-        botones: [{ t: 'Crear cuenta', href: 'entrar.html#crear', pri: 1 }, { t: 'Entrar', href: 'entrar.html', sec: 1 }, { t: 'Seguir hablando', clase: 'seguir' }] });
+        google: 1, botones: [{ t: 'Crear cuenta con tu correo', href: 'entrar.html#crear', pri: 1 }, { t: 'Entrar', href: 'entrar.html', sec: 1 }, { t: 'Seguir hablando', clase: 'seguir' }] });
       else tarjeta({ id: 'aviso-plus', titulo: 'Más potencia con Mía Plus',
         texto: 'Has usado tus ' + d.tope + ' respuestas avanzadas de hoy. Mía sigue contigo con sus respuestas básicas y mañana a la 01:00 vuelven. Con Mía Plus tendrás 150 al día. Está a punto de salir.',
         botones: [{ t: MEM.get('plus_aviso', null) ? '✓ Te avisaremos' : 'Avisarme cuando salga', pri: 1, fn: plusAvisar, queda: 1, clase: 'avisar' }, { t: 'Ver Mía Plus', href: 'ajustes.html#plus', sec: 1 }, { t: 'Seguir hablando', clase: 'seguir' }] });
@@ -68,9 +73,9 @@
     }
     if (d.invitado && d.usadas >= 5 && !ls('mia_aviso5_no') && ls('mia_aviso5') !== hoyL()) {
       ls('mia_aviso5', hoyL());
-      tarjeta({ id: 'aviso-cuenta', titulo: 'Te quedan ' + (d.tope - d.usadas) + ' respuestas avanzadas hoy',
+      tarjeta({ id: 'aviso-cuenta', legal: 1, titulo: 'Te quedan ' + (d.tope - d.usadas) + ' respuestas avanzadas hoy',
         texto: 'Con una cuenta gratis tienes 10 más cada día y Mía te recuerda en todos tus aparatos.',
-        botones: [{ t: 'Crear cuenta', href: 'entrar.html#crear', pri: 1 }, { t: 'Ahora no', sec: 1, clase: 'ahora' }, { t: 'No volver a mostrar', clase: 'nomas', fn: function () { ls('mia_aviso5_no', '1'); } }] });
+        google: 1, botones: [{ t: 'Crear cuenta con tu correo', href: 'entrar.html#crear', pri: 1 }, { t: 'Ahora no', sec: 1, clase: 'ahora' }, { t: 'No volver a mostrar', clase: 'nomas', fn: function () { ls('mia_aviso5_no', '1'); } }] });
     }
   }
   window.addEventListener('mia-cupo', function (e) { setTimeout(function () { alCupo(e.detail); }, 1200); });   // después de que Mía empiece a contestar

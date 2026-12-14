@@ -46,10 +46,13 @@
   if (V && V.error) $('msg').textContent = V.error;
   else if (V && V.accion === 'recuperar') { CRED = V.cred; recuperar(true); }
   else if (V) {
-    $('msg').className = 'ok'; $('msg').textContent = 'Entrando con Google…';
-    CUENTA.google(V.cred, { acepto: true }).then(irA, function (e) {
+    // v130: pantalla propia de «Entrando…» (antes salía el mismo panel con una frase y parecía que había que volver a pulsar)
+    $('principal').classList.add('oculto'); $('entrando').classList.remove('oculto');
+    CUENTA.google(V.cred, { acepto: true }).then(irA).catch(function (e) {
+      $('entrando').classList.add('oculto');
       if (e.datos && e.datos.unir) { $('msg').textContent = ''; return unir(V.cred, e.message); }
-      $('msg').className = ''; $('msg').textContent = e.message || 'No se ha podido entrar con Google.'; });
+      $('principal').classList.remove('oculto');
+      $('msg').className = ''; $('msg').textContent = e.message || 'No se ha podido entrar con Google. Vuelve a probar.'; });
   }
   $('olvido').onclick = function () { recuperar(true); }; $('volver').onclick = function () { recuperar(false); };
   $('tEntrar').onclick = function () { modo(false); }; $('tCrear').onclick = function () { modo(true); };

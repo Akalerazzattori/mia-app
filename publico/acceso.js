@@ -39,14 +39,14 @@ var ACCESO = (function () {
     });
   }
   // pinta el botón de Google en «div». «accion» dice qué hacer al volver de Google (la página llama a vuelta()).
-  function botonGoogle(div, accion, texto) {
+  function botonGoogle(div, accion, texto, pag) {   // «pag»: página que abre el carné al volver ('' = la de entrar)
     return estado().then(function (e) {
       if (!e.google) return false;
       return iniciarGoogle(e.google).then(function () {
         div.innerHTML = '';
         google.accounts.id.renderButton(div, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill', text: texto || 'continue_with',
           logo_alignment: 'center', locale: lang(), width: Math.min(360, Math.max(220, div.clientWidth || 320)),
-          click_listener: function () { sessionStorage.setItem('mia_g_accion', accion); sessionStorage.setItem('mia_g_pag', location.pathname); } });
+          click_listener: function () { sessionStorage.setItem('mia_g_accion', accion); sessionStorage.setItem('mia_g_pag', typeof pag === 'string' ? pag : location.pathname); } });
         return true;
       });
     }).catch(function () { return false; });
