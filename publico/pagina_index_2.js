@@ -61,6 +61,11 @@ function puenteMaui(){
  if(MAUI_E!==emo){MAUI_E=emo;MAUI.emo(emo)}
  MAUI.habla(talking);if(talking)MAUI.nivel(ta);
  var oye=active&&awake&&!speaking;MAUI.escucha(oye);MAUI.nivelOido(oye?Math.min(1,level*3):0)}
+/* v111: lo que Mía puede hacer con su cuerpo cuando lleva a Maui. Lo usa la conversación (Mini Pony y cerebros):
+   MIA_CUERPO.haz('salta',3) · 'vuelta' · 'saluda' · 'baila' · 'presume' · 'algo' (algo divertido al azar) · 'izquierda' · 'derecha' · 'espalda' · 'brazos' · 'desaparece' · 'aparece'.
+   Devuelve false si no lleva a Maui (con la cara de siempre no tiene cuerpo: que lo diga con gracia). */
+window.MIA_CUERPO={apariencia:function(){return apariencia()},tiene:function(){return !!MAUI},
+ haz:function(n,v){return MAUI?!!MAUI.accion(n,v):false},acciones:function(){return MAUI_C?MAUI_C.acciones():{}}};
 window.addEventListener('storage',function(e){if(e.key==='mia_apariencia')aplicaApariencia()});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')aplicaApariencia()});
 var last=performance.now(),T=0;
@@ -174,6 +179,7 @@ function fichaEstado(){var ua=navigator.userAgent,v=null;try{v=mejorVoz($('lang'
   idioma:LG(),voz:vozTxt()||(v?v.name+' (voz del aparato)':'la del sistema (no consta cuál)'),
   voces_de_mia:vocesTxt(),
   apariencia:apariencia()==='maui'?'Maui (robot mascota de cerámica, madera y piedra turquesa)':'la de siempre (ojos de luz)',
+  cuerpo:apariencia()==='maui'?'lleva a Maui: puede saltar, dar vueltas, saludar, bailar, presumir, girarse, enseñar la espalda, levantar los brazos, desaparecer y volver; y la persona puede tocarla (saltito), girarla arrastrando y moverle los brazos':'con la cara de siempre no tiene cuerpo: solo ojos y emociones',
   donde_se_cambia:'Ajustes ▸ Personalización (voz, idioma, apariencia, modo privado, sin memoria); cuenta y cerebros propios en Ajustes y Conexiones',
   sin_memoria:!!PRIV.sin_memoria,
   volumen:'no consta (el navegador no deja leer el volumen del aparato)',

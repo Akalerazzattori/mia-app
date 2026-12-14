@@ -75,7 +75,8 @@ var EMO={
  cantando:   E({son:1,dy:-4},null,{bot:4,botf:2.6,extra:'notas',bi:'contenta',anim:'baila'}),
  reojo:      E({ab:.7,dx:34,pa:.4},null,{yaw:30}),
  saludando:  E({son:1,dy:-4},null,{bi:'reposo',bd:'saludo',anim:'saluda'}),
- girando:    E({son:1,dy:-4},null,{bi:'alegria',anim:'gira'})
+ girando:    E({son:1,dy:-4},null,{bi:'alegria',anim:'gira'}),
+ bailando:   E({son:1,dy:-4},null,{bot:4,botf:2.6,bi:'contenta',anim:'baila'})
 };
 var NOMBRES=Object.keys(EMO);
 
@@ -95,8 +96,31 @@ function vozSimulada(dt){sim.t+=dt;if(sim.pausa>0){sim.pausa-=dt;return 0}
  if(sim.t>sim.dur){sim.t=0;sim.dur=.13+Math.random()*.12;sim.pk=.55+Math.random()*.45;if(Math.random()<.18)sim.pausa=.12+Math.random()*.25}
  return sim.pk*Math.sin(Math.PI*sim.t/sim.dur)}
 
+/* ---------- acciones que se le pueden pedir (CARA.accion): duran un rato y luego vuelve a su emoción ---------- */
+var ACC=null;
+var ACCIONES={
+ salta:  {txt:'da saltitos (veces: cuántos)',emo:'contenta',d:function(v){return .95*v+.2},f:function(a){if(TOQ.salY>=0&&!TOQ.salV&&a.hechos<a.v){a.hechos++;TOQ.salV=-1.25;TOQ.feliz=1;chispitas(6);avisa('salto')}}},
+ vuelta: {txt:'da vueltas sobre sí misma (veces: cuántas)',emo:'girando',d:function(v){return 1.2*v+.15}},
+ saluda: {txt:'saluda con el brazo',emo:'saludando',d:function(){return 2.6}},
+ baila:  {txt:'baila un poco, con saltitos',emo:'bailando',d:function(v){return 5*v},f:function(a){if(TOQ.salY>=0&&!TOQ.salV&&(a.t%1.3)<.05){TOQ.salV=-.85;chispitas(3)}}},
+ izquierda:{txt:'se gira hacia su izquierda',emo:null,d:function(){return 2.6},yaw:-60},
+ derecha:{txt:'se gira hacia su derecha',emo:null,d:function(){return 2.6},yaw:60},
+ espalda:{txt:'se da la vuelta y enseña la espalda',emo:null,d:function(){return 4.6},yaw:180},
+ brazos: {txt:'levanta los brazos',emo:'contenta',d:function(){return 2.6},brazos:1},
+ presume:{txt:'presume: da una vuelta, levanta los brazos y salta (para cuando le dicen algo bonito)',emo:'contenta',d:function(){return 3.4},f:function(a){if(a.t<1.2)a.y=a.t/1.2*360;else a.y=0;if(a.t>1.5&&!a.hechos){a.hechos=1;TOQ.salV=-1.25;TOQ.feliz=1.2;chispitas(10);avisa('salto')}},brazos:1,giro:1},
+ algo:   {txt:'hace algo divertido al azar (para «haz algo», «haz algo divertido»)',d:function(){return 0}},
+ desaparece:{txt:'se va girando (y vuelve sola al rato si no se le dice nada)',d:function(){return 0}},
+ aparece:{txt:'vuelve a aparecer girando',d:function(){return 0}}
+};
+function accion(n,v){var A=ACCIONES[n];if(!A)return false;v=Math.max(1,Math.min(5,v|0||1));
+ if(n==='desaparece'){CARA.salida();clearTimeout(accion.vuelve);accion.vuelve=setTimeout(function(){if(visible<.01)CARA.entrada()},6000);return true}
+ if(n==='algo'){var ops=['baila','presume','vuelta','salta','saluda','espalda'];var o2;do{o2=ops[Math.random()*ops.length|0]}while(o2===accion.ult&&ops.length>1);accion.ult=o2;return accion(o2,o2==='salta'||o2==='vuelta'?2:1)}
+ if(n==='aparece'){clearTimeout(accion.vuelve);if(visible<.99||INTRO)CARA.entrada();return true}
+ if(INTRO)return false;
+ var prev=ACC?ACC.prev:emo;ACC={n:n,A:A,t:0,d:A.d(v),v:v,hechos:0,prev:prev};if(A.emo)emo=A.emo;marca();if(A.f)A.f(ACC);return true}
 function paso(dt){
- T+=dt;var o=EMO[emo];if(hablar&&emo==='reposo')o=EMO.hablando;
+ T+=dt;
+ if(ACC){ACC.t+=dt;if(ACC.A.f)ACC.A.f(ACC);if(ACC.t>=ACC.d&&!(TOQ.salY<0)){emo=ACC.prev;ACC=null;marca()}}var o=EMO[emo];if(hablar&&emo==='reposo')o=EMO.hablando;
  if(TOQ.feliz>0&&emo==='reposo'&&!hablar)o=EMO.contenta;
  var k=ease(dt,9),kc=ease(dt,5),kp=ease(dt,4.5);
  ['L','R'].forEach(function(s){for(var p in o[s])cur[s][p]=L(cur[s][p],o[s][p],k)});
@@ -126,11 +150,14 @@ function paso(dt){
   if(gp<1){var e3=gp*gp*(3-2*gp),y3=e3*360;if(gp>.48&&!giroFlash){giroFlash=1;destello()}if(gp<.48)giroFlash=0;cur.yaw=y3;yaw=y3}
   else{yaw=0;cur.yaw=envolver(cur.yaw)}}
  else giroT=0;
+ if(ACC&&ACC.A.giro&&ACC.y){yaw=ACC.y;cur.yaw=ACC.y}
+ if(ACC&&ACC.A.yaw){var ay2=ACC.A.yaw,fin=Math.min(1,(ACC.d-ACC.t)/.8);yaw=ay2===180?(ACC.t<.2?0:180*fin):ay2*fin}
  /* ---- lo que hace el usuario con el dedo (solo en reposo) ---- */
  var libre=puedeTocar();
  if(TOQ.drag&&TOQ.drag.tipo==='cuerpo'){yaw=TOQ.yaw;tilt+=TOQ.tilt}else{TOQ.yaw=L(TOQ.yaw,0,ease(dt,4));TOQ.tilt=L(TOQ.tilt,0,ease(dt,4));yaw+=TOQ.yaw;tilt+=TOQ.tilt}
  if(TOQ.salV||TOQ.salY<0){TOQ.salV+=6.5*dt;TOQ.salY+=TOQ.salV*dt;if(TOQ.salY>=0&&TOQ.salV>0){TOQ.salY=0;TOQ.aplast=Math.min(.12,TOQ.salV*.08);TOQ.salV=0;chispitas(6)}}
  TOQ.aplast=L(TOQ.aplast,0,ease(dt,9));TOQ.feliz=Math.max(0,TOQ.feliz-dt);
+ if(ACC&&ACC.A.brazos){bi=BR.alegria.slice();bd=BR.alegria.slice()}
  if(TOQ.salY<0){var ks=Math.min(1,-TOQ.salY*6);bi=mezB(bi,BR.alegria,ks);bd=mezB(bd,BR.alegria,ks)}
  ['L','R'].forEach(function(sd){var ov=TOQ.brazo[sd];var B=sd==='L'?bi:bd;
   if(ov){B[2]=ov.a;B[0]=Math.max(.3,Math.min(.6,B[0]+ov.dx));B[1]=Math.max(-.25,Math.min(.4,B[1]+ov.dy));B[4]=.25}
@@ -157,7 +184,9 @@ function paso(dt){
 function mezB(a,b,t){return[L(a[0],b[0],t),L(a[1],b[1],t),L(a[2],b[2],t),L(a[3],b[3],t),L(a[4],b[4],t)]}
 
 /* ---------- dibujo ---------- */
-function rgba(c,a){return 'rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+a+')'}
+/* alfa siempre válida: en Safari un NaN o un 1e-7 dentro de rgba() rompe el dibujo (SyntaxError) */
+function A(x){x=+x;return isFinite(x)?Math.max(0,Math.min(1,x)).toFixed(3):'0'}
+function rgba(c,a){return 'rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+A(a)+')'}
 function claro(c,t){return[L(c[0],255,t),L(c[1],255,t),L(c[2],255,t)]}
 function rr(c,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 function suave(c,P){var n=P.length;c.beginPath();c.moveTo(P[0][0],P[0][1]);for(var j=1;j<n-1;j++){c.quadraticCurveTo(P[j][0],P[j][1],(P[j][0]+P[j+1][0])/2,(P[j][1]+P[j+1][1])/2)}c.lineTo(P[n-1][0],P[n-1][1])}
@@ -179,7 +208,7 @@ function ojo(c,s,cx,cy,U,sx){
   if(Math.abs(o.pa)>.01){c.beginPath();var cut=o.pa*oh*.9,inner=-sg;var yl=-hh/2+(inner<0?cut:-cut*.7),yr=-hh/2+(inner>0?cut:-cut*.7);
    c.moveTo(-ow,yl);c.lineTo(ow,yr);c.lineTo(ow,oh);c.lineTo(-ow,oh);c.closePath();c.clip()}
   rr(c,-ow/2,-hh/2,ow,hh,ow/2);c.fill();
-  if(ab>.5){c.fillStyle='rgba(255,255,255,'+(.35*(ab-.5)*2)+')';rr(c,-ow*.22,-hh*.36,ow*.2,hh*.18,ow*.1);c.fill()}
+  if(ab>.5){c.fillStyle='rgba(255,255,255,'+A(.35*(ab-.5)*2)+')';rr(c,-ow*.22,-hh*.36,ow*.2,hh*.18,ow*.1);c.fill()}
   c.restore()}
  c.lineWidth=U*.07*es;
  if(o.son>.02){c.globalAlpha=o.son;c.save();c.scale(sx,1);var rw=ow/sx*1.15,yy=oh*.2;
@@ -191,10 +220,10 @@ function ojo(c,s,cx,cy,U,sx){
  c.globalAlpha=1;c.globalCompositeOperation='source-atop';
  var px=-ow*.12+Math.sin(T*.7+sg)*ow*.08,py=-oh*.12*Math.max(ab,.4)+Math.cos(T*.53+sg)*oh*.04,rr3=Math.max(ow*.9,oh*Math.max(ab,.35)*.62);
  var dg=c.createRadialGradient(px,py,0,0,0,rr3*1.05);
- dg.addColorStop(0,'rgba(255,255,255,'+(.6*a)+')');dg.addColorStop(.25,rgba(claro(COL,.5),.3*a));dg.addColorStop(.5,rgba(COL,0));dg.addColorStop(.85,'rgba('+COL.map(function(q){return q*.3|0}).join()+','+(.45*a)+')');dg.addColorStop(1,'rgba('+COL.map(function(q){return q*.2|0}).join()+','+(.75*a)+')');
+ dg.addColorStop(0,'rgba(255,255,255,'+A(.6*a)+')');dg.addColorStop(.25,rgba(claro(COL,.5),.3*a));dg.addColorStop(.5,rgba(COL,0));dg.addColorStop(.85,'rgba('+COL.map(function(q){return q*.3|0}).join()+','+A(.45*a)+')');dg.addColorStop(1,'rgba('+COL.map(function(q){return q*.2|0}).join()+','+A(.75*a)+')');
  c.fillStyle=dg;c.fillRect(-ow*1.4,-oh*.9,ow*2.8,oh*1.8);
  /* chispita de reflejo que respira */
- var cs=(.5+.5*Math.sin(T*1.7+sg*1.3))*.22*a*Math.min(1,ab*1.5);c.fillStyle='rgba(255,255,255,'+cs+')';c.beginPath();c.arc(ow*.18,oh*.16*ab,ow*.07,0,6.29);c.fill();
+ var cs=(.5+.5*Math.sin(T*1.7+sg*1.3))*.22*a*Math.min(1,ab*1.5);c.fillStyle='rgba(255,255,255,'+A(cs)+')';c.beginPath();c.arc(ow*.18,oh*.16*ab,ow*.07,0,6.29);c.fill();
  c.globalCompositeOperation='source-over';
  c.restore();c.globalAlpha=1;
 }
@@ -259,9 +288,9 @@ function componer(idx,esp,sc,yawAbs,slot){
   vq.fillStyle=rg2;vq.fillRect(-v[2],-v[2],v[2]*2,v[2]*2);vq.restore();
   var fr=Math.max(0,1-yawAbs/25);
   if(brillo2<1&&fr>0){var bx2=v[0]-v[2]*.3+brillo2*v[2]*1.6,ang=v[3]*.9;
-   var dg=vq.createLinearGradient(bx2-v[2]*.08,0,bx2+v[2]*.08,0);dg.addColorStop(0,'rgba(255,255,255,0)');dg.addColorStop(.45,'rgba(255,255,255,'+(.3*fr)+')');dg.addColorStop(.55,'rgba(255,255,255,'+(.3*fr)+')');dg.addColorStop(1,'rgba(255,255,255,0)');
+   var dg=vq.createLinearGradient(bx2-v[2]*.08,0,bx2+v[2]*.08,0);dg.addColorStop(0,'rgba(255,255,255,0)');dg.addColorStop(.45,'rgba(255,255,255,'+A(.3*fr)+')');dg.addColorStop(.55,'rgba(255,255,255,'+A(.3*fr)+')');dg.addColorStop(1,'rgba(255,255,255,0)');
    vq.save();vq.translate(bx2,v[1]+v[3]/2);vq.transform(1,0,-.45,1,0,0);vq.translate(-bx2,-(v[1]+v[3]/2));vq.fillStyle=dg;vq.fillRect(bx2-v[2]*.1,v[1],v[2]*.2,v[3]);
-   var dg2=vq.createLinearGradient(bx2+v[2]*.1,0,bx2+v[2]*.16,0);dg2.addColorStop(0,'rgba(255,255,255,0)');dg2.addColorStop(.5,'rgba(255,255,255,'+(.15*fr)+')');dg2.addColorStop(1,'rgba(255,255,255,0)');
+   var dg2=vq.createLinearGradient(bx2+v[2]*.1,0,bx2+v[2]*.16,0);dg2.addColorStop(0,'rgba(255,255,255,0)');dg2.addColorStop(.5,'rgba(255,255,255,'+A(.15*fr)+')');dg2.addColorStop(1,'rgba(255,255,255,0)');
    vq.fillStyle=dg2;vq.fillRect(bx2+v[2]*.1,v[1],v[2]*.06,v[3]);vq.restore()}
   vq.globalAlpha=1;vq.globalCompositeOperation='destination-in';vq.drawImage(F.visor,0,0);c.drawImage(V,0,0);
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=.10*cur.brillo+.05*env;c.drawImage(tinta(F.visor,COL,1,TMP),0,0);c.restore();
@@ -352,6 +381,7 @@ function chispas(cx,cy,Hd,delante){
 function dibuja(){
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);if(!listo)return;
  var Hd=Math.min(H*.56,W*.58)*DPR,sc=Hd/CH;   /* cabe a lo alto y a lo ancho (con los brazos abiertos) */
+ if(!(Hd>8))return;   /* lienzo aún sin tamaño (oculto o cargando): no se pinta */
  var lev=Math.sin(T*1.3)*Hd*.022*cur.flota,base=H*DPR*.5+Hd*.57;
  var cx=W*DPR/2,ay=base-Hd*.06+lev+subida*Hd+TOQ.salY*Hd;GEO.Hd=Hd;GEO.cx=cx;GEO.cy=ay-Hd*.5;GEO.sc=sc;
  /* sombra y anillos de levitación */
@@ -359,7 +389,7 @@ function dibuja(){
  var alt=Math.max(0,Math.min(1,.5-(lev+TOQ.salY*Hd+subida*Hd)/(Hd*.06)));   /* 0 abajo · 1 arriba */
  var ks=1.08-.22*alt-.5*Math.min(1,-TOQ.salY*2.5);ks=Math.max(.4,ks);
  g.save();g.translate(cx,base+Hd*.1);g.scale(Hd*.3*ks,Hd*.055*ks);
- var sh=g.createRadialGradient(0,0,0,0,0,1);sh.addColorStop(0,'rgba(0,0,0,'+(.55-.2*alt)*Math.min(1,ks+.1)+')');sh.addColorStop(.6,'rgba(0,0,0,'+(.22-.08*alt)+')');sh.addColorStop(1,'rgba(0,0,0,0)');
+ var sh=g.createRadialGradient(0,0,0,0,0,1);sh.addColorStop(0,'rgba(0,0,0,'+A((.55-.2*alt)*Math.min(1,ks+.1))+')');sh.addColorStop(.6,'rgba(0,0,0,'+A(.22-.08*alt)+')');sh.addColorStop(1,'rgba(0,0,0,0)');
  g.fillStyle=sh;g.fillRect(-1.2,-1.2,2.4,2.4);g.restore();
  g.save();g.globalCompositeOperation='lighter';
  for(var r=0;r<3;r++){var ph=((T*(.45+aro*.9)+r/3)%1);g.shadowColor=rgba(COL,.8);g.shadowBlur=6*DPR;g.strokeStyle=rgba(COL,(1-ph)*(1-ph)*Math.min(1,ph*4)*(.24*cur.flota*Math.max(visible,.3)+aro*.6));g.lineWidth=(1.3+aro*2)*DPR;
@@ -411,13 +441,16 @@ function extras(cx,cy,Hd){
  g.restore();
 }
 
-var DT=0;function bucle(ahora){if(PAUSA){ult=ahora;requestAnimationFrame(bucle);return}var dt=Math.min(.05,(ahora-ult)/1000);ult=ahora;DT=dt;paso(dt);dibuja();requestAnimationFrame(bucle)}
+var DT=0,FALLOS=0;function bucle(ahora){requestAnimationFrame(bucle);if(PAUSA){ult=ahora;return}var dt=Math.min(.05,(ahora-ult)/1000);ult=ahora;DT=dt;
+ try{paso(dt);dibuja()}catch(e){if(++FALLOS<4)try{console.warn('Maui:',e)}catch(e2){}}}   /* un fallo de un fotograma no para la animación (se avisa una vez) */
 requestAnimationFrame(bucle);
 
 var PAUSA=false;
 function marca(){if(OP.cambia)try{OP.cambia({emo:emo,hablar:hablar})}catch(e){}}
 var CARA={
- emo:function(n){if(EMO[n])emo=n;marca()},
+ emo:function(n){if(!EMO[n])return;if(ACC)ACC.prev=n;else emo=n;marca()},
+ accion:accion,
+ acciones:function(){var o={};for(var k in ACCIONES)o[k]=ACCIONES[k].txt;return o},
  habla:function(b){hablar=!!b;if(!b)nivExt=-1;marca()},
  nivel:function(x){nivExt=Math.max(0,Math.min(1,x))},
  escucha:function(b){escuchar=!!b},
