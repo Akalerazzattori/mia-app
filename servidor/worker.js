@@ -79,7 +79,25 @@ function galletas(req) { const o = {}; (req.headers.get('Cookie') || '').split(/
 function galleta(nombre, valor, seg, estricta) {
   return `${nombre}=${valor}; Path=/; Secure; HttpOnly; SameSite=${estricta ? 'Strict' : 'Lax'}; Max-Age=${seg}`;
 }
-const ipDe = (req) => req.headers.get('CF-Connecting-IP') || 'x';
+const ipDe = (req) => req.headers.get('X-Mia-IP-Ok') || req.headers.get('CF-Connecting-IP') || 'x';   // X-Mia-IP-Ok solo la pone delPortero() tras comprobar la contraseña
+
+/* Portero (v114): la gente puede entrar por un portero fuera de Cloudflare (Render) para esquivar los cortes de LaLiga.
+   El portero trae la contraseña PORTERO_SECRETO, la dirección pública (X-Mia-Host, que debe estar en PORTERO_HOSTS) y la IP real.
+   Si todo cuadra, la petición se trata como si llegara a esa dirección pública: cookies, «origen» y redirecciones funcionan igual.
+   Si no cuadra (o alguien se inventa las cabeceras), se quitan y la petición sigue como siempre. */
+const CAB_PORTERO = ['X-Mia-Portero', 'X-Mia-Host', 'X-Mia-IP', 'X-Mia-IP-Ok'];
+async function delPortero(req, env) {
+  if (!CAB_PORTERO.some((k) => req.headers.has(k))) return req;
+  const h = new Headers(req.headers), venia = h.get('X-Mia-Portero') || '', host = (h.get('X-Mia-Host') || '').toLowerCase(), ip = h.get('X-Mia-IP') || '';
+  CAB_PORTERO.forEach((k) => h.delete(k));
+  const lista = String(env.PORTERO_HOSTS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
+  const u = new URL(req.url);
+  if (env.PORTERO_SECRETO && venia && lista.includes(host) && /^[a-z0-9.-]{3,253}$/.test(host) && await iguales(venia, env.PORTERO_SECRETO)) {
+    u.protocol = 'https:'; u.host = host;
+    if (/^[0-9a-f.:]{3,45}$/i.test(ip)) h.set('X-Mia-IP-Ok', ip);
+  }
+  return new Request(u.toString(), { method: req.method, headers: h, body: req.method === 'GET' || req.method === 'HEAD' ? null : req.body, redirect: 'manual', duplex: 'half' });
+}
 async function leerJSON(req, max = 2_500_000) {
   const t = await req.text();
   if (t.length > max) throw Object.assign(new Error('demasiado grande'), { st: 413 });
@@ -922,6 +940,7 @@ async function contarVisita(env, req) {
 /* ---------- entrada ---------- */
 export default {
   async fetch(req, env) {
+    req = await delPortero(req, env);
     const url = new URL(req.url), p = url.pathname, m = req.method;
     try {
       if (p === '/creador' || p === '/creador/') return Response.redirect(url.origin + '/admin', 302);

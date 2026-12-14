@@ -1,0 +1,17 @@
+# Portero de M.I.A. en Render (gratis). Las claves NO van aquí: PORTERO_SECRETO y PORTERO_HOSTS se ponen en el panel de Render.
+services:
+  - type: web
+    name: mia-portero
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: "true"
+    startCommand: node portero/portero.mjs
+    healthCheckPath: /__portero
+    envVars:
+      - key: DESTINO
+        value: https://mia-app.akale-razzattori.workers.dev
+      - key: PORTERO_SECRETO
+        sync: false
+      - key: PORTERO_HOSTS
+        sync: false
