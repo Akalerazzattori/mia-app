@@ -84,6 +84,8 @@ html{background:#050305}
 #habla[data-st=mantiene]{transform:scale(1.18);background:radial-gradient(circle,#27707f 0,#123640 75%);box-shadow:0 0 calc(30px + var(--lv,0)*50px) rgba(94,235,255,.7)}
 #habla[data-st=bloqueado]{background:radial-gradient(circle,#5a2340 0,#2a1020 75%);border-color:#ff7ab8;color:#ff9cca;box-shadow:0 0 calc(22px + var(--lv,0)*40px) rgba(255,122,184,.5)}
 #habla[data-st=habla]{border-color:#ffd27a;color:#ffd27a;box-shadow:0 0 22px rgba(255,210,122,.4)}
+#habla[data-st=toca]{border-color:#ffd27a;color:#ffd27a;animation:toca 1.4s ease-in-out infinite}
+@keyframes toca{0%,100%{box-shadow:0 0 6px rgba(255,210,122,.3)}50%{box-shadow:0 0 26px rgba(255,210,122,.75)}}
 #habla[data-st=otro]{opacity:.55;border-style:dashed}
 #habla[data-st=off]{opacity:.5;border-color:#6a5560;color:#8a7580;background:#14101a;position:relative}
 #habla[data-st=off]::after{content:'';position:absolute;left:18%;right:18%;top:50%;height:3px;background:#ff7ab8;border-radius:2px;transform:rotate(-45deg)}
@@ -179,7 +181,7 @@ body.kbopen #app{padding-bottom:0}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v116</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
+ <div id="top"><span id="clock"></span><span id="ver">M.I.A. · v117</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube">⚡<i><u id="enef"></u></i><b id="enet">?</b></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes">⚙</button></span></div>
  <div id="stage">
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
   <defs><clipPath id="clipL"><rect id="ckL" x="-300" y="-100" width="600" height="600"/></clipPath><clipPath id="clipR"><rect id="ckR" x="-300" y="-100" width="600" height="600"/></clipPath></defs>

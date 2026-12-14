@@ -151,7 +151,7 @@ var DORMIR_MS=120000,SALUDO_PEND='',AUDIO_OK=false,PRIMER_TOQUE=0,SORDA=false,DE
 function textoEstado(){
  if(typeof LOCAL!=='undefined'&&LOCAL&&active&&!awake)return 'Escuchando en local · di «Oye, Mía»';
  if(!active)return L('Dormida · toca 🎤','Adormida · toca 🎤','Asleep · tap 🎤');
- if(SALUDO_PEND)return L('Toca la pantalla','Toca la pantalla','Tap the screen');
+ if(SALUDO_PEND)return L('Toca la pantalla para oírme','Toca la pantalla per sentir-me','Tap the screen to hear me');
  if(SORDA)return L('Escríbeme con ⌨','Escriu-me amb ⌨','Type to me with ⌨');
  return L('Te escucho','T\'escolto','Listening');
 }
@@ -1750,7 +1750,7 @@ if(REMOTO){try{$('aj').style.display='none'}catch(e){}}
 if(window.MIA_WEB&&!/[?&]emos=1/.test(location.search)){try{$('emosdet').style.display='none'}catch(e){}}   // probar emociones: solo para pruebas en casa, no para quien usa la app
 function empezarOido(){
  if(REMOTO){LOCAL=false;clearInterval(oidoT);hablarTrasActivar=false;DESPERTADAS++;diag(SORDA?L('En este aparato no puedo oírte: escríbeme con ⌨','En aquest aparell no et puc sentir: escriu-me amb ⌨','I can\'t hear you on this device: type to me'):L('Lista ✓','Llesta ✓','Ready ✓'),SORDA);despiertaLocal();
-  var sal=saludoTxt();if(!AUDIO_OK){SALUDO_PEND=sal;$('mia').textContent=sal;status(textoEstado())}else say(sal,'contenta',followUp);return}
+  var sal=saludoTxt();if(!AUDIO_OK){SALUDO_PEND=sal;$('mia').textContent=sal;status(textoEstado());probarSonidoSolo()}else say(sal,'contenta',followUp);return}
  fetch('/oido').then(function(r){return r.json()}).then(function(o){
   if(o.estado==='ok'){LOCAL=true;oidoN=o.n;status('Escuchando en local · di «Oye, Mía»');diag('Oído local ✓ (nada sale del ordenador hasta que dices «Oye, Mía»)');clearInterval(oidoT);oidoT=setInterval(mirarOido,350);if(hablarTrasActivar){hablarTrasActivar=false;despiertaLocal()}}
   else if(o.estado==='preparando'||o.estado==='reintentando'){status('Preparando el oído local…');diag((o.detalle||'')+' Espera un poco.');setTimeout(function(){if(active)empezarOido()},4000)}
@@ -1816,6 +1816,11 @@ function bucleEscena(){
   var primera=seqE<0;seqE=e.seq;aplicarEncendida(e);if(!(primera&&e.edad>60))espejo(e);bucleEscena()
  }).catch(function(){setTimeout(bucleEscena,2500)});
 }
+// v117: al entrar sin tocar nada, el navegador a veces ya deja sonar (Chrome con la app instalada o una web que usas mucho).
+// Se prueba con un silencio: si suena, Mía saluda en voz alta sin esperar al toque. Si no, sigue «Toca la pantalla».
+function probarSonidoSolo(){
+ try{var p=new Audio(SILENCIO).play();if(p&&p.then)p.then(function(){if(AUDIO_OK||!SALUDO_PEND)return;desbloquearAudio();saludarYa()}).catch(function(){})}catch(e){}
+}
 function desbloquearAudio(){
  AUDIO_OK=true;
  try{au.src=SILENCIO;var p=au.play();if(p&&p.catch)p.catch(function(){})}catch(e){}
@@ -1864,7 +1869,7 @@ $('stopb').onclick=stopSpeaking;
 // el primer toque en cualquier sitio desbloquea el sonido y el micro, y Mía dice su saludo
 document.addEventListener('click',function(){setTimeout(function(){PRIMER_TOQUE=0},0)},true);
 document.addEventListener('pointerdown',function(){if(!AUDIO_OK){desbloquearAudio();PRIMER_TOQUE=Date.now();setTimeout(function(){if(SALUDO_PEND){saludarYa()}else if(active&&!speaking)startSR()},0)}},true);
-function micUI(){var s=!active?'off':speaking?'habla':(awake&&!SORDA)?'escucha':(!soyLider())?'otro':'';$('habla').setAttribute('data-st',s)}
+function micUI(){var s=!active?'off':(SALUDO_PEND&&!speaking)?'toca':speaking?'habla':(awake&&!SORDA)?'escucha':(!soyLider())?'otro':'';$('habla').setAttribute('data-st',s)}
 setInterval(micUI,120);
 $('masb').onclick=function(){modoTeclado(!document.body.classList.contains('kb'))};
 
