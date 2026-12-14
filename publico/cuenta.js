@@ -12,7 +12,7 @@
 var CUENTA = (function () {
   'use strict';
   var VUELTAS = 300000, YO = null, CEREBRO = null, INVITADO = false;
-  var SINCRO_KV = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conectores|conex_nombres)$/;
+  var SINCRO_KV = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conectores|conex_nombres|plus_aviso)$/;
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
   function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
@@ -49,7 +49,7 @@ var CUENTA = (function () {
   function empezar(d, cl, prestada) {   // al entrar en un aparato: si tenía datos de otra cuenta (o de antes de las cuentas), se borran
     var antes = lsGet('mia_uid', null), p = Promise.resolve(), deInvitado = !antes && lsGet('mia_invitado', null);
     if (deInvitado) p = MEM.listo.then(function () {   // venía probando sin cuenta: lo de este aparato se queda y se sube a su cuenta
-      lsSet('mia_invitado', null); var sc = sucio(); SINCRO_KV.source.replace(/[^\w|]/g, '').split('|').forEach(function (k) { if (k && MEM.get(k, null) !== null) sc.kv[k] = Date.now(); });   // solo lo que tiene algo (un «null» subido borraría lo de la cuenta) lsSet('mia_sync_sucio', sc);
+      lsSet('mia_invitado', null); var sc = sucio(); SINCRO_KV.source.replace(/[^\w|]/g, '').split('|').forEach(function (k) { if (k && MEM.get(k, null) !== null) sc.kv[k] = Date.now(); }); lsSet('mia_sync_sucio', sc);   // solo lo que tiene algo (un «null» subido borraría lo de la cuenta)
       return MEM.recorrer ? MEM.recorrer(function (m) { if (m.conv && !/^(priv-|mia-prueba)/.test(m.conv)) sc.c[m.conv] = Date.now(); }).then(function () { lsSet('mia_sync_sucio', sc); }) : null; });
     else if (antes !== d.uid) p = MEM.listo.then(function () { return MEM.borrarTodo(); }).then(function () { lsSet('mia_sync_rev', 0); lsSet('mia_sync_sucio', null); });
     return p.then(function () { lsSet('mia_uid', d.uid); lsSet('mia_cifra', cl.cifra); lsSet('mia_cifra_g', prestada ? 1 : null); lsSet('mia_sesion', 1); YO = d; return d; });
@@ -117,7 +117,8 @@ var CUENTA = (function () {
     return CEREBRO;
   }
   function usoCerebro(tope, quedan) { if (!CEREBRO) return; if (tope !== null && tope !== undefined) CEREBRO.tope = tope; if (quedan !== undefined) CEREBRO.usadas = Math.max(0, CEREBRO.tope - quedan);
-    if (INVITADO) lsSet('mia_inv_uso', { dia: CEREBRO.dia, n: CEREBRO.usadas }); }
+    if (INVITADO) lsSet('mia_inv_uso', { dia: CEREBRO.dia, n: CEREBRO.usadas });
+    try { window.dispatchEvent(new CustomEvent('mia-cupo', { detail: { tope: CEREBRO.tope, usadas: CEREBRO.usadas, invitado: INVITADO } })); } catch (e) {} }   // v124: para los avisos
 
   /* ---------- sincronizar ---------- */
   function sucio() { return lsGet('mia_sync_sucio', null) || { kv: {}, c: {} }; }

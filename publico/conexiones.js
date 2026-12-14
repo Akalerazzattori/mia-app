@@ -125,6 +125,7 @@ var CONEX = (function () {
         if (e.http === 429) {   // tope del día (de la persona o de todos): vuelve a medianoche UTC (01:00 en España)
           var x = new Date(), seg = 86400 - (x.getUTCHours() * 3600 + x.getUTCMinutes() * 60 + x.getUTCSeconds()) + 10;
           if (window.CUENTA && /cupo_usuario/.test(e.cuerpo || '')) CUENTA.usoCerebro(null, 0);
+          else if (/cupo_global/.test(e.cuerpo || '')) { try { window.dispatchEvent(new Event('mia-cupo-global')); } catch (x) {} }   // v124: hoy se ha gastado lo de todos
           var c = new Error('cupo agotado (dia)'); c.cuota = 1; c.motivo = 'dia'; c.hasta = Date.now() / 1000 + seg; throw c;
         }
         throw e;

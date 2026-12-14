@@ -6,7 +6,7 @@ function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&
 var VUELTA = location.origin + location.pathname;
 
 /* ---------- apartados: lista principal y una página por apartado (#cuenta, #cerebros…) ---------- */
-var NOMBRES = { cuenta: 'Tu cuenta', cerebros: 'Cerebros y energía', conectores: 'Conectores', tu: 'Personalización', memoria: 'Memoria y datos', ayuda: 'Ayuda y denuncias', creador: 'Creador' };
+var NOMBRES = { cuenta: 'Tu cuenta', plus: 'Mía Plus', cerebros: 'Cerebros y energía', conectores: 'Conectores', tu: 'Personalización', memoria: 'Memoria y datos', ayuda: 'Ayuda y denuncias', creador: 'Creador' };
 function mostrar() {
   var h = location.hash.slice(1); if (!NOMBRES[h]) h = '';
   document.body.classList.toggle('en-pag', !!h);
@@ -311,9 +311,19 @@ function pintarMenu() {
   var d = CUENTA.datos(), c = CUENTA.cerebro(), e = PONY.energia();
   if (d) $('m-cuenta').textContent = d.email; else if (CUENTA.invitado()) $('m-cuenta').textContent = 'Sin cuenta: crear cuenta o entrar';
   $('m-cerebros').textContent = e.sin ? 'Contesta Mini Pony' : e.todos ? 'Agotado por hoy: contesta Mini Pony' : e.pct === null ? 'Aprendiendo cuánto aguantan' : '⚡ ' + e.pct + '% hoy';
-  $('regaloTxt').textContent = c && c.tope > 0 ? 'regalo de M.I.A.: ' + c.tope + ' respuestas al día (hoy llevas ' + c.usadas + ') para charlas más difíciles. Cuando se acaban, contesta Mini Pony.' : 'ahora no viene incluido: contesta Mini Pony o tus propios cerebros.';
+  $('regaloTxt').textContent = c && c.tope > 0 ? c.tope + ' respuestas avanzadas al día (hoy llevas ' + c.usadas + ') para charlas más difíciles. Cuando se acaban, Mía sigue con sus respuestas básicas, dentro de tu aparato. Para más, ✨ Mía Plus.' : 'ahora no viene incluido: contesta Mini Pony o tus propios cerebros.';
 }
-function pintarTodo() { pintarMenu(); pintarCuenta(); pintarCuentaGoogle(); pintarConectores(); pintarCerebros(); pintarEstado(); pintarTu(); pintarMem(); }
+function pintarPlus() {
+  var c = CUENTA.cerebro(), inv = CUENTA.invitado(), ya = MEM.get('plus_aviso', null);
+  $('plusHoy').textContent = c && c.tope ? 'te quedan ' + Math.max(0, c.tope - c.usadas) + ' de ' + c.tope + ' respuestas avanzadas.' : 'no consta.';
+  $('plusAvisar').textContent = inv ? 'Crea tu cuenta primero' : ya ? '✓ Te avisaremos' : 'Avisarme cuando salga';
+  $('plusAvisar').disabled = !inv && !!ya;
+}
+$('plusAvisar').onclick = function () {
+  if (CUENTA.invitado()) { location.href = 'entrar.html#crear'; return; }
+  MEM.set('plus_aviso', new Date().toISOString()); $('plusRes').textContent = '✓ Hecho: te avisaremos cuando salga.'; pintarPlus();
+};
+function pintarTodo() { pintarMenu(); pintarPlus(); pintarCuenta(); pintarCuentaGoogle(); pintarConectores(); pintarCerebros(); pintarEstado(); pintarTu(); pintarMem(); }
 var VG = ACCESO.vuelta();
 MEM.listo.then(CUENTA.exigir).then(function () {
   setTimeout(function () { vueltaGoogle(VG); }, 0);

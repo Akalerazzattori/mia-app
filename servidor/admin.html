@@ -60,7 +60,7 @@ function resumen(){api('resumen').then(function(d){var a=d.ajustes,pc=Math.min(1
   caja('Visitas hoy',d.visitas_hoy,d.visitas_7+' en 7 días')+caja('Usuarios',d.usuarios,'+'+d.nuevos_hoy+' hoy · +'+d.nuevos_7+' en 7 días')+caja('Activos (24 h)',d.activos_hoy,d.activos_7+' en 7 días')+
   caja('Conversaciones',d.conversaciones)+caja('Mensajes',d.mensajes)+
   '<div class="caja">Cerebro de M.I.A. hoy<b>'+d.cerebro_hoy+' respuestas</b><div class="barra"><i id="bar"></i></div><span class="peq">'+pc+' % de lo gratis del día ('+(d.neuronas_hoy||0)+' de '+esc(a.neuronas_dia)+' neuronas). Se reinicia a la 01:00 (hora de España)</span></div>'+
-  caja('Denuncias sin revisar',d.denuncias_nuevas||0,'en la pestaña Denuncias')+
+  caja('Denuncias sin revisar',d.denuncias_nuevas||0,'en la pestaña Denuncias')+caja('Quieren Mía Plus',d.plus_avisar||0,'pulsaron «Avisarme cuando salga»')+
   caja('Oído de reserva hoy',(d.oido_hoy||0)+' / 4000','frases pasadas a texto')+'</div>'+
   '<p class="peq">Gasto en dinero: 0 €. Todo va en el plan gratis de Cloudflare, sin tarjeta: si se acaba el cupo del día, se para y contesta Mini Pony.</p>';
  var b=$('bar');b.style.width=pc+'%';b.style.background=pc>80?'var(--m)':pc>50?'var(--w)':'var(--ok)';

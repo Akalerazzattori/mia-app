@@ -9,7 +9,7 @@
 *{box-sizing:border-box}html,body{margin:0;background:var(--f);color:var(--t);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 main{min-height:100vh;display:grid;place-items:center;padding:24px 16px}
 .caja{width:min(400px,100%);background:var(--c);border:1px solid var(--b);border-radius:18px;padding:26px 22px}
-h1{margin:0 0 4px;font-size:26px;letter-spacing:.12em;text-align:center}p.sub{margin:0 0 18px;text-align:center;color:var(--s)}
+h1{margin:0 0 4px;font-size:26px;letter-spacing:.12em;text-indent:.12em;text-align:center}p.sub{margin:0 0 18px;text-align:center;color:var(--s)}
 .ojos{display:flex;justify-content:center;gap:26px;margin:4px 0 14px}.ojos i{width:30px;height:14px;border:4px solid #6fb7ff;border-top:0;border-radius:0 0 30px 30px;display:block}
 .tabs{display:flex;gap:6px;margin-bottom:14px}.tabs button{flex:1;background:transparent;border:1px solid var(--b);color:var(--s);padding:10px;border-radius:10px;font-size:15px;cursor:pointer}
 .tabs button.on{background:var(--a);border-color:var(--a);color:#fff}
@@ -26,19 +26,19 @@ button.pri:disabled{opacity:.6;cursor:wait}#msg{min-height:1.3em;margin-top:12px
 </style><style>html{touch-action:manipulation;-webkit-text-size-adjust:100%}</style></head>
 <body><main><div class="caja">
  <div class="ojos"><i></i><i></i></div>
- <h1>M.I.A.</h1><p class="sub">Tu asistente personal de voz</p>
+ <h1>M.I.A</h1><p class="sub">Tu asistente personal de voz</p>
  <p class="chica">Mía es una IA; su voz es sintética.</p>
  <div id="principal">
  <div class="tabs"><button id="tEntrar" class="on" type="button">Entrar</button><button id="tCrear" type="button">Crear cuenta</button></div>
  <div id="conGoogle" class="oculto"><div class="gbtn" id="gbtn"></div>
-  <p class="chica">Al continuar con Google aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a> y la <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> de M.I.A.</p>
+  <p class="chica">Al continuar con Google aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a>, la <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> y las <a href="cookies.html" target="_blank" rel="noopener">Cookies</a> de M.I.A.</p>
   <div class="sep">o con tu correo</div></div>
  <form id="f" autocomplete="on">
   <div id="filaNombre" class="oculto"><label for="nombre">¿Cómo quieres que te llame?</label><input type="text" id="nombre" maxlength="40" autocomplete="nickname"></div>
   <label for="email">Correo electrónico</label><input type="email" id="email" required autocomplete="username" inputmode="email">
   <label for="pass">Contraseña</label><input type="password" id="pass" required minlength="8" autocomplete="current-password">
   <div id="filaRep" class="oculto"><label for="pass2">Repite la contraseña</label><input type="password" id="pass2" minlength="8" autocomplete="new-password"></div>
-  <div id="filaAcepto" class="acepto oculto"><input type="checkbox" id="acepto"><label for="acepto" style="margin:0">He leído y acepto los <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a> y la <a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>.</label></div>
+  <div id="filaAcepto" class="acepto oculto"><input type="checkbox" id="acepto"><label for="acepto" style="margin:0">He leído y acepto los <a href="terminos.html" target="_blank" rel="noopener">Términos de uso</a>, la <a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a> y la de <a href="cookies.html" target="_blank" rel="noopener">Cookies</a>.</label></div>
   <div id="robot"></div>
   <button class="pri" id="boton">Entrar</button>
   <div id="msg" role="alert"></div>
@@ -46,6 +46,7 @@ button.pri:disabled{opacity:.6;cursor:wait}#msg{min-height:1.3em;margin-top:12px
  <button class="enlace" id="olvido" type="button">¿Has olvidado la contraseña?</button>
  <p class="nota"><a href="./" id="probar">Probar sin cuenta →</a> Puedes hablar con Mía ya. Tu memoria se guarda solo en este aparato hasta que crees tu cuenta; para contestarte, Mía puede preguntar a su cerebro en la nube.</p>
  <p class="nota" id="notaCrear">Tu cuenta guarda tu memoria y tus conversaciones para que M.I.A. sea la misma en el móvil y en el ordenador. Tu contraseña nunca sale de tu aparato tal cual.</p>
+ <p class="chica" id="notaPlus">Con una cuenta gratis tienes 10 respuestas avanzadas al día. ¿Quieres más potencia? <b>Mía Plus</b>, muy pronto.</p>
  </div>
  <div id="unir" class="oculto">
   <h2 style="margin:6px 0 8px;font-size:19px">Unir tu cuenta a Google</h2>

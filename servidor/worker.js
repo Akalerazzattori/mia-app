@@ -19,11 +19,12 @@ const CK_USUARIO = '__Host-mia', CK_ADMIN = '__Host-mia_adm';
 // todas las respuestas que quepan (unas 300-500 al día con respuestas cortas), sin pasarse nunca de lo gratis.
 // «tope_global» queda como freno de seguridad en respuestas. «invitado_dia»: respuestas al día de quien prueba sin cuenta.
 const NEURONAS_GRATIS = 10000;   // lo que Cloudflare regala al día en Workers AI
-const AJUSTES_DEF = { prueba_dia: '15', plus_dia: '150', tope_global: '1500', neuronas_dia: '9000', invitado_dia: '8', registro: '1' };
+// v124: 10 respuestas avanzadas al día para todos (con o sin cuenta); Mía Plus, 150 (cuando salga)
+const AJUSTES_DEF = { prueba_dia: '10', plus_dia: '150', tope_global: '1500', neuronas_dia: '9000', invitado_dia: '10', registro: '1' };
 // Precio de Gemma 4 26B en Workers AI (developers.cloudflare.com/workers-ai/platform/pricing, 13/12/2026): neuronas por millón de palabras-trozo (tokens)
 const NEU_ENTRADA = 9091, NEU_SALIDA = 27273;
 const CONVS_MAX = 3000, BYTES_MAX = 200 * 1024 * 1024;   // por cuenta: conversaciones guardadas y tamaño total (S7)
-const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad|conectores|conex_nombres)$/;
+const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad|conectores|conex_nombres|plus_aviso)$/;
 
 const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS usuarios(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, hash TEXT NOT NULL, sal TEXT NOT NULL,
@@ -775,10 +776,11 @@ async function adminApi(env, req, url) {
       env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM visitas WHERE dia >= ? AND tipo = 'total'").bind(hace7).first(),
       ajustes(env),
       env.DB.prepare('SELECT t, accion FROM adm_registro ORDER BY t DESC LIMIT 15').all()]);
-    const [neu, den] = await Promise.all([env.DB.prepare("SELECT n FROM uso WHERE uid = 'neu:*' AND dia = ?").bind(dia).first(),
-      env.DB.prepare("SELECT COUNT(*) AS n FROM denuncias WHERE estado = 'nueva'").first()]);
+    const [neu, den, plus] = await Promise.all([env.DB.prepare("SELECT n FROM uso WHERE uid = 'neu:*' AND dia = ?").bind(dia).first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM denuncias WHERE estado = 'nueva'").first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM kv WHERE k = 'plus_aviso' AND v <> 'null'").first()]);
     return json({ usuarios: us.n, activos_hoy: act.n, activos_7: act7.n, nuevos_hoy: nue.n, nuevos_7: nue7.n, conversaciones: cv.n, mensajes: cv.m,
-      cerebro_hoy: uso?.n || 0, neuronas_hoy: neu?.n || 0, denuncias_nuevas: den?.n || 0, oido_hoy: oido?.n || 0, visitas_hoy: vis?.n || 0, visitas_7: vis7?.n || 0, ajustes: aj, registro: reg.results });
+      cerebro_hoy: uso?.n || 0, neuronas_hoy: neu?.n || 0, denuncias_nuevas: den?.n || 0, plus_avisar: plus?.n || 0, oido_hoy: oido?.n || 0, visitas_hoy: vis?.n || 0, visitas_7: vis7?.n || 0, ajustes: aj, registro: reg.results });
   }
   if (req.method === 'GET' && p === 'visitas') {
     const dias = Math.min(90, Math.max(1, parseInt(q.get('dias') || '14', 10))), desde = new Date(Date.now() - (dias - 1) * 864e5).toISOString().slice(0, 10);
