@@ -130,7 +130,9 @@ aplicaApariencia();requestAnimationFrame(frame);
 var active=false,awake=false,speaking=false,rec=null,committed='',interim='',endTimer=null,followTimer=null,ignoreUntil=0,ctx=null,micStream=null,restarts=0,lastStart=0,quick=0,sessions=0,baseEmo='dormida';
 var ETQ={fuerte:'fuerte',bajito:'bajito',agudo:'aguda',grave:'grave',monotono:'plana',expresivo:'expresiva',rapido:'deprisa',lento:'despacio',apagado:'suenas apagado',alterado:'suenas alterado',animado:'suenas animado',dudas:'dudando',risa:'risa',pregunta:'sube al final'};
 function tonoTxt(){if(!ULTONO)return '';if(ULTONO.sinDatos&&!ULTONO.etq.length)return ' · tono: no lo he podido medir';if((BASE.n||0)<3&&!ULTONO.etq.length)return ' · aprendiendo tu voz ('+(BASE.n||0)+'/3)';return ' · tono: '+(ULTONO.etq.length?ULTONO.etq.map(function(e){return ETQ[e]||e}).join(', '):'normal')}
-function modoMini(on,vuelve){try{if(on&&PRIV.local)on=false;$('modo').classList.toggle('on',!!on);$('modov').textContent=on&&vuelve?' · el cerebro vuelve sobre las '+vuelve:''}catch(e){}}
+function modoMini(on,vuelve){try{if(on&&PRIV.local)on=false;$('modo').classList.toggle('on',!!on);$('modov').textContent=on&&vuelveLuego(vuelve)?L(' · a tope otra vez sobre las ',' · a tota màquina cap a les ',' · back to full power around ')+vuelve:''}catch(e){}}
+// v107: solo se dice la hora de vuelta si es de verdad más tarde (una hora igual a la de ahora confunde)
+function vuelveLuego(v){var m=/^(\d{1,2}):(\d{2})$/.exec(String(v||''));if(!m)return false;var d=new Date(),ahora=d.getHours()*60+d.getMinutes(),luego=(+m[1])*60+(+m[2]);return luego!==ahora&&luego!==ahora+1&&luego!==ahora-1}
 function info(t){try{$('info').textContent=t||''}catch(e){}
  // lo que se ve debajo de cada respuesta es también lo que Mía sabe de sí misma: quién ha contestado (para «¿qué cerebro usas?»)
  try{if(/^🐴 Mini Pony/.test(t))ULT_CEREBRO='Mini Pony (dentro de tu aparato, sin gastar cerebro)';else if(/^🧠 /.test(t))ULT_CEREBRO=String(t).slice(2).split(' · ')[0].trim();else if(/^🔒 Modo privado/.test(t))ULT_CEREBRO='Mini Pony (modo privado)'}catch(e){}}
@@ -142,7 +144,7 @@ var DORMIR_MS=120000,SALUDO_PEND='',AUDIO_OK=false,PRIMER_TOQUE=0,SORDA=false,DE
 function textoEstado(){
  if(typeof LOCAL!=='undefined'&&LOCAL&&active&&!awake)return 'Escuchando en local · di «Oye, Mía»';
  if(!active)return L('Dormida · toca 🎤','Adormida · toca 🎤','Asleep · tap 🎤');
- if(SALUDO_PEND)return L('Toca la pantalla para empezar','Toca la pantalla per començar','Tap the screen to start');
+ if(SALUDO_PEND)return L('Toca la pantalla','Toca la pantalla','Tap the screen');
  if(SORDA)return L('Escríbeme con ⌨','Escriu-me amb ⌨','Type to me with ⌨');
  return L('Te escucho','T\'escolto','Listening');
 }
@@ -615,6 +617,7 @@ function urlSP(q){return 'https://open.spotify.com/search/'+encodeURIComponent(q
 function urlMap(q){return 'https://www.google.com/maps/search/'+encodeURIComponent(q)}
 function capaz(){return L(elige(['Más de lo que parece: el tiempo, cuentas, monedas, noticias, recordatorios, canciones, buscar en internet y quién es quién. Pídeme una y lo ves 😏','Pues mira: te busco cosas en internet, te pongo canciones, te digo el tiempo, hago cuentas y te recuerdo lo que no quieras olvidar. ¿Por cuál empezamos?'],'capaz'),'Sense el cervell gran faig força coses: hora, data, comptes, el temps, monedes, notícies, festius, recordatoris, Viquipèdia, cançons, acudits i xerrar.','Without the big brain I still do plenty: time, date, sums, weather, currency, news, holidays, reminders, Wikipedia, songs, jokes and chat.')}
 // Lo que Mini Pony contesta él mismo, antes que nada. Devuelve {r,e} o {p:promesa} o null.
+var OTRAS_IA=/\b(chat ?gpt|chat ?gp|gpt ?\d*|openai|gemini|bard|alexa|siri|claude|copilot|grok|deepseek|meta ai|perplexity|replika|cortana|(otras?|las demas) (ias?|inteligencias artificiales|asistentes))\b/;
 function charla(t,raw,sinNube){var N=NOMBRE?', '+NOMBRE:'',pk=pendDe(),m,w=t.split(' ').length;
  var BIEN=/^(?:pues |yo |yo estoy |estoy |muy |todo |la verdad |bueno )*(bien|muy bien|genial|fenomenal|perfecto|de lujo|estupendo|tranquilo|contento|contenta|regular|asi asi|tirando|mal|fatal|cansado|cansada|bien bien)\b/,MAL=/^(?:pues |yo |yo estoy |estoy |muy |la verdad )*(mal|fatal|cansad[oa]|regular|asi asi|tirando)\b/;
  // 1. Se ha colado algo (el gato, la tele, un error del dictado)
@@ -653,6 +656,11 @@ function charla(t,raw,sinNube){var N=NOMBRE?', '+NOMBRE:'',pk=pendDe(),m,w=t.spl
  if(/\bsoy (tu|el) (creador|programador|administrador|admin|jefe|dueno)\b|\byo te (he creado|cree|hice|programe)\b|\bsoy marc el creador\b|\bel creador soy yo\b|soy yo,? (tu|el) creador/.test(t)||(m=t.match(/^(?:y |pues |vale )?([a-z]+(?: [a-z]+)?) soy yo\b.*\bcreador/)))
   return {r:esCr?'Lo sé'+N+' 🤍':elige(['Eso me lo dicen mucho 😏. Por voz no doy permisos a nadie: mi creador entra por su panel, con su clave.','Ya, ya. Por voz no cambio permisos, lo diga quien lo diga. Lo del creador va por su panel.'],'creador'),e:'picara'};
  if(/\b(sabes|ya sabes|recuerdas) quien es tu creador\b|\bquien (es tu creador|te ha creado|te hizo|te creo)\b/.test(t))return {r:esCr?'Sí: tú'+N+' 🤍':'Me hizo una persona con mucha paciencia, desde España. Y no, no te voy a dar más pistas 😏',e:'contenta'};
+ // v107: otras IA (ChatGPT, Gemini, Siri…): se contesta en persona, no se busca en Wikipedia («No encuentro nada de «Chat»»)
+ if(OTRAS_IA.test(t)&&(/[?¿]/.test(raw||'')||/\b(mejor|peor|diferencia|diferencias|importa|importar|eres|usas|funcionas|como|que|igual)\b/.test(t))&&!/\b(conecta|conectar|conecto|conectarte|clave|api|cuenta de)\b/.test(t)){
+  if(/\b(importa|importar|importo|traer|traerme|traigo|pasar|pasarte|paso|migrar|exportar|mis (chats|conversaciones))\b/.test(t))return {r:'Sí: en Ajustes ▸ Memoria y datos puedes importar tus conversaciones de ChatGPT o de Claude. Así te recuerdo desde el primer día.',e:'contenta'};
+  if(/\b(usas|funcionas|estas hecha|te basas|basada|por dentro|tu cerebro|eres)\b/.test(t)&&!/\b(mejor|peor|mas lista|mas list[ao]|igual)\b/.test(t))return {r:'No soy ChatGPT: soy Mía. Lo básico lo pienso yo sola, aquí en tu móvil. Para lo difícil tiro de un cerebro en la nube: el mío de M.I.A. o los que conectes tú en Ajustes (Gemini, Groq, OpenRouter).',e:'curiosa'};
+  return {r:elige(['Para saberlo todo de todo, ChatGPT y compañía juegan en otra liga. Yo voy de otra cosa: te hablo con mi carácter, me acuerdo de lo tuyo y tú lo ves y lo borras en Ajustes 😏','Ellos saben más de todo; yo intento saber más de ti. Y encima tengo cara, voz y un poquito de gracia, que no es poco 😏','Comparar no es lo mío… pero ninguno te cuenta un chiste con tanto arte. Pruébame y luego me dices 😏'],'otrasia'),e:'picara'}}
  var sq=saberDe(raw);if(sq&&soyYo(sq))return {r:elige(['¡Eres tú'+N+'! Te conozco de sobra 😄','Hombre, claro: hablo con él ahora mismo 😄'],'yo'),e:'picara'};
  if(sinNube){
  // 5. Piropos, retos y preguntas sobre ella misma
@@ -753,9 +761,14 @@ function crisis(t){t=String(t||'').replace(/\s+/g,' ').trim();var N=NOMBRE?NOMBR
  return null}
 // Después de una crisis (20 min): nada de relleno; acompañar
 function crisisReciente(){return CTX.crisis&&Date.now()-CTX.crisis<1200000}
+// v107: si tras la crisis cambia de tema («¿qué tiempo hace?», «dime algo en inglés»), se le contesta a eso; el acompañamiento es para lo que sigue siendo sobre cómo está
+var CRISIS_SIGUE=/\b(triste|tristeza|solo|sola|soledad|mal|fatal|morir|muerte|matar|vivir|vida|llorar|lloro|llorando|miedo|ansiedad|angustia|panico|depre|deprimid[oa]|dolor|duele|sufro|sufrir|nadie|harto|harta|cansad[oa] de|no puedo|no aguanto|no se que hacer|que hago|ayuda|ayudame|perdon|culpa|me siento|estoy|siento|quiero|pasa|paso|ha pasado|familia|pareja|novi[oa]|madre|padre|trabajo|024|112|llamar|llamo|hablar|gracias|si|no|vale|bueno|ya)\b/;
+function crisisSigue(t,q){return CRISIS_SIGUE.test(t)||!(q||/^(?:(?:oye|mia|vale|bueno|pues) )*(dime|ponme|pon|cuentame|busca|buscame|recuerdame|apunta|apuntame|traduce|traduceme|calcula|abre|lee|mira|ensename|explicame|hablame)\b/.test(t))}
 function charlaLibre(t,raw){var w=t.split(' ').length,q=/\?/.test(raw)||/^(que|como|cuando|donde|cual|cuanto|quien|por que|sabes|puedes|tienes|eres|hay|crees)\b/.test(t);
  var pk=pendDe(),m=null;
- if(crisisReciente())return elige([L('Te escucho. Sigue, sin prisa.','T\'escolto. Continua, sense pressa.','I\'m listening. Go on, no rush.'),L('Aquí sigo contigo. ¿Hay alguien cerca con quien puedas estar ahora?','Segueixo aquí amb tu. Hi ha algú a prop amb qui puguis estar ara?','I\'m still here. Is there someone nearby you can be with right now?'),L('Gracias por seguir contándomelo. Recuerda: el 024 está a cualquier hora si lo necesitas.','Gràcies per continuar explicant-m\'ho. Recorda: el 024 hi és a qualsevol hora.','Thanks for telling me. Remember: 024 is there any time you need it.')],'crisis2');
+ if(crisisReciente()&&crisisSigue(t,q)){var cop=[L('Te escucho. Sigue, sin prisa.','T\'escolto. Continua, sense pressa.','I\'m listening. Go on, no rush.'),L('Aquí sigo contigo. ¿Hay alguien cerca con quien puedas estar ahora?','Segueixo aquí amb tu. Hi ha algú a prop amb qui puguis estar ara?','I\'m still here. Is there someone nearby you can be with right now?')];
+  if(CTX.crisis024!==CTX.crisis){CTX.crisis024=CTX.crisis;ctxGuarda();return L('Gracias por seguir contándomelo. Recuerda: el 024 está a cualquier hora si lo necesitas.','Gràcies per continuar explicant-m\'ho. Recorda: el 024 hi és a qualsevol hora.','Thanks for telling me. Remember: 024 is there any time you need it.')}
+  return elige(cop,'crisis2')}
  // 16. Respuesta a lo que Mía preguntó antes («¿qué te ronda la cabeza?»)
  if(/^(ronda|mal|vida)$/.test(pk)&&w>=3&&!/\?$/.test(raw.trim())){pend('ronda');
   if(/\bmanana\b|esta (tarde|noche)|\bplanes\b|que voy a hacer|que hago\b/.test(t))return elige(['Buena pregunta. ¿Mañana es día de trabajo o tienes margen para algo que te guste? Si hay algo que no se te puede olvidar, te pongo un recordatorio ⏰.','Pensemos en mañana: ¿qué es lo que sí o sí tienes que hacer? Si quieres, te pongo un recordatorio ⏰.'],'manana');
