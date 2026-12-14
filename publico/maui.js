@@ -154,16 +154,19 @@ function paso(dt){
  if(ACC&&ACC.A.yaw){var ay2=ACC.A.yaw,fin=Math.min(1,(ACC.d-ACC.t)/.8);yaw=ay2===180?(ACC.t<.2?0:180*fin):ay2*fin}
  /* ---- lo que hace el usuario con el dedo (solo en reposo) ---- */
  var libre=puedeTocar();
+ var directo=CUE.on||(TOQ.drag&&TOQ.drag.tipo==='cuerpo');
  if(TOQ.drag&&TOQ.drag.tipo==='cuerpo'){yaw=TOQ.yaw;tilt+=TOQ.tilt}else{TOQ.yaw=L(TOQ.yaw,0,ease(dt,4));TOQ.tilt=L(TOQ.tilt,0,ease(dt,4));yaw+=TOQ.yaw;tilt+=TOQ.tilt}
  if(TOQ.salV||TOQ.salY<0){TOQ.salV+=6.5*dt;TOQ.salY+=TOQ.salV*dt;if(TOQ.salY>=0&&TOQ.salV>0){TOQ.salY=0;TOQ.aplast=Math.min(.12,TOQ.salV*.08);TOQ.salV=0;chispitas(6)}}
  TOQ.aplast=L(TOQ.aplast,0,ease(dt,9));TOQ.feliz=Math.max(0,TOQ.feliz-dt);
  if(ACC&&ACC.A.brazos){bi=BR.alegria.slice();bd=BR.alegria.slice()}
  if(TOQ.salY<0){var ks=Math.min(1,-TOQ.salY*6);bi=mezB(bi,BR.alegria,ks);bd=mezB(bd,BR.alegria,ks)}
+ giros(dt);
  ['L','R'].forEach(function(sd){var ov=TOQ.brazo[sd];var B=sd==='L'?bi:bd;
   if(ov){B[2]=ov.a;B[0]=Math.max(.3,Math.min(.6,B[0]+ov.dx));B[1]=Math.max(-.25,Math.min(.4,B[1]+ov.dy));B[4]=.25}
   if(sd==='L')bi=B;else bd=B});
 
- if(!INTRO&&!(o.anim==='gira'&&((giroT%2.4)/1.2)<1)){cur.yaw=envolver(cur.yaw);var dy2=envolver(yaw-cur.yaw)*ease(dt,2.6),mx=75*dt;cur.yaw+=Math.max(-mx,Math.min(mx,dy2))}velYaw=L(velYaw,envolver(cur.yaw-yawAnt)/Math.max(.008,dt),.35);yawAnt=cur.yaw;cur.tilt=L(cur.tilt,tilt,kp);cur.lean=L(cur.lean,lean,kp);
+ if(directo){var yd=CUE.on?CUE.a:TOQ.yaw;cur.yaw=envolver(cur.yaw);cur.yaw+=envolver(yd-cur.yaw)*(CUE.on?1:ease(dt,16));yaw=cur.yaw}
+ else if(!INTRO&&!(o.anim==='gira'&&((giroT%2.4)/1.2)<1)){cur.yaw=envolver(cur.yaw);var dy2=envolver(yaw-cur.yaw)*ease(dt,2.6),mx=75*dt;cur.yaw+=Math.max(-mx,Math.min(mx,dy2))}velYaw=L(velYaw,envolver(cur.yaw-yawAnt)/Math.max(.008,dt),.35);yawAnt=cur.yaw;cur.tilt=L(cur.tilt,tilt,kp);cur.lean=L(cur.lean,lean,kp);
  for(var j=0;j<5;j++){cur.bi[j]=L(cur.bi[j],bi[j],ease(dt,6));cur.bd[j]=L(cur.bd[j],bd[j],ease(dt,6))}
  /* voz: sube rápido y baja despacio */
  var crudo=hablar?(nivExt>=0?nivExt:vozSimulada(dt)):0;
@@ -325,14 +328,16 @@ function mezcla(dt){
  return L2}
 
 var HIST={L:[],R:[]},VEL={L:0,R:0},BRZT=null;
+/* v133: brazos que giran sobre sí mismos (GIR.a, grados) y que vuelan como un bumerán (GIR.ox/oy, en alturas de cabeza) */
+var GIR={L:{a:0,w:0,rot:'',ox:0,oy:0,vx:0,vy:0,pos:'',t:0,pas:0,son:0},R:{a:0,w:0,rot:'',ox:0,oy:0,vx:0,vy:0,pos:'',t:0,pas:0,son:0}},CUE={on:false,a:0,v:0,obj:0};
 function brazoT(s,B,Hd,cx,cy,yawR,sc){
  var sg=s==='L'?-1:1,R=B[0]*Hd,ph=s==='L'?.6:1.4;
  var x=cx+sg*R*Math.cos(yawR),z=B[3]*Math.cos(yawR)+(-sg)*Math.sin(yawR)*1.2;
- var y=cy+B[1]*Hd+Math.sin(T*1.3+ph)*Hd*.014*cur.flota;
+ var y=cy+B[1]*Hd+Math.sin(T*1.3+ph)*Hd*.014*cur.flota,G=GIR[s];x+=G.ox*Hd;y+=G.oy*Hd;
  /* vista del brazo: con el giro del cuerpo, el de delante enseña la cara y el de detrás se ve de canto */
  var v=Math.abs(envolver(B[4]*90+sg*cur.yaw+Math.sin(T*.9+ph)*5));   /* 0 frente · 90 canto · 180 espalda */
  var wob=Math.sin(T*1.1+ph*2)*2.5*cur.flota;            /* se balancea un poco al flotar */
- return{x:x,y:y,r:sg*(B[2]+wob)*Math.PI/180+cur.tilt*Math.PI/180*.5,sg:sg,k:sc*(1+z*.06),z:z,v:v}}
+ return{x:x,y:y,r:sg*(B[2]+wob)*Math.PI/180+cur.tilt*Math.PI/180*.5+G.a*Math.PI/180,sg:sg,k:sc*(1+z*.06),z:z,v:v}}
 function pintaBrazo(c,t,a,op,tin){
  var i=t.v<22?0:t.v<67?1:t.v<115?2:t.v<160?1:3;                 /* la vista más cercana (mezclarlas deja doble imagen) */
  [[i,1]].forEach(function(p,n){if(p[1]<.02||p[0]>3)return;var img=BRZS[p[0]],b=img.b;if(tin)img=tin[p[0]];
@@ -358,6 +363,23 @@ function brazo(c,s,B,Hd,cx,cy,yawR,sc){
   var tt=Object.assign({},t);pintaBrazo(c,tt,.35,'lighter',BRZR)}
  return t.z}
 
+/* v133: lo que pasa cuando sueltas un brazo girando o lanzado, y la vuelta entera del cuerpo */
+function giros(dt){
+ ['L','R'].forEach(function(s){var G=GIR[s],d=TOQ.drag;if(d&&d.tipo===s)return;
+  if(G.rot==='gira'){var ant=Math.floor(G.a/360);G.a+=G.w*dt;G.w*=Math.exp(-(G.pos==='vuela'?.25:1.1)*dt);
+   if(Math.floor(G.a/360)!==ant&&T-G.son>.22&&Math.abs(G.w)>300){G.son=T;avisa('vueltaBrazo')}
+   if(Math.abs(G.w)<260&&G.pos!=='vuela'){G.rot='remata';G.v=Math.abs(G.w);var sg=G.w>=0?1:-1;G.obj=(sg>0?Math.ceil(G.a/360):Math.floor(G.a/360))*360;G.sg=sg}}
+  if(G.rot==='remata'){var falta=G.obj-G.a,vel=Math.max(110,Math.min(G.v||260,Math.abs(falta)*3))*dt;
+   if(Math.abs(falta)<=vel){G.a=0;G.w=0;G.rot='';chispitas(2)}else G.a+=Math.sign(falta)*vel}
+  if(G.pos==='vuela'){G.t+=dt;var q=Math.min(1,G.t/G.D),e=q*q*(3-2*q),sa=Math.sin(Math.PI*q),cb=(1-Math.cos(2*Math.PI*q))/2;
+   /* sale en la dirección del lanzamiento, se curva hacia un lado y vuelve a su sitio */
+   G.ox=G.x0*(1-e)+G.ux*G.R*sa+G.nx*G.R*.55*cb;G.oy=G.y0*(1-e)+G.uy*G.R*sa+G.ny*G.R*.55*cb;
+   if(q>=1){G.pos='vuelve';G.pas=1}}
+  if(G.pos==='vuelve'){G.ox=L(G.ox,0,ease(dt,9));G.oy=L(G.oy,0,ease(dt,9));
+   if(Math.hypot(G.ox,G.oy)<.004){G.ox=G.oy=G.vx=G.vy=0;G.pos='';if(G.pas){G.pas=0;chispitas(5);avisa('atrapa')}
+    if(G.rot==='gira'&&Math.abs(G.w)>=260)G.w=Math.sign(G.w)*259}}});
+ if(CUE.on){var f=CUE.obj-CUE.a,v=Math.max(380,Math.min(CUE.v,Math.abs(f)*5))*dt;
+  if(Math.abs(f)<=v){CUE.on=false;CUE.a=0;cur.yaw=0;TOQ.yaw=0;chispitas(8);TOQ.feliz=1.2}else CUE.a+=Math.sign(f)*v}}
 function chispitas(n){for(var i=0;i<n;i++){BURST.push({a:Math.PI*(1+Math.random()),v:.15+Math.random()*.25,t:0,y:.42})}}
 function destello(){for(var i=0;i<26;i++){var a=Math.random()*6.28,v=.25+Math.random()*.5;BURST.push({a:a,v:v,t:0,y:-.1+Math.random()*.5})}}
 function pintaDestello(cx,cy,Hd){if(!BURST.length)return;g.save();g.globalCompositeOperation='lighter';
@@ -479,19 +501,49 @@ function queToca(p){
  var ex=(p.x-GEO.cx)/(Hd*.36),ey=(p.y-GEO.cy)/(Hd*.52);return ex*ex+ey*ey<1?'cuerpo':null}
 cv.addEventListener('pointerdown',function(e){if(!puedeTocar())return;var p=aCanvas(e),q=queToca(p);if(!q)return;
  cv.setPointerCapture(e.pointerId);TOQ.drag={tipo:q,x0:p.x,y0:p.y,t0:performance.now(),mov:false,yaw0:TOQ.yaw};
- if(q!=='cuerpo'){var h=HIST[q],t=h[h.length-1];TOQ.drag.px=t.x;TOQ.drag.py=t.y}e.preventDefault()});
+ var d=TOQ.drag;d.tp=d.t0;d.w=0;d.vx=0;d.vy=0;d.lx=p.x;d.ly=p.y;
+ if(q==='cuerpo'){if(CUE.on){CUE.on=false;TOQ.yaw=envolver(CUE.a);d.yaw0=TOQ.yaw}}
+ else{var h=HIST[q],t=h[h.length-1],G=GIR[q];d.px=t.x;d.py=t.y;
+  var ddx=p.x-t.x,ddy=p.y-t.y,ca=Math.cos(-t.r),sa=Math.sin(-t.r),ly=ddx*sa+ddy*ca;
+  d.punta=Math.abs(ly)>GEO.Hd*.11;           /* por la punta: lo giras · por el centro: lo coges y lo lanzas */
+  G.pos='';G.vx=G.vy=0;G.pas=0;if(G.rot)G.rot='';G.w=0;G.a=envolver(G.a);
+  d.ang=Math.atan2(ddy,ddx)*180/Math.PI;d.a0=G.a;d.ox0=G.ox;d.oy0=G.oy;d.giro=0}
+ e.preventDefault()});
 cv.addEventListener('pointermove',function(e){var p=aCanvas(e),d=TOQ.drag;
  if(!d){var r=cv.getBoundingClientRect();if(e.pointerType==='mouse')CARA.mira(((e.clientX-r.left)/r.width*2-1),((e.clientY-r.top)/r.height*2-1));
   cv.style.cursor=puedeTocar()&&queToca(p)?'grab':'default';return}
  var dx=p.x-d.x0,dy=p.y-d.y0,Hd=GEO.Hd;if(Math.hypot(dx,dy)>6*DPR)d.mov=true;cv.style.cursor='grabbing';
- if(d.tipo==='cuerpo'){TOQ.yaw=Math.max(-70,Math.min(70,d.yaw0+dx/Hd*140));TOQ.tilt=Math.max(-12,Math.min(12,dy/Hd*-25*Math.sign(dx||1)))}
- else{var sg=d.tipo==='L'?-1:1,ang=Math.atan2(p.x-d.px,-(p.y-d.py))*180/Math.PI;
-  TOQ.brazo[d.tipo]={a:sg*ang,dx:sg*Math.max(-.06,Math.min(.06,dx/Hd*.3)),dy:Math.max(-.08,Math.min(.08,dy/Hd*.3))}}});
+ var ahora=performance.now(),pdt=Math.max(.008,(ahora-d.tp)/1000);d.tp=ahora;
+ if(d.tipo==='cuerpo'){var y0=TOQ.yaw;TOQ.yaw=d.yaw0+dx/Hd*140;d.w=L(d.w,(TOQ.yaw-y0)/pdt,.45);TOQ.tilt=Math.max(-12,Math.min(12,dy/Hd*-25*Math.sign(dx||1)))}
+ else{var G=GIR[d.tipo];
+  if(d.punta){var an=Math.atan2(p.y-d.py,p.x-d.px)*180/Math.PI,da=envolver(an-d.ang);d.ang=an;d.giro+=da;G.a=d.a0+d.giro;d.w=L(d.w,da/pdt,.45)}
+  else{G.ox=d.ox0+dx/Hd;G.oy=d.oy0+dy/Hd;d.vx=L(d.vx,(p.x-d.lx)/Hd/pdt,.45);d.vy=L(d.vy,(p.y-d.ly)/Hd/pdt,.45);G.a=d.a0+Math.max(-25,Math.min(25,d.vx*6))}}
+ d.lx=p.x;d.ly=p.y});
 function suelta(e){var d=TOQ.drag;if(!d)return;TOQ.drag=null;cv.style.cursor='default';
+ var quieto=performance.now()-d.tp>120;              /* si te paras antes de soltar, no hay impulso */
+ if(d.mov&&d.tipo==='cuerpo'){var w=quieto?0:d.w;
+  if(Math.abs(TOQ.yaw)>100||Math.abs(w)>300){var sg=Math.abs(w)>300?Math.sign(w):Math.sign(TOQ.yaw);
+   CUE.on=true;CUE.a=TOQ.yaw;CUE.v=Math.max(520,Math.min(1300,Math.abs(w)));CUE.obj=sg*Math.ceil((sg*TOQ.yaw+90)/360)*360;
+   TOQ.yaw=0;TOQ.feliz=2;destello();avisa('vueltaCuerpo');avisa('despierta')}
+  else TOQ.yaw=Math.max(-70,Math.min(70,envolver(TOQ.yaw)));return}
+ if(d.mov&&d.tipo!=='cuerpo'){var G=GIR[d.tipo];
+  if(d.punta){var w=quieto?0:Math.max(-2000,Math.min(2000,d.w*1.3));G.w=w;G.v=Math.max(140,Math.abs(w));G.rot='gira';
+   if(Math.abs(w)<260){G.rot='remata';var s2=w?Math.sign(w):(d.giro>=0?1:-1);G.obj=(s2>0?Math.ceil(G.a/360):Math.floor(G.a/360))*360;if(G.obj===G.a)G.obj+=s2*360}
+   var f=Math.abs(w);avisa(f>1100?'giraBrazo3':f>500?'giraBrazo2':'giraBrazo1')}
+  else{var vx=quieto?0:d.vx,vy=quieto?0:d.vy,sp=Math.hypot(vx,vy);
+   if(sp>1.3){var ux=vx/sp,uy=vy/sp,cs=(d.tipo==='L'?-1:1);G.ux=ux;G.uy=uy;G.nx=-uy*cs;G.ny=ux*cs;G.x0=G.ox;G.y0=G.oy;
+    G.R=Math.min(.75,.18+sp*.09);
+    /* que no se salga del lienzo */
+    var h=HIST[d.tipo],t=h[h.length-1],Hd=GEO.Hd,mg=Hd*.14,ex=Math.abs(ux)+.55*Math.abs(G.nx),ey=Math.abs(uy)+.55*Math.abs(G.ny);
+    var hx=(ux<0?t.x-mg:cv.width-mg-t.x)/Hd,hy=(uy<0?t.y-mg:cv.height-mg-t.y)/Hd;G.R=Math.max(.15,Math.min(G.R,hx/Math.max(.2,ex),hy/Math.max(.2,ey)));G.D=1.05+G.R*.6;G.pos='vuela';G.t=0;
+    G.rot='gira';G.w=(vx>=0?1:-1)*Math.min(1500,700+sp*220);avisa('lanza')}
+   else{G.pos='vuelve';G.a=d.a0;avisa('suelta')}}
+  chispitas(3);return}
  if(!d.mov&&performance.now()-d.t0<350){
   if(d.tipo==='cuerpo'){TOQ.salV=-1.25;TOQ.feliz=1.1;chispitas(8);avisa('salto')}
   else{TOQ.brazo[d.tipo]=null;var sd=d.tipo;var B=sd==='L'?cur.bi:cur.bd;B[2]+=40;avisa('brazo')}   /* toque en un brazo: lo sacude */
  }else if(d.tipo!=='cuerpo'){TOQ.brazo[d.tipo]=null;chispitas(4);avisa('suelta')}}
 cv.addEventListener('pointerup',suelta);cv.addEventListener('pointercancel',suelta);
 cv.addEventListener('pointerleave',function(){if(!TOQ.drag)CARA.mira(null)});
+CARA._dbg=function(){return{H:HIST,G:GIR,C:CUE,Q:GEO,DPR:DPR,emo:emo,yaw:cur.yaw,ok:puedeTocar(),P:PAUSA,I:!!INTRO,A:!!ACC,v:visible}};   /* solo para pruebas */
 return CARA}};

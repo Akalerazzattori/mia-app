@@ -72,6 +72,8 @@ html{background:#050305}
 .ic{width:56%;height:56%;display:block;filter:drop-shadow(0 0 4px rgba(94,235,255,.35))}
 #aj,#masb,#pausab{color:var(--c);border-color:rgba(94,235,255,.28);background:radial-gradient(circle at 50% 35%,#1f2a33,#14181f)}
 #ene,#status{cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* v133: «MIA» en mayúsculas; el estado se oculta por ahora y la energía queda centrada */
+#status{display:none!important}#top>#ene{position:absolute;left:50%;transform:translateX(-50%);margin-left:0}
 #ene s{text-decoration:none}#ene.pony i,#ene.pony s{display:none}#ene.pony b{font-size:16px}
 #burbuja{position:fixed;left:50%;top:calc(var(--sat) + 58px);transform:translate(-50%,-6px);max-width:min(92vw,420px);padding:10px 14px;border-radius:14px;
  background:rgba(18,24,32,.96);border:1px solid rgba(94,235,255,.35);color:#dff6ff;font-size:14px;line-height:1.4;z-index:40;box-shadow:0 6px 24px #000a,0 0 18px rgba(94,235,255,.12);
@@ -79,8 +81,8 @@ html{background:#050305}
 #burbuja.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 /* v132: botones dibujados (src/web/iconos): el círculo oscuro y el borde ya vienen en el dibujo */
 .ico{display:block;width:100%;height:100%;pointer-events:none;user-select:none;-webkit-user-select:none}
-#aj,#masb,#pausab,#kbx{background:none!important;border:0!important;padding:0;box-shadow:none}
-#aj .ico,#masb .ico,#pausab .ico,#kbx .ico{filter:drop-shadow(0 0 6px rgba(94,235,255,.25))}
+#aj,#masb,#pausab{background:none!important;border:0!important;padding:0;box-shadow:none}
+#aj .ico,#masb .ico,#pausab .ico{filter:drop-shadow(0 0 6px rgba(94,235,255,.25))}
 #masb.on .ico{filter:drop-shadow(0 0 10px rgba(94,235,255,.7)) brightness(1.15)}
 #enviar{background:none!important;padding:0}#enviar .ico{width:38px;height:38px}
 #rayo .ico{width:20px;height:20px;display:inline-block;vertical-align:middle}
@@ -211,7 +213,7 @@ body.kbopen #app{padding-bottom:0}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock" title="Mía">Mía</span><span id="ver">M.I.A. · v132</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube"><s id="rayo"><img class="ico" src="iconos/energia.webp" alt="" draggable="false"></s><i><u id="enef"></u></i><b id="enet">?</b><img id="ponyi" class="ico" src="iconos/pony.webp" alt="Modo básico" draggable="false"></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes"><img class="ico" src="iconos/ajustes.webp" alt="" draggable="false"></button></span></div>
+ <div id="top"><span id="clock" title="MIA">MIA</span><span id="ver">M.I.A. · v133</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube"><s id="rayo"><img class="ico" src="iconos/energia.webp" alt="" draggable="false"></s><i><u id="enef"></u></i><b id="enet">?</b><img id="ponyi" class="ico" src="iconos/pony.webp" alt="Modo básico" draggable="false"></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes"><img class="ico" src="iconos/ajustes.webp" alt="" draggable="false"></button></span></div>
  <div id="stage">
  <canvas id="onda" aria-hidden="true"></canvas>
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
@@ -246,7 +248,7 @@ body.kbopen #app{padding-bottom:0}
  <div id="burbuja" role="status" aria-live="polite"></div>
  </div>
  <div id="more">
-  <button id="kbx" type="button" class="rb" title="Cerrar el teclado" aria-label="Cerrar el teclado"><img class="ico" src="iconos/cerrar.webp" alt="" draggable="false"></button>
+  <button id="kbx" type="button" class="rb" title="Cerrar el teclado" aria-label="Cerrar el teclado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div id="caja"><input id="typed" placeholder="Escríbele a Mía" enterkeyhint="send" autocomplete="off" autocapitalize="sentences"><button id="dicta" type="button" title="Dictar: escucho y lo escribo aquí" aria-label="Dictar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/></svg></button><button id="enviar" type="button" title="Enviar" aria-label="Enviar"><img class="ico" src="iconos/enviar.webp" alt="" draggable="false"></button></div>
  </div>
  <div id="ocultos">

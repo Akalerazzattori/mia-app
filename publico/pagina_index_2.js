@@ -57,7 +57,7 @@ var MAUI=null,MAUI_C=null,MAUI_E='',ENE_MAUI=1;
 /* v118: Maui sale por defecto; quien eligió la de siempre la conserva (guardada como 'mia') */
 function apariencia(){var a='';try{a=localStorage.getItem('mia_apariencia')||''}catch(e){}return a!=='mia'&&window.MAUI?'maui':'mia'}
 function aplicaApariencia(){var a=apariencia();
- if(a==='maui'){if(!MAUI_C){MAUI_C=window.MAUI.monta($('maui'),'maui/',{toque:function(q){sfx(q==='salto'?'salto':q==='brazo'?'brazo':'suelta')}});MAUI_C.energia(ENE_MAUI)}
+ if(a==='maui'){if(!MAUI_C){MAUI_C=window.MAUI.monta($('maui'),'maui/',{toque:function(q){if(q==='despierta'){despiertaPorToque();return}sfx(SFX[q]?q:'suelta')}});MAUI_C.energia(ENE_MAUI)}
   if(!MAUI){MAUI=MAUI_C;MAUI_E='';document.body.classList.add('maui');MAUI.pausa(false);MAUI.entrada();setTimeout(function(){sfx('aparece')},150)}}
  else if(MAUI){MAUI.pausa(true);MAUI=null;document.body.classList.remove('maui')}}
 function puenteMaui(){
@@ -333,6 +333,13 @@ var SFX={
  brazo:{t:'triangle',lp:2000,n:[[740,880,0,.06,.6],[880,740,.07,.07,.5]]},                     // v105 Maui: le mueves un brazo
  suelta:{t:'sine',lp:1800,n:[[660,523,0,.12,.5]]},                                          // v105 Maui: sueltas el brazo y vuelve
  aparece:{t:'sine',lp:2600,vib:[9,18],n:[[330,660,0,.35,.6],[660,988,.3,.3,.5],[988,1175,.55,.25,.35]]}, // v105 Maui: aparece girando
+ giraBrazo1:{t:'triangle',lp:2000,vib:[10,22],n:[[523,740,0,.16,.5],[740,620,.15,.16,.4]]},          // v133 Maui: giras un brazo (suave) «wiush»
+ giraBrazo2:{t:'triangle',lp:2200,vib:[12,26],n:[[494,880,0,.18,.6],[880,659,.17,.2,.5],[659,784,.36,.14,.35]]}, // «wiushiwii»
+ giraBrazo3:{t:'triangle',lp:2400,vib:[14,30],n:[[440,988,0,.2,.65],[988,740,.19,.2,.55],[740,1047,.38,.18,.45],[1047,784,.55,.2,.35]]}, // «wiushiwiiiushh» (fuerte)
+ vueltaBrazo:{t:'sine',lp:1800,n:[[740,880,0,.06,.28]]},                                    // un «fiu» suave por cada vuelta del brazo
+ lanza:{t:'sine',lp:2400,vib:[9,20],n:[[392,1047,0,.32,.6],[1047,880,.3,.2,.4]]},          // lanzas el brazo: «wiiiish»
+ atrapa:{t:'triangle',lp:2000,n:[[988,660,0,.09,.55],[784,880,.1,.08,.45]]},                // el brazo vuelve a su sitio: «shiw-tic»
+ vueltaCuerpo:{t:'triangle',lp:2400,vib:[12,30],n:[[392,880,0,.3,.6],[880,659,.28,.22,.5],[659,988,.48,.22,.45],[988,523,.68,.4,.4]]}, // vuelta entera: «wishiwiwiwishuush»
  asustada:{t:'triangle',lp:2600,vib:[22,30],n:[[880,988,0,.07,.8],[988,880,.07,.07,.8],[880,988,.14,.07,.8],[988,1100,.21,.14,.8]]}
 };
 var sfxM=null,ultRx='';
@@ -2119,6 +2126,8 @@ function mirarOido(){
   if(o.n!==oidoN){oidoN=o.n;if(!awake&&!speaking&&soyLider())despiertaLocal()}
  }).catch(function(){});
 }
+// v133: si le das una vuelta entera a Maui arrastrándolo, se despierta (como el botón de encender)
+function despiertaPorToque(){try{if(!active)$('go').click();else if(!awake&&!speaking&&!talking)despiertaLocal()}catch(e){}}
 function despiertaLocal(){
  awake=true;committed='';interim='';setEmo('escuchando');status(textoEstado());graceUntil=Date.now()+25000;pub({emo:'escuchando',tu:'',mia:''});latido();
  $('me').style.opacity=1;$('me').textContent='…';quick=0;startSR();
