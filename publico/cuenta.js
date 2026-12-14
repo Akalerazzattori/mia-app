@@ -7,7 +7,7 @@
    - Con Google: no hay contraseña, así que la llave de cifrado la guarda el servidor (cifrado en reposo; el panel no la enseña).
      Si la cuenta tiene contraseña y se entra con Google, las claves de cerebros no se tocan en ese aparato (hace falta la contraseña).
    - Sin internet, M.I.A. sigue funcionando con lo que hay en el aparato y sube los cambios al volver.
-   - v106: sin cuenta también se entra («invitado»): todo se queda en este aparato, no se sincroniza nada y el cerebro de M.I.A.
+   - v106: sin cuenta también se entra («invitado»): la memoria se guarda solo en este aparato y no se sincroniza (las preguntas difíciles sí van al cerebro de M.I.A.) y el cerebro de M.I.A.
      da unas pocas respuestas al día. Si luego crea la cuenta (o entra), lo que hablaron se queda y se sube a la cuenta. */
 var CUENTA = (function () {
   'use strict';

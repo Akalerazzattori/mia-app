@@ -261,7 +261,7 @@ $('conectores').addEventListener('click', function (ev) {
 function pintarCuenta() {
   var d = CUENTA.datos(), c = CUENTA.cerebro(), u = CUENTA.ultima();
   $('sincro').hidden = $('salir').hidden = $('entrarInv').hidden = false;
-  if (CUENTA.invitado()) { $('cuentaInfo').textContent = 'Estás probando sin cuenta: lo que hablas con Mía se queda solo en este aparato.' + (c ? '\nCerebro de M.I.A. hoy: ' + c.usadas + ' de ' + c.tope + ' respuestas.' : '') + '\nCrea tu cuenta para guardar tu memoria y tenerla en todos tus aparatos (lo de aquí se conserva).';
+  if (CUENTA.invitado()) { $('cuentaInfo').textContent = 'Estás probando sin cuenta: tu memoria y tus conversaciones se guardan solo en este aparato. Lo que Mía no sabe contestar sola se pregunta a su cerebro en la nube (Cloudflare), que no lo guarda.' + (c ? '\nCerebro de M.I.A. hoy: ' + c.usadas + ' de ' + c.tope + ' respuestas.' : '') + '\nCrea tu cuenta para guardar tu memoria y tenerla en todos tus aparatos (lo de aquí se conserva).';
     $('sincro').hidden = $('salir').hidden = $('detBorrar').hidden = true; return; }
   $('entrarInv').hidden = true;
   if (!d) { $('cuentaInfo').textContent = 'Sin conexión: M.I.A. funciona con lo que hay en este aparato y subirá los cambios al volver internet.'; return; }

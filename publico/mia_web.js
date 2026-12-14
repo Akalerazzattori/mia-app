@@ -10,7 +10,7 @@
   function franjaInvitado() {
     if (document.getElementById('invbar')) return;
     var b = document.createElement('div'); b.id = 'invbar'; b.setAttribute('role', 'note');
-    b.innerHTML = 'Estás probando a Mía sin cuenta: lo que hables se queda solo en este aparato. <a href="entrar.html#crear">Crear cuenta</a> · <a href="entrar.html">Entrar</a><br><small>Mía es una IA (mínimo 14 años). Al usarla aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a> y la <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a>.</small>';
+    b.innerHTML = 'Estás probando a Mía sin cuenta: tu memoria se guarda solo en este aparato, pero lo que Mía no sabe contestar sola se pregunta a su cerebro en la nube. <a href="entrar.html#crear">Crear cuenta</a> · <a href="entrar.html">Entrar</a><br><small>Mía es una IA (mínimo 14 años). Al usarla aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a> y la <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a>.</small>';
     var st = b.style; st.position = 'fixed'; st.left = '0'; st.right = '0'; st.top = '0'; st.zIndex = '30'; st.background = '#1d1620'; st.color = '#cfd3ea'; st.fontSize = '12.5px';
     st.lineHeight = '1.35'; st.textAlign = 'center'; st.padding = 'calc(env(safe-area-inset-top, 0px) + 5px) 12px 5px'; st.borderBottom = '1px solid #3a2c34';
     Array.prototype.forEach.call(b.querySelectorAll('a'), function (a) { a.style.color = '#9db4ff'; });

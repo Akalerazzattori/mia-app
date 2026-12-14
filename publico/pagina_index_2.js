@@ -1084,7 +1084,7 @@ function conIcono(x,emo){x=String(x||'');if(/024|112|suicid|urgencias|emergencia
  if(emo==='triste'&&/lo siento|vaya|uf\b|te escucho|cuentame/.test(n))em='🤗';if(/buenas noches|a dormir|descansa/.test(n))em='🌙';
  if(!em||x.length>220)return x;CTX.icoT=ICO_N;return x.replace(/\s*$/,'')+' '+em}
 /* Otras formas de pedir lo mismo (v109): se reescriben a la forma que ya entienden las herramientas */
-/* v115: frases largas y otras formas de conjugar. Si una frase larga no encaja entera, se trocea
+/* v116: frases largas y otras formas de conjugar. Si una frase larga no encaja entera, se trocea
    (por la pregunta, por comas, «pero», «y»…), se le quita el relleno («quería preguntarte una cosa»,
    «me podrías decir»…) y se prueba cada trozo con lo que Mini Pony ya sabe. */
 var NUM_U={cero:0,un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintiun:21,veintiuna:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,doscientos:200,doscientas:200,trescientos:300,trescientas:300,cuatrocientos:400,cuatrocientas:400,quinientos:500,quinientas:500,seiscientos:600,seiscientas:600,setecientos:700,setecientas:700,ochocientos:800,ochocientas:800,novecientos:900,novecientas:900};
@@ -1311,13 +1311,13 @@ function cuando(t){var ahora=new Date(),m,ms;
  else if(d<=ahora){if(!m[5]&&h<12&&h+12>ahora.getHours()){d.setHours(h+12)}else d.setDate(d.getDate()+1)}
  return {t:d.getTime(),quita:m[0]}}
 function recordatorio(raw){var t=limpia(raw),R=lsGet('mia_recs',[]);
- if(window.REC_PEND&&Date.now()-REC_PEND.ts<300000&&t.split(' ').length<=7&&cuando(t)){var pd=REC_PEND;REC_PEND=null;t='recuerdame '+pd.txt+' '+t;raw=t}   // v115: «¿cuándo te aviso?» → «a las 6»
+ if(window.REC_PEND&&Date.now()-REC_PEND.ts<300000&&t.split(' ').length<=7&&cuando(t)){var pd=REC_PEND;REC_PEND=null;t='recuerdame '+pd.txt+' '+t;raw=t}   // v116: «¿cuándo te aviso?» → «a las 6»
  if(/\b(borra|quita|cancela|anula|elimina) (los |el |la |las |todos los |todas las |mis )?(recordatorios?|alarmas?|temporizador(es)?|avisos?)\b/.test(t)){lsSet('mia_recs',[]);return {r:R.length?'Hecho: he borrado '+(R.length===1?'el recordatorio':'los '+R.length+' recordatorios')+'.':'No tenías ningún recordatorio.',e:'contenta'}}
  if(/\b(que|cuales|cuantos) (recordatorios|alarmas|avisos)\b|\bmis (recordatorios|alarmas)\b|\btengo (algun|algo|alguna) (recordatorio|pendiente|alarma)\b/.test(t)){
   if(!R.length)return {r:'No tienes ningún recordatorio puesto.',e:'hablando'};
   return {r:'Tienes '+R.length+': '+R.map(function(x){var d=new Date(x.t);return (d.toDateString()===new Date().toDateString()?'a las ':'el '+d.getDate()+' a las ')+hhmm(d)+', '+x.txt}).join('; ')+'.',e:'hablando'}}
  var m=t.match(REC_RE);if(!m)return null;var c=cuando(m[1]);
- if(!c){var tx=m[1].replace(/^\s*(que|de|para|a)\s+/,'').trim();if(tx.length<3||/^(?:un|una) (?:alarma|temporizador)/.test(t))return null;window.REC_PEND={txt:tx,ts:Date.now()};return {r:'¿Cuándo te aviso para «'+corta(aMi(tx),60)+'»? Dime, por ejemplo, «a las 6» o «en una hora».',e:'curiosa',src:'⏰ recordatorio, en este aparato'}}   // v115: sin hora, se pregunta
+ if(!c){var tx=m[1].replace(/^\s*(que|de|para|a)\s+/,'').trim();if(tx.length<3||/^(?:un|una) (?:alarma|temporizador)/.test(t))return null;window.REC_PEND={txt:tx,ts:Date.now()};return {r:'¿Cuándo te aviso para «'+corta(aMi(tx),60)+'»? Dime, por ejemplo, «a las 6» o «en una hora».',e:'curiosa',src:'⏰ recordatorio, en este aparato'}}   // v116: sin hora, se pregunta
  var txt=m[1].replace(c.quita,' ').replace(/^\s*(que|de|para|a)\s+/,'').replace(/\s+(que|de|para)\s*$/,'').replace(/\s+/g,' ').trim();
  var orig=(raw||'').trim(),i=norm(orig).indexOf(txt);if(txt&&i>=0)txt=orig.substr(i,txt.length);
  var aviso=txt?aMi(txt):(/temporizador|alarma/.test(t)?'se acabó el tiempo':'me pediste que te avisara');
@@ -1349,7 +1349,7 @@ function sinCerebro(raw,d){d=d||{};if(raw!==ULT_RAW&&ULT_RAW)return;
  // la primera vez que se nota, se dice en una línea al final; luego ya no
  function nota(r){if(!agot||yaAvise()||crisisReciente())return r;if(/cerebro grande|cervell gran|big brain/.test(r)){marcaAviso();brainWarned=true;return r}marcaAviso();brainWarned=true;var v=d.vuelve||ULT_VUELVE;return r+L(' (Hoy voy sin cerebro grande'+(v?' hasta '+laHora(v):'')+'.)',' (Per cert: avui vaig sense cervell gran, en mode bàsic.)',' (By the way: no big brain today, I\'m on basics.)')}
  function dila(r,e,via,src){traza(raw,via);info((src||'🐴 Mini Pony')+tonoTxt());try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(nota(r),e||'curiosa',followUp)}
- var lg=entiendeLarga(raw,true);if(lg)return dila(lg.r,lg.e,lg.via);   // v115: frases largas, por trozos
+ var lg=entiendeLarga(raw,true);if(lg)return dila(lg.r,lg.e,lg.via);   // v116: frases largas, por trozos
  var mb=miniBase(t);if(mb)return dila(mb.r,mb.e,'regla-base');
  var ch=charla(t,raw,true);
  if(ch&&ch.p){info('📚 Buscando «'+ch.q+'»…');setEmo('pensando');ch.p.then(function(x){if(raw!==ULT_RAW)return;if(x)dila(x.r,x.e,'charla-busca',x.src);else dila(L('No encuentro nada de «'+corta(ch.q,50)+'». ¿Me lo dices de otra forma?','No trobo res de «'+ch.q+'».','I can\'t find anything on «'+ch.q+'».'),'curiosa','charla-busca')});return}
@@ -1639,7 +1639,7 @@ function cuerpoHaz(cu){window.CUERPO_ULT=null;if(!cu||!cu.acc||!window.MIA_CUERP
  try{MIA_CUERPO.haz(a,cu.v||1)}catch(e){}}
 function privado(raw){if(raw!==ULT_RAW&&ULT_RAW)return;var t=limpia(raw).replace(/^(?:(?:hola|holi|buenas|hey|ey|oye|eh)(?: mia)?\s+)+/,'');
  function dila(r,e,via){traza(raw,'privado-'+via);try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(r,e||'curiosa',followUp)}
- var lg=entiendeLarga(raw,true);if(lg)return dila(lg.r,lg.e,lg.via);   // v115: frases largas, por trozos
+ var lg=entiendeLarga(raw,true);if(lg)return dila(lg.r,lg.e,lg.via);   // v116: frases largas, por trozos
  var mb=miniBase(t);if(mb)return dila(mb.r,mb.e,'base');
  var ch=charla(t,raw,true);if(ch&&!ch.p)return dila(ch.r,ch.e,'charla');
  var sb=window.SABER&&SABER.buscar(t);if(sb)return dila(sb.r,sb.t==='apoyo'||sb.t==='salud'?'reposo':'curiosa','saber');   // v110: saber de Mía
