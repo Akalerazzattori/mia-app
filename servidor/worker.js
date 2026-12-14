@@ -879,6 +879,8 @@ async function revisarConfig(env, origen) {
   return { comprobaciones: c, google: env.GOOGLE_CLIENT_ID ? { origen, vueltas: [origen + '/api/admin/google', origen + '/api/google/vuelta'] } : null };
 }
 
+// v126: la página de entrar al panel la ve cualquiera, así que ya no explica cómo está montado (direcciones de Google, ADMIN_EMAILS…).
+// Esa ayuda está DENTRO del panel (pestaña «Configuración») y en docs/PANEL_SEGURIDAD.md (repo privado).
 const ENTRAR_ADMIN = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <link rel="manifest" href="/creador.webmanifest"><link rel="icon" type="image/png" href="/icono_creador.png"><link rel="apple-touch-icon" href="/icono_creador.png"><meta name="theme-color" content="#111316">
 <title>M.I.A. · Panel del Creador</title><style nonce="{{N}}">body{font-family:system-ui,-apple-system,sans-serif;background:#111316;color:#e8eaed;display:grid;place-items:center;min-height:100vh;margin:0}
@@ -886,12 +888,12 @@ form{background:#1b1e23;border:1px solid #2e333a;padding:28px;border-radius:14px
 button{background:linear-gradient(#e4e7eb,#b9bfc7);color:#111316;border:0;font-weight:600;cursor:pointer}#e{color:#ff8a7a;min-height:1.2em;margin-top:8px}.oculto{display:none}#g{display:flex;justify-content:center;min-height:44px;margin-top:10px}
 .nota{font-size:13px;color:#9aa1ab;margin:6px 0 0}details{margin-top:14px;font-size:13px;color:#9aa1ab}summary{cursor:pointer}code{display:block;word-break:break-all;background:#111316;border:1px solid #2e333a;border-radius:7px;padding:6px 8px;margin:6px 0;color:#e8eaed;user-select:all}.ok{color:#7fe0a8}</style></head>
 <body><form id="f"><h2><img src="/icono_creador.png" alt="">Panel del Creador</h2>
-<div id="paso1" class="oculto"><p class="nota">Paso 1 de 2: entra con tu cuenta de Google.</p><div id="g"></div><details><summary>¿Google dice «Error 400: redirect_uri_mismatch»?</summary><p>No hay que reinstalar nada: falta apuntar esta dirección en Google Cloud ▸ APIs y servicios ▸ Credenciales ▸ tu cliente OAuth ▸ <b>URI de redireccionamiento autorizados</b>:</p><code id="uri"></code><p>Y en <b>Orígenes de JavaScript autorizados</b>:</p><code id="ori"></code><p>Guarda y espera unos 5 minutos. Si aun así no puedes entrar, quita ADMIN_EMAILS en Cloudflare y entra solo con la clave.</p></details></div>
+<div id="paso1" class="oculto"><p class="nota">Paso 1 de 2: entra con tu cuenta de Google.</p><div id="g"></div></div>
 <div id="paso2"><p class="nota oculto" id="gok">✓ Google confirma que eres tú. Paso 2 de 2: la clave.</p>
 <input type="password" id="k" placeholder="Clave del Creador" autocomplete="current-password" required><button>Entrar</button></div><div id="e"></div></form>
 <script nonce="{{N}}">(function(){var G='{{G}}',NO='{{NO}}',PASE='{{P}}',ERR='{{E}}',$=function(i){return document.getElementById(i)};
 /* segunda llave: el botón de Google lleva a /api/admin/google, que comprueba la cuenta y devuelve esta página con PASE (paso 2) */
-if(ERR)$('e').textContent=ERR;$('uri').textContent=location.origin+'/api/admin/google';$('ori').textContent=location.origin;
+if(ERR)$('e').textContent=ERR;
 if(G&&!PASE){$('paso2').className='oculto';$('k').required=false;$('paso1').className='';
  var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.nonce='{{N}}';s.onerror=function(){$('e').textContent='No se ha podido cargar Google. Revisa la conexión y recarga.'};
  s.onload=function(){google.accounts.id.initialize({client_id:G,ux_mode:'redirect',login_uri:location.origin+'/api/admin/google',nonce:NO,auto_select:false,itp_support:true,callback:function(){}});

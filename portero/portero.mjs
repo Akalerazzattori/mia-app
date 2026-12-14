@@ -1,4 +1,4 @@
-/* M.I.A. · PORTERO (v114, en preparación)
+/* M.I.A. · PORTERO (v114; IP real arreglada en v126)
    Qué hace: la gente entra por aquí (tu dominio o *.onrender.com) y el portero le trae Mía desde Cloudflare.
    Ese viaje va de servidor a servidor fuera de España, así que los cortes de LaLiga no le afectan.
    No guarda nada: ni conversaciones, ni direcciones, ni registros. Sin dependencias (Node 20 o más).
@@ -22,9 +22,13 @@ const FUERA_IDA = new Set(['host', 'connection', 'keep-alive', 'proxy-connection
   'x-forwarded-host', 'x-forwarded-proto', 'cf-ray', 'cf-ipcountry', 'cf-visitor', 'cdn-loop', 'cf-access-jwt-assertion', 'cf-access-client-id', 'cf-access-client-secret']);
 const FUERA_VUELTA = new Set(['connection', 'keep-alive', 'transfer-encoding', 'content-encoding', 'content-length', 'set-cookie', 'alt-svc', 'cf-ray', 'server', 'nel', 'report-to']);
 
+/* v126: la IP real. Antes se cogía la PRIMERA de X-Forwarded-For, pero Render AÑADE a esa lista sin borrar lo que trae la
+   petición: cualquiera podía inventarse una IP en cada intento y saltarse los frenos por IP (contraseñas, panel, visitas).
+   Ahora: primero CF-Connecting-IP, que pone (y machaca) el Cloudflare que Render tiene delante, así que no se puede falsear; y,
+   si faltan, la ÚLTIMA de X-Forwarded-For (la que añade el propio Render), nunca la primera. */
 function ipReal(req) {
-  const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  const ip = xff || req.socket.remoteAddress || '';
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const ip = String(req.headers['cf-connecting-ip'] || '').trim() || xff[xff.length - 1] || req.socket.remoteAddress || '';
   return /^[0-9a-f.:]{3,45}$/i.test(ip) ? ip : '';
 }
 
