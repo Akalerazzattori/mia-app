@@ -7,12 +7,13 @@ var VUELTA = location.origin + location.pathname;
 
 /* ---------- apartados: lista principal y una página por apartado (#cuenta, #cerebros…) ---------- */
 var NOMBRES = { cuenta: 'Tu cuenta', plus: 'Mía Plus', cerebros: 'Cerebros y energía', conectores: 'Conectores', tu: 'Personalización', memoria: 'Memoria y datos', ayuda: 'Ayuda y denuncias', creador: 'Creador' };
+var ICONO = { cuenta: 'cuenta', plus: 'plus', cerebros: 'cerebros', conectores: 'conectores', tu: 'personalizacion', memoria: 'memoria', ayuda: 'ayuda', creador: 'creador' };
 function mostrar() {
   var h = location.hash.slice(1); if (!NOMBRES[h]) h = '';
   document.body.classList.toggle('en-pag', !!h);
   document.querySelectorAll('.pag').forEach(function (x) { x.classList.toggle('on', x.dataset.pag === h); });
-  $('titulo').textContent = h ? NOMBRES[h] : 'Tus ajustes';
-  $('volver').textContent = h ? '‹ Ajustes' : '← Volver a M.I.A.'; $('volver').href = h ? '#' : './';
+  $('titulo').innerHTML = h ? '<img class="ti" src="iconos/' + ICONO[h] + '.webp" alt="">' + NOMBRES[h] : 'Tus ajustes';
+  $('volver').querySelector('span').textContent = h ? 'Ajustes' : 'Volver a M.I.A.'; $('volver').href = h ? '#' : './';
   window.scrollTo(0, 0);
 }
 function ir(h) { if (location.hash !== '#' + h) location.hash = h; else mostrar(); }

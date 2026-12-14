@@ -146,8 +146,9 @@ html{background:#050305}
 /* v95: pantalla limpia — micro en el centro y ⌨ al lado; conversación con scroll; modo teclado */
 #dock{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;justify-items:center;gap:0}
 #dock>*{grid-row:1}#habla{grid-column:2}
-#masb{grid-column:3;justify-self:start;margin-left:26px}
-#privb{grid-column:1;justify-self:end;margin-right:26px}
+/* v134: el teclado a la izquierda del micro (lo pidió Marc) y el candado a la derecha */
+#masb{grid-column:1;justify-self:end;margin-right:26px}
+#privb{grid-column:3;justify-self:start;margin-left:26px}
 html.web #privb{display:none}
 #chatw{position:relative;flex:0 0 auto;display:flex;min-height:0}
 #subs{flex:1;max-height:30vh;min-height:52px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;display:flex;flex-direction:column;gap:8px;padding:4px 18px 8px;text-align:left;justify-content:flex-start}
@@ -213,7 +214,7 @@ body.kbopen #app{padding-bottom:0}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock" title="MIA">MIA</span><span id="ver">M.I.A. · v133</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube"><s id="rayo"><img class="ico" src="iconos/energia.webp" alt="" draggable="false"></s><i><u id="enef"></u></i><b id="enet">?</b><img id="ponyi" class="ico" src="iconos/pony.webp" alt="Modo básico" draggable="false"></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes"><img class="ico" src="iconos/ajustes.webp" alt="" draggable="false"></button></span></div>
+ <div id="top"><span id="clock" title="MIA">MIA</span><span id="ver">M.I.A. · v134</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube"><s id="rayo"><img class="ico" src="iconos/energia.webp" alt="" draggable="false"></s><i><u id="enef"></u></i><b id="enet">?</b><img id="ponyi" class="ico" src="iconos/pony.webp" alt="Modo básico" draggable="false"></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes"><img class="ico" src="iconos/ajustes.webp" alt="" draggable="false"></button></span></div>
  <div id="stage">
  <canvas id="onda" aria-hidden="true"></canvas>
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
