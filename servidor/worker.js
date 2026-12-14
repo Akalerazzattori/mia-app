@@ -18,6 +18,7 @@ const CK_USUARIO = '__Host-mia', CK_ADMIN = '__Host-mia_adm';
 // Se apunta lo que gasta cada respuesta (según sus palabras) y se para en «neuronas_dia» (9.000: deja margen). Así caben
 // todas las respuestas que quepan (unas 300-500 al día con respuestas cortas), sin pasarse nunca de lo gratis.
 // «tope_global» queda como freno de seguridad en respuestas. «invitado_dia»: respuestas al día de quien prueba sin cuenta.
+const NEURONAS_GRATIS = 10000;   // lo que Cloudflare regala al día en Workers AI
 const AJUSTES_DEF = { prueba_dia: '15', plus_dia: '150', tope_global: '1500', neuronas_dia: '9000', invitado_dia: '8', registro: '1' };
 // Precio de Gemma 4 26B en Workers AI (developers.cloudflare.com/workers-ai/platform/pricing, 13/12/2026): neuronas por millón de palabras-trozo (tokens)
 const NEU_ENTRADA = 9091, NEU_SALIDA = 27273;
@@ -820,11 +821,12 @@ async function adminApi(env, req, url) {
     await registrarAdmin(env, (d.borrar ? 'borró' : 'marcó') + ' la denuncia ' + id);
     return json({ ok: 1 });
   }
+  if (req.method === 'GET' && p === 'config') return json(await revisarConfig(env, new URL(req.url).origin));
   if (req.method === 'POST' && p === 'ajustes') {
     const d = await leerJSON(req, 2000), ps = [];
     Object.keys(AJUSTES_DEF).forEach((k) => {
       if (!(k in d)) return;
-      const v = k === 'registro' ? (d[k] ? '1' : '0') : String(Math.max(0, Math.min(100000, parseInt(d[k], 10) || 0)));
+      const v = k === 'registro' ? (d[k] ? '1' : '0') : String(Math.max(0, Math.min(k === 'neuronas_dia' ? NEURONAS_GRATIS : 100000, parseInt(d[k], 10) || 0)));   // v113: más de 10.000 neuronas costaría dinero
       ps.push(env.DB.prepare('INSERT INTO ajustes(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, v));
     });
     if (ps.length) await env.DB.batch(ps);
@@ -834,19 +836,43 @@ async function adminApi(env, req, url) {
   return json({ error: 'no existe' }, 404);
 }
 
+/* v113: revisión de la configuración (pestaña «Configuración» del panel). Solo dice SI cada cosa está puesta, nunca su valor.
+   Sirve para ver de un vistazo lo que se puede haber desconfigurado en Cloudflare o en Google. */
+async function revisarConfig(env, origen) {
+  const c = [], pon = (grupo, nombre, estado, nota) => c.push({ grupo, nombre, estado, nota });   // estado: ok | aviso | mal
+  const lista = segundaLlave(env), aj = await ajustes(env);
+  pon('Seguridad', 'Modo de pruebas apagado (PRUEBAS)', env.PRUEBAS === '1' ? 'mal' : 'ok', env.PRUEBAS === '1'
+    ? 'PRUEBAS = 1 en la app publicada: quita esa variable en Cloudflare YA (deja borrar los frenos y usar internet falso).' : 'Bien: PRUEBAS no está puesta.');
+  pon('Seguridad', 'Clave del Creador (ADMIN_KEY)', String(env.ADMIN_KEY || '').length >= 32 ? 'ok' : 'aviso',
+    String(env.ADMIN_KEY || '').length >= 32 ? 'Larga (32 caracteres o más).' : 'Funciona, pero conviene una de 32 caracteres o más.');
+  pon('Seguridad', 'Segunda llave con Google (ADMIN_EMAILS)', lista ? 'ok' : 'aviso', lista
+    ? lista.length + (lista.length === 1 ? ' cuenta de Google puede' : ' cuentas de Google pueden') + ' entrar al panel.'
+    : (env.GOOGLE_CLIENT_ID ? 'No está puesta: se entra solo con la clave.' : 'Falta GOOGLE_CLIENT_ID: se entra solo con la clave.'));
+  pon('Seguridad', 'Cloudflare Access delante del panel', accessActivo(env) ? 'ok' : 'aviso', accessActivo(env) ? 'Activo.' : 'Opcional. Sin él, el panel queda protegido por la clave y Google.');
+  pon('Seguridad', 'Freno anti-robots al crear cuentas (Turnstile)', robotActivo(env) ? 'ok' : 'aviso', robotActivo(env) ? 'Activo.' : (env.TURNSTILE_SITE ? 'Falta TURNSTILE_SECRET en Cloudflare.' : 'No está puesto.'));
+  pon('Seguridad', 'Frenos por conexión (LIMITE_PUBLICO, LIMITE_VISITAS)', env.LIMITE_PUBLICO && env.LIMITE_VISITAS ? 'ok' : 'aviso', env.LIMITE_PUBLICO && env.LIMITE_VISITAS ? 'Activos.' : 'Falta alguno en wrangler.jsonc (ratelimits).');
+  pon('Servicio', 'Base de datos (DB)', env.DB ? 'ok' : 'mal', env.DB ? 'Conectada.' : 'Sin base de datos no funciona nada.');
+  pon('Servicio', 'Cerebro de M.I.A. (AI)', env.AI ? 'ok' : 'mal', env.AI ? 'Conectado.' : 'Falta el enlace AI en wrangler.jsonc.');
+  pon('Servicio', 'Voces premium (VOCES)', env.VOCES ? 'ok' : 'aviso', env.VOCES ? 'Conectado.' : 'Falta el KV VOCES: Rocío no se puede bajar.');
+  pon('Servicio', 'Entrar con Google (GOOGLE_CLIENT_ID)', env.GOOGLE_CLIENT_ID ? 'ok' : 'aviso', env.GOOGLE_CLIENT_ID ? 'Puesto.' : 'No está puesto: nadie puede entrar con Google.');
+  const neu = parseInt(aj.neuronas_dia, 10) || 0;
+  pon('Gasto', 'Gasto máximo del cerebro dentro de lo gratis', neu <= NEURONAS_GRATIS ? 'ok' : 'mal', neu <= NEURONAS_GRATIS ? neu + ' de ' + NEURONAS_GRATIS + ' neuronas al día.' : 'Más de ' + NEURONAS_GRATIS + ': podría costar dinero. Bájalo en «Servicio».');
+  return { comprobaciones: c, google: env.GOOGLE_CLIENT_ID ? { origen, vueltas: [origen + '/api/admin/google', origen + '/api/google/vuelta'] } : null };
+}
+
 const ENTRAR_ADMIN = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<link rel="manifest" href="/creador.webmanifest"><link rel="icon" type="image/png" href="/icono_creador.png"><link rel="apple-touch-icon" href="/icono_creador.png"><meta name="theme-color" content="#120e08">
-<title>M.I.A. · Panel del Creador</title><style nonce="{{N}}">body{font-family:system-ui,sans-serif;background:#120e08;color:#f3ecdf;display:grid;place-items:center;min-height:100vh;margin:0}
-form{background:#1d160c;padding:28px;border-radius:14px;width:min(360px,90vw)}input,button{width:100%;box-sizing:border-box;padding:12px;margin-top:10px;border-radius:9px;border:1px solid #3a2d17;background:#120e08;color:inherit;font-size:16px}
-button{background:#e5a52e;color:#1a1206;border:0;font-weight:600;cursor:pointer}#e{color:#ff8a7a;min-height:1.2em;margin-top:8px}.oculto{display:none}#g{display:flex;justify-content:center;min-height:44px;margin-top:10px}
-.nota{font-size:13px;color:#c9b998;margin:6px 0 0}.ok{color:#7fe0a8}</style></head>
-<body><form id="f"><h2>👑 Panel del Creador</h2>
-<div id="paso1" class="oculto"><p class="nota">Paso 1 de 2: entra con tu cuenta de Google.</p><div id="g"></div></div>
+<link rel="manifest" href="/creador.webmanifest"><link rel="icon" type="image/png" href="/icono_creador.png"><link rel="apple-touch-icon" href="/icono_creador.png"><meta name="theme-color" content="#111316">
+<title>M.I.A. · Panel del Creador</title><style nonce="{{N}}">body{font-family:system-ui,-apple-system,sans-serif;background:#111316;color:#e8eaed;display:grid;place-items:center;min-height:100vh;margin:0}
+form{background:#1b1e23;border:1px solid #2e333a;padding:28px;border-radius:14px;width:min(360px,90vw)}h2{display:flex;align-items:center;gap:10px;font-weight:600;margin:0 0 6px}h2 img{width:34px;height:34px;border-radius:8px}input,button{width:100%;box-sizing:border-box;padding:12px;margin-top:10px;border-radius:9px;border:1px solid #2e333a;background:#111316;color:inherit;font-size:16px}
+button{background:linear-gradient(#e4e7eb,#b9bfc7);color:#111316;border:0;font-weight:600;cursor:pointer}#e{color:#ff8a7a;min-height:1.2em;margin-top:8px}.oculto{display:none}#g{display:flex;justify-content:center;min-height:44px;margin-top:10px}
+.nota{font-size:13px;color:#9aa1ab;margin:6px 0 0}details{margin-top:14px;font-size:13px;color:#9aa1ab}summary{cursor:pointer}code{display:block;word-break:break-all;background:#111316;border:1px solid #2e333a;border-radius:7px;padding:6px 8px;margin:6px 0;color:#e8eaed;user-select:all}.ok{color:#7fe0a8}</style></head>
+<body><form id="f"><h2><img src="/icono_creador.png" alt="">Panel del Creador</h2>
+<div id="paso1" class="oculto"><p class="nota">Paso 1 de 2: entra con tu cuenta de Google.</p><div id="g"></div><details><summary>¿Google dice «Error 400: redirect_uri_mismatch»?</summary><p>No hay que reinstalar nada: falta apuntar esta dirección en Google Cloud ▸ APIs y servicios ▸ Credenciales ▸ tu cliente OAuth ▸ <b>URI de redireccionamiento autorizados</b>:</p><code id="uri"></code><p>Y en <b>Orígenes de JavaScript autorizados</b>:</p><code id="ori"></code><p>Guarda y espera unos 5 minutos. Si aun así no puedes entrar, quita ADMIN_EMAILS en Cloudflare y entra solo con la clave.</p></details></div>
 <div id="paso2"><p class="nota oculto" id="gok">✓ Google confirma que eres tú. Paso 2 de 2: la clave.</p>
 <input type="password" id="k" placeholder="Clave del Creador" autocomplete="current-password" required><button>Entrar</button></div><div id="e"></div></form>
 <script nonce="{{N}}">(function(){var G='{{G}}',NO='{{NO}}',PASE='{{P}}',ERR='{{E}}',$=function(i){return document.getElementById(i)};
 /* segunda llave: el botón de Google lleva a /api/admin/google, que comprueba la cuenta y devuelve esta página con PASE (paso 2) */
-if(ERR)$('e').textContent=ERR;
+if(ERR)$('e').textContent=ERR;$('uri').textContent=location.origin+'/api/admin/google';$('ori').textContent=location.origin;
 if(G&&!PASE){$('paso2').className='oculto';$('k').required=false;$('paso1').className='';
  var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.nonce='{{N}}';s.onerror=function(){$('e').textContent='No se ha podido cargar Google. Revisa la conexión y recarga.'};
  s.onload=function(){google.accounts.id.initialize({client_id:G,ux_mode:'redirect',login_uri:location.origin+'/api/admin/google',nonce:NO,auto_select:false,itp_support:true,callback:function(){}});

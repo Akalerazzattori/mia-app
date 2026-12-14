@@ -25,7 +25,9 @@ var EMO={
  curiosa:E({f:1,pup:20,sc:.86},{f:1,pup:24,sc:1.2},{head:11,col:[170,250,210]}),
  cantando:E({f:.38},null,{head:-6,bnc:5,bnf:3,col:[140,250,255]}),
  reojo:E({f:1,pup:20,lt:.4,gx:30},null,{head:3}),
- asustada:E({f:1,pup:9,sc:1.12},null,{shk:2.6,shf:46,col:[210,255,255]})
+ asustada:E({f:1,pup:9,sc:1.12},null,{shk:2.6,shf:46,col:[210,255,255]}),
+ girando:E({f:.4,gy:-4},null,{head:-5,bnc:7,bnf:3.2,col:[150,250,255]}),   // v112: con Maui da una vuelta; aquí, ojos contentos que botan
+ saludando:E({f:.4,gy:-4},null,{head:-8,bnc:3,bnf:2.4})
 };
 Object.keys(EMO).forEach(function(k){var e=EMO[k];e.L=Object.assign({},BASE,e.L);e.R=e.R?Object.assign({},BASE,e.R):Object.assign({},e.L)});
 function cp(e){return{L:Object.assign({},e.L),R:Object.assign({},e.R),head:e.head,col:e.col.slice(),shk:e.shk,bnc:e.bnc}}
@@ -459,7 +461,7 @@ function mejorVoz(lang){var l=lang.slice(0,2).toLowerCase(),vs=vocesDe(l);
 var SAYN=0;
 var ultimaFrase='',ultimaContenido='';var COMODIN_RE=/^(¿Cómo\? Esa no la he pillado|¿Eso era para mí\?|Perdona, no te he entendido|Te escucho\. ¿Y eso cómo lo ves tú\?|Mmm\. Cuéntame más|Vale\. ¿Y qué te gustaría hacer con eso\?|Ya\. ¿Por dónde quieres seguir\?|Te sigo\. ¿Y eso cómo te hace sentir\?|Ajá\. Cuéntame un poco más|Ya veo\. ¿Y qué te gustaría que pasara\?|Perdona, me he explicado fatal|Perdona, te lo digo más claro|Esa en 🔒 modo privado|Estoy en modo privado)/;
 // red de seguridad: una etiqueta de emoción ((pícara), [contenta]…) nunca se enseña ni se dice
-var EMO_ETQ=/[\[(]\s*(reposo|contenta|riendo|triste|enfadada|sorprendida|p[ií]cara|cansada|curiosa|enamorada|cantando|asustada|pensando|dormida|hablando|llorando|escuchando)\s*[\])]/gi;
+var EMO_ETQ=/[\[(]\s*(reposo|contenta|riendo|triste|enfadada|sorprendida|p[ií]cara|cansada|curiosa|enamorada|cantando|asustada|pensando|dormida|hablando|llorando|escuchando|girando|saludando)\s*[\])]/gi;
 function say(text,emotion,after,forzar,reanudar){text=String(text||'').replace(/^[\s*_]+/,'').replace(EMO_ETQ,'').replace(/\s{2,}/g,' ').trim()||'…';
  var ver=reanudar?text:conIcono(text,emotion),BOT=window.MIA_BOTONES;window.MIA_BOTONES=null;if(window.__capt){var cpt=window.__capt;window.__capt=null;setTimeout(function(){cpt(ver)},0)}
  text=text.replace(EMOJI_RE,' ').replace(/\s{2,}/g,' ').replace(/\s+([.,!?])/g,'$1').trim()||'…';ultimaFrase=text;if(!COMODIN_RE.test(text))ultimaContenido=text;   // los iconos se ven, no se leen en voz alta
@@ -621,7 +623,7 @@ function botones(lista){window.MIA_BOTONES=lista}
 function urlYT(q){return 'https://www.youtube.com/results?search_query='+encodeURIComponent(q)}
 function urlSP(q){return 'https://open.spotify.com/search/'+encodeURIComponent(q)}
 function urlMap(q){return 'https://www.google.com/maps/search/'+encodeURIComponent(q)}
-function capaz(){return L(elige(['Más de lo que parece: el tiempo, cuentas, monedas, noticias, recordatorios, canciones, buscar en internet y quién es quién. Pídeme una y lo ves 😏','Pues mira: te busco cosas en internet, te pongo canciones, te digo el tiempo, hago cuentas y te recuerdo lo que no quieras olvidar. ¿Por cuál empezamos?'],'capaz'),'Sense el cervell gran faig força coses: hora, data, comptes, el temps, monedes, notícies, festius, recordatoris, Viquipèdia, cançons, acudits i xerrar.','Without the big brain I still do plenty: time, date, sums, weather, currency, news, holidays, reminders, Wikipedia, songs, jokes and chat.')}
+function capaz(){return L(elige(['Más de lo que parece: el tiempo, cuentas, monedas, noticias, recordatorios, canciones, buscar en internet y quién es quién. Pídeme una y lo ves 😏','Pues mira: te busco cosas en internet, te pongo canciones, te digo el tiempo, hago cuentas y te recuerdo lo que no quieras olvidar. ¿Por cuál empezamos?'],'capaz'),'Sense el cervell gran faig força coses: hora, data, comptes, el temps, monedes, notícies, festius, recordatoris, Viquipèdia, cançons, acudits i xerrar.','Without the big brain I still do plenty: time, date, sums, weather, currency, news, holidays, reminders, Wikipedia, songs, jokes and chat.')+(apariencia()==='maui'?L(' Y con este cuerpo bailo, salto, giro y saludo: pídemelo.',' I amb aquest cos ballo, salto i saludo.',' And with this body I dance, jump, spin and wave.'):'')}
 // Lo que Mini Pony contesta él mismo, antes que nada. Devuelve {r,e} o {p:promesa} o null.
 /* ---------- Mini Pony base (v107): lo que salió mal en la prueba a ciegas (tools/ciego_1.txt) ----------
    miniApp: la app, tus datos y órdenes que no puede cumplir. Siempre aquí mismo (con o sin cerebro grande): son hechos de la app, la nube los podría inventar.
@@ -1103,6 +1105,7 @@ function reply(raw,reint){
  // trozo suelto del dictado («… por favor» que llega aparte): no merece otra respuesta
  if(!reint&&/^(por favor|porfa|porfavor|eh|em|mmm|pues|bueno)$/.test(t)&&HIST.length&&Date.now()-HIST[HIST.length-1].ts<6000)return followUp();
  if(!reint){histPush(t);ULT_RAW=raw}
+ var cu=cuerpo(t);if(!cu)window.CUERPO_ULT=null;if(cu){marcaTema(t);traza(raw,'cuerpo');info('🐴 Mini Pony · mi cuerpo, sin gastar nada');setEmo(cu.e);setTimeout(function(){cuerpoHaz(cu);say(cu.r,cu.e,cu.hold?function(){setTimeout(followUp,cu.hold)}:followUp)},150);return}
  var sg=seguimiento(t);
  if(sg&&sg.r){traza(raw,'contexto');info('🐴 Mini Pony · sigo el hilo');setEmo('curiosa');setTimeout(function(){say(sg.r,'curiosa',followUp)},300);return}
  if(sg&&sg.tiempo&&!PRIV.local&&(!window.CONECTORES||CONECTORES.activo('tiempo'))){traza(raw,'contexto-tiempo');info('🐴 Mini Pony · mirando…'+tonoTxt());setEmo('pensando');status('Pensando…');tiempo(sg.tiempo).then(function(x){usarHerr(raw,x)});return}
@@ -1455,6 +1458,104 @@ function pony(raw,tono){
  return r?{r:r,e:e,sleep:sleep}:null}
 
 /* Modo privado (v107): contesta todo Mini Pony (charla, reglas, ánimo…) sin internet; antes solo contestaba pony() y lo demás era «estoy en modo privado» */
+/* ---------- v112: lo que se le pide al cuerpo de Mía (Maui), en cualquier modo y con cualquier cerebro ----------
+   Entiende la frase y llama a MIA_CUERPO.haz (v111, la parte del cuerpo): «baila», «salta tres veces», «da una vuelta»,
+   «enséñame la espalda», «gira a la izquierda», «levanta los brazos», «saluda a Lucía», «haz algo divertido», «escóndete»,
+   «ponte triste», «eres muy guapa», «qué fea eres», «¿qué sabes hacer con tu cuerpo?», «ponte Maui» / «quítate el robot».
+   Con la cara de siempre no hay cuerpo: lo dice con gracia y pone la emoción en los ojos.
+   CUERPO_TXT es lo que leen los cerebros de la nube (pony.js): pueden mover el cuerpo con [[haz: baila]] o [[haz: salta 3]]. */
+var CUERPO_EMO={triste:'triste',tristona:'triste',pena:'triste',contenta:'contenta',contento:'contenta',feliz:'contenta',alegre:'contenta',alegria:'contenta',enfadada:'enfadada',enfadado:'enfadada',enfado:'enfadada',cabreada:'enfadada',cabreado:'enfadada',enojada:'enfadada',enojado:'enfadada',mosqueada:'enfadada',seria:'enfadada',serio:'enfadada',rabia:'enfadada',sorprendida:'sorprendida',sorprendido:'sorprendida',sorpresa:'sorprendida',asustada:'asustada',asustado:'asustada',miedo:'asustada',susto:'asustada',pensativa:'pensando',pensativo:'pensando',pensando:'pensando',cansada:'cansada',cansado:'cansada',sueno:'cansada',enamorada:'enamorada',enamorado:'enamorada',amor:'enamorada',picara:'picara',picaro:'picara',traviesa:'picara',pillina:'picara',curiosa:'curiosa',curioso:'curiosa',llorando:'llorando',lloras:'llorando',llorar:'llorando',riendo:'riendo',risa:'riendo',reir:'riendo',ries:'riendo',dormida:'dormida',dormido:'dormida',duermes:'dormida'};
+var CUERPO_NUM={un:1,una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:5,siete:5,ocho:5,nueve:5,diez:5,mil:5,cien:5};
+var CUERPO_TXT='Puedes llevar dos apariencias: la de siempre (solo ojos de luz, sin cuerpo) o Maui, un robot mascota de cerámica, madera y piedra turquesa con cuerpo y brazos (mira «apariencia» y «cuerpo» en tu estado). Si llevas a Maui y te piden algo con el cuerpo, HAZLO: escribe en tu respuesta la orden [[haz: X]] (o [[haz: X N]] para repetir, N de 1 a 5), una sola vez, y di una frase corta y graciosa sin explicar la técnica. X puede ser: salta, vuelta, saluda, baila, presume (vuelta, brazos arriba y salto: para cuando te dicen algo bonito), algo (algo divertido al azar: para «haz algo»), izquierda, derecha, espalda, brazos, desaparece (vuelves sola al rato) y aparece. Las emociones del principio ([contenta], [triste], [girando], [saludando]…) también se ven en tu cuerpo. Si te dicen que eres guapa, presume; si te dicen que eres fea, contesta con humor y sin enfadarte (puedes darte la vuelta con [[haz: espalda]]). Nunca digas que no puedes moverte llevando a Maui. Si llevas la cara de siempre, no tienes cuerpo: dilo con gracia y explica que con «ponte Maui» (o en Ajustes ▸ Personalización ▸ Apariencia) te sale el cuerpo. La persona también puede tocarte: un toque corto te hace dar un saltito, arrastrarte te gira y te puede mover los brazos con el dedo.';
+window.CUERPO_TXT=CUERPO_TXT;
+function cuerpoSabe(){var m=window.MIA_CUERPO&&MIA_CUERPO.tiene();
+ return L((m?'Con este cuerpo de Maui ':'Ahora llevo la cara de siempre, solo ojos. Con Maui ')+'sé bailar, saltar (dime cuántas veces), dar vueltas, saludar, enseñarte la espalda, girarme a un lado, levantar los brazos, presumir, esconderme y volver a salir, y hacer algo divertido si me dices «haz algo». Caras también: contenta, triste, enfadada, sorprendida, asustada, enamorada, pícara… Y si me tocas doy un saltito; si me arrastras, me giro.'+(m?'':' Dime «ponte Maui» y me lo pongo.'),
+  'Sé ballar, saltar, fer voltes, saludar, ensenyar l\'esquena, aixecar els braços i presumir. Si em toques, faig un saltet.'+(m?'':' Digues «posa\'t Maui».'),
+  'I can dance, jump, spin, wave, show my back, raise my arms and show off. Tap me and I hop.'+(m?'':' Say «switch to Maui».'))}
+function cuerpo(t){
+ t=String(t||'').replace(/^(?:(?:mia|oye|eh|ey|venga|vamos|anda|porfa|por favor|a ver|va|hola|vale|bueno|y)\s+)+/,'');var t0;do{t0=t;t=t.replace(/\s+(?:por favor|porfa|porfi|mia|anda|venga|un poco|un poquito|un rato|un ratito|ahora|para mi|ya|va|vale)$/,'')}while(t!==t0);t=t.trim();
+ if(!t||t.split(' ').length>10)return null;
+ var m=!!(window.MIA_CUERPO&&MIA_CUERPO.tiene()),pide='^(?:(?:puedes|podrias|sabes|quieres|me|nos|te atreves a|vas a|a que no|seguro que no|ahora)\\s+)*';
+ function R(re){return new RegExp(pide+'(?:'+re+')$').test(t)}
+ function mov(acc,v,frases,e){   // con Maui lo hace; sin cuerpo, lo dice con gracia
+  if(m)return {r:elige(frases,'cu_'+acc),e:e||'contenta',acc:acc,v:v||1,hold:1200};
+  return {r:elige(L(['Ahora mismo no tengo cuerpo, solo estos ojos 👀. Dime «ponte Maui» y te lo hago.','Con esta cara solo puedo mover los ojos 😅. Ponme a Maui («ponte Maui») y lo verás.','Me encantaría, pero hoy voy solo de ojos 👀. Con «ponte Maui» me sale el cuerpo.'],['Ara no tinc cos, només ulls 👀. Digues «posa\'t Maui».'],['Right now I have no body, just eyes 👀. Say «switch to Maui».']),'cu_sin'),e:e==='girando'||e==='saludando'?'contenta':(e||'picara')}}
+ // lo de antes: «otra vez», «más», «tres veces», «al otro lado», «vuelve» solo si lo último que hizo Mía fue mover el cuerpo
+ var U=window.CUERPO_ULT;if(U&&Date.now()-U.ts<120000&&m){
+  if(U.acc==='desaparece'&&R('vuelve|sal|sal ya|donde estas(?: sal(?: ya)?)?|ven|aparece ya|ya puedes volver|vuelve ya|ya esta|vale ya'))return {r:elige(L(['¡Aquí estoy! ✨','¡Tachán! Ya he vuelto 😄'],['Ja sóc aquí! ✨'],['I\'m back! ✨']),'cu_apa'),e:'contenta',acc:'aparece'};
+  var otro=U.acc==='izquierda'?'derecha':U.acc==='derecha'?'izquierda':null;
+  if(otro&&/^(?:y |ahora )*(?:al|hacia el|para el|a el) otro lado$|^(?:y |ahora )*(?:a|hacia) la otra$/.test(t))return {r:L('¿Y así? 😄','I així? 😄','And like this? 😄'),e:'curiosa',acc:otro};
+  if(U.acc!=='desaparece'&&U.acc!=='aparece'){
+   var nr=t.match(/^(?:(?:hazlo|repitelo|repite|otra vez|de nuevo|ahora|pero|y|vale|venga)\s+)*(\d|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|cien|mil) veces(?: seguidas| seguidos)?$/);
+   if(nr)return {r:L('¡Marchando! 😄','Som-hi! 😄','Here we go! 😄'),e:'contenta',acc:U.acc,v:/^\d$/.test(nr[1])?Math.min(5,+nr[1]):CUERPO_NUM[nr[1]]||1};
+   if(/^(?:otra vez|otra|otra mas|una mas|una vez mas|mas|mas mas|otra otra|venga|de nuevo|repite|repitelo|hazlo otra vez|hazlo de nuevo|vuelve a hacerlo|sigue|bis|eso otra vez|hazlo mas|que se repita|again|mas por favor)$/.test(t))
+    return {r:elige(L(['¡Otra! 😄','¡Va otra vez! 😄','¡Como pidas! 😄'],['Una altra! 😄'],['Again! 😄']),'cu_otra'),e:'contenta',acc:U.acc,v:U.v||1}}}
+ if(m&&/^(?:sorprendeme|dame una sorpresa|hazme una sorpresa)$/.test(t))return {r:elige(L(['¡Mira esto! 😄','Ahí va una de las mías 😏'],['Mira això! 😄'],['Watch this! 😄']),'cu_algo'),e:'contenta',acc:'algo'};
+ if(m&&/^que (?:mas )?(?:cosas )?(?:sabes|puedes) hacer$/.test(t))return {r:cuerpoSabe()+L(' Y además: el tiempo, cuentas, recordatorios, canciones, chistes y charlar.',' I a més: el temps, comptes, recordatoris i xerrar.',' Plus weather, sums, reminders, songs and chat.'),e:'contenta',acc:'saluda'};
+ // apariencia de palabra
+ if(R('(?:ponte|pon|cambiate a|cambia a|cambiame a|quiero ver a|quiero|activa|sal como|hazte|vuelve a ser|ponme a|ponme el|ponme la)\\s+(?:la apariencia de |el cuerpo de |el aspecto de |la cara de |en )?(?:el |la )?(?:maui|robot|robotito|cuerpo de robot|modo robot|cuerpo)')){
+  try{localStorage.setItem('mia_apariencia','maui')}catch(e){}aplicaApariencia();
+  return {r:L('¡Aquí estoy, con mi cuerpo de Maui! 🤖 Pídeme que baile, que dé una vuelta o que salude.','Ja sóc aquí, amb el cos de Maui! 🤖','Here I am, as Maui! 🤖 Ask me to dance, spin or wave.'),e:'contenta',hold:2600}}
+ if(R('(?:quitate|quita|quitame|vuelve a|ponte|pon|ponme|cambiate a|cambia a)\\s+(?:el |la |tu |tus )?(?:robot|maui|cuerpo de robot|modo robot|apariencia de siempre|de siempre|cara de siempre|cara normal|ojos de luz|ojos de siempre|ojos)')&&!/(?:ponte|pon|ponme|cambiate a|cambia a)\s+(?:el |la )?(?:robot|maui)/.test(t)){
+  try{localStorage.removeItem('mia_apariencia')}catch(e){}aplicaApariencia();
+  return {r:L('Hecho: vuelvo a mis ojos de luz. Cuando quieras a Maui, dime «ponte Maui».','Fet: torno als meus ulls de llum.','Done: back to my light eyes.'),e:'contenta'}}
+ // ¿qué sabes hacer con el cuerpo?
+ if(/\b(que|cuales|como) (?:cosas )?(sabes|puedes) hacer con (tu|el|ese) (cuerpo|robot|maui|cuerpo de robot)|que (sabes|puedes) hacer (como|siendo) (robot|maui)|que (movimientos|emociones|caras|gestos|trucos) (sabes|tienes|puedes|haces)|ensename (tus|las) (emociones|caras|movimientos|trucos)|(que|como) (te|se te) (mueves|puede mover|puedes mover)|por que no te mueves|no te mueves|te puedes mover|puedes moverte|sabes moverte|que hace (el robot|maui|el monigote|el muneco)|que puede hacer (el robot|maui|el monigote|el muneco)|como funciona (el robot|maui)|tienes cuerpo|no tienes cuerpo|donde esta tu cuerpo\b/.test(t))
+  return {r:cuerpoSabe(),e:m?'contenta':'curiosa',acc:m?'saluda':null};
+ // lo que dicen de su aspecto
+ if(/^(?:que |pero que |ay que |eres |estas |te ves |hoy estas |que bien te ves|(?:me )?(?:pareces|me pareces) )?(?:muy |super |tan |mas |bien |mazo |lo mas )?(?:guap[ao]s?|guapisim[ao]|bonit[ao]|preciosa?o?|preciosidad|mon[ao]|monisim[ao]|lind[ao]|cuqui|adorable|achuchable|una monada|un amor|un sol|chul[ao]|resultona|elegante|un encanto|bonica)(?: eres| estas| que eres| que estas| hoy)?(?: mia)?$|^(?:me gustas|me encantas|me encanta tu (?:cuerpo|cara|aspecto|robot)|me gusta tu (?:cuerpo|cara|aspecto|robot)|que robot mas (?:bonito|mono|chulo|guapo)(?: eres)?|que cuerpo mas (?:bonito|mono|chulo)(?: tienes)?)$/.test(t))
+  return m?{r:elige(L(['¡Ay, gracias! 😊 Mira, mira…','Lo sé, lo sé 😏. Pero dímelo más, que me sienta bien.','¡Uy, que me lo creo! 🥰 Ahí va una vuelta de agradecimiento.'],['Ai, gràcies! 😊'],['Aw, thanks! 😊']),'cu_guapa'),e:'enamorada',acc:'presume',hold:1500}
+          :{r:elige(L(['¡Ay, gracias! 🥰 Y eso que hoy solo enseño los ojos.','Gracias 😊. Pues espera a verme con cuerpo de Maui…'],['Gràcies! 🥰'],['Thanks! 🥰']),'cu_guapa'),e:'enamorada'};
+ if(/^(?:que |pero que |ay que |eres |estas |te ves |hoy estas |(?:me )?(?:pareces|me pareces) )?(?:muy |super |tan |mas |bien |mazo |un poco |rematadamente )?(?:fe[ao]s?|feisim[ao]|horrible|horrorosa?o?|espantos[ao]|ridicul[ao]|un adefesio|un cacharro|un trasto|un monigote|un muneco|un juguete|una birria|un churro|cutre|hortera)(?: eres| estas| que eres| que estas| hoy)?(?: mia)?$|^(?:no me gustas|no me gusta tu (?:cuerpo|cara|aspecto|robot)|das miedo|me das miedo|das grima|que robot mas (?:feo|raro|cutre)|que cuerpo mas (?:feo|raro))$/.test(t))
+  return m?{r:elige(L(['¡Hmpf! 😏 Pues ahora no me ves la cara.','Vale, me escondo un ratito… 🙈 Pero vuelvo, ¿eh?','Fea no: original 😌. Mira mi lado bueno.'],['Hmpf! 😏'],['Hmph! 😏']),'cu_fea'),e:'picara',acc:'__fea',hold:1500}
+          :{r:elige(L(['Hmpf 😏. Si no te gustan mis ojos, prueba con Maui: «ponte Maui».','Fea no: original 😌.'],['Hmpf 😏'],['Hmph 😏']),'cu_fea'),e:'picara'};
+ // «haz algo»
+ if(R('haz algo(?: divertido| gracioso| chulo| bonito| guay| especial| nuevo| interesante| loco)?|hazme algo(?: divertido| gracioso)?|haz (?:una gracia|un truco|una monada|el tonto|el payaso|una cosa divertida|alguna cosa divertida)|haz cosas(?: divertidas)?|dame un espectaculo|haz un numerito|haz una tonteria|haz alguna tonteria|haz una de las tuyas|ensename un truco|hazme reir con algo|hazme reir con el cuerpo|haz algo para hacerme reir|(?:que tal si|por que no) haces algo(?: chulo| divertido| gracioso| bonito)?|haz (?:alguna|una) gracia|haz alguna cosa|ensename (?:que|lo que) sabes hacer|a ver que sabes hacer'))
+  return mov('algo',1,L(['¡Mira esto! 😄','Ahí va una de las mías 😏','¡Atención, que empieza el espectáculo! ✨'],['Mira això! 😄'],['Watch this! 😄']),'contenta');
+ // movimientos
+ var nom=t.match(new RegExp(pide+'(?:saluda|di hola|saludale|saludala|dile hola|saludas)\\s+(?:a |al )?((?:mi |tu )?[a-zñ]+(?: [a-zñ]+)?)(?: que esta aqui| que esta conmigo| que esta a mi lado| que te esta viendo| que te ve)?$'));
+ if(nom&&!/^(todos|todo el mundo|la gente|el publico|camara|la camara|con la mano|mano|nosotros)$/.test(nom[1])){var q=nom[1].replace(/^mi /,'tu ').trim(),n=q.replace(/^tu /,''),esP=/^(tu|la|el|los|las) /.test(q);
+  var rs=esP?L('¡Hola! 👋 Un saludo muy grande para '+q+'.','Hola! 👋 Una salutació ben gran.','Hi! 👋 Big wave for your '+n+'.'):L('¡Hola, '+n.charAt(0).toUpperCase()+n.slice(1)+'! 👋 Encantada.','Hola, '+n+'! 👋','Hi, '+n+'! 👋');
+  return m?{r:rs,e:'saludando',acc:'saluda',hold:1200}:{r:rs,e:'contenta'}}
+ if(R('saluda(?:me|nos|les)?(?: con la mano)?|saludas|saluda a (?:todos|todo el mundo|la gente|la camara)|di(?:me|nos)? hola(?: con la mano)?|dile hola con la mano|haz(?:me|nos)? adios(?: con la mano)?|di adios con la mano|haz(?:me)? (?:un )?saludo|mueve la mano|dime adios(?: con la mano)?|despidete(?: con la mano)?|levanta (?:el brazo|la mano|un brazo)|mueve (?:el brazo|un brazo|la manita)|agita la mano|hola con la mano'))
+  return mov('saluda',1,L(['¡Hola, hola! 👋','👋 ¡Aquí te saludo con mi mejor brazo!','¡Holaaa! 👋 Este brazo no se cansa.'],['Hola, hola! 👋'],['Hi there! 👋']),'saludando');
+ if(R('levanta (?:los )?bra(?:zos|citos)|sube (?:los )?bra(?:zos|citos)|arriba (?:esos |los )?bracitos|levanta las manos|manos arriba|arriba (?:esos |los )?brazos|arriba las manos|mueve los brazos|mueve las manos|brazos arriba|alza los brazos|estira los brazos'))
+  return mov('brazos',1,L(['¡Arriba esos brazos! 🙌','🙌 ¡Tachán!','🙌 Brazos arriba, como en un concierto.'],['🙌 Tatxan!'],['🙌 Ta-da!']),'contenta');
+ if(R('baila(?:me|nos)?|(?:sabes|puedes|podrias|quieres|me haces|nos haces|a ver como) (?:bailar|bailas|un baile(?:cito)?)|como bailas|ponte a bailar|echate un baile(?:cito)?|marcate un baile(?:cito)?|a bailar|bailamos|vamos a bailar|haz(?:me)? un baile(?:cito)?|un baile(?:cito)?|mueve el esqueleto|baila algo|baila conmigo|bailate algo|marcate unos pasos|baila un poco|danos un baile'))
+  return mov('baila',1,L(['🎵 ¡Allá voy! Mira qué pasos.','🎶 Un, dos, un, dos… ¿qué tal bailo?','🎵 Ritmo no me falta, otra cosa es el estilo 😄'],['🎵 Som-hi!'],['🎵 Here I go!']),'contenta');
+ var sv=t.match(new RegExp(pide+'(?:salta(?:me)?|da(?:me|nos)? saltos|da(?:me|nos)? saltitos|haz saltos|pega saltos)\\s+(\\d|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|cien|mil)(?: veces| vez| saltos| saltitos)?(?: seguidas| seguidos| seguido| de golpe)?$'));
+ if(!sv)sv=t.match(new RegExp(pide+'(?:da(?:me|nos)?|pega|haz(?:me)?)\\s+(\\d|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|cien|mil) (?:saltos|saltitos|brincos)$'));
+ if(sv){var nv=/^\d$/.test(sv[1])?Math.min(5,+sv[1]):CUERPO_NUM[sv[1]]||1;
+  return mov('salta',nv,L([nv>1?'¡Ahí van '+nv+'! 😄 Hop, hop…':'¡Hop! 😄'],[nv>1?'Hop, hop… 😄':'Hop! 😄'],[nv>1?'Hop, hop… 😄':'Hop! 😄']),'contenta')}
+ if(R('salta(?:me)?|(?:sabes|puedes|podrias|a ver como|me haces) (?:saltar|saltas|un salt(?:o|ito))|como saltas|da(?:me|nos)? un salt(?:o|ito)|pega(?:te)? un salt(?:o|ito)|brinca|pega(?:te)? un brinco|da(?:me)? un brinco|ponte a saltar|a saltar|un brinco|un brinquito|brinca|haz(?:me)? un salt(?:o|ito)|un salt(?:o|ito)|da saltos|da saltitos|salta de alegria|salta de risa'))
+  return mov('salta',1,L(['¡Hop! 😄','¡Boing! 😄','¡Allá voy! Hop 😄'],['Hop! 😄'],['Hop! 😄']),'contenta');
+ if(R('date la vuelta|date la vuelta que te vea(?: por detras)?|que te vea por detras|quiero verte (?:por detras|la espalda)|ponte de espaldas|ensename (?:la|tu) espalda|ensename como eres por detras|como eres por detras|dame la espalda|vuelvete|gira(?:te)? de espaldas|mira hacia atras|mira para atras|que hay detras de ti|ensename el culo|ensename la parte de atras'))
+  return mov('espalda',1,L(['Aquí mi lado B 😌','Por detrás también soy mona, ¿eh? 😏','Mira qué espalda 😄'],['El meu costat B 😌'],['My B-side 😌']),'picara');
+ var lado=t.match(new RegExp(pide+'(?:gira(?:te)?|mira|vuelvete|ponte|ponte de lado|date la vuelta|gira la cabeza|mira hacia|girate hacia|gira hacia) (?:a |hacia |para )?(?:la |tu )?(izquierda|derecha)$'));
+ if(lado)return mov(lado[1],1,L(['Hacia la '+lado[1]+' 👉','¿Así? 😄'],['Així? 😄'],['Like this? 😄']),'curiosa');
+ var vv=t.match(new RegExp(pide+'(?:da(?:te|me|nos)?|haz(?:me)?|pega(?:te)?)\\s+(\\d|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|cien|mil) (?:vueltas|giros|piruetas)(?: sobre ti(?: misma)?)?$'));
+ if(!vv&&R('gira(?:te)?|(?:sabes|puedes|podrias|a ver como) (?:girar|giras|dar vueltas|dar una vuelta)|como giras|das (?:una |la )?(?:vuelta|vueltecita|vueltita)|da(?:te|me|nos)? (?:una |media )?(?:vuelta|vueltecita|vueltita)(?: sobre ti(?: misma)?| entera| completa)?|date la vuelta (?:sobre ti(?: misma)?|entera|completa)|ponte a girar|da vueltas|haz(?:me)? (?:un|una) (?:giro|vuelta|pirueta)|una pirueta|gira sobre ti(?: misma)?|da una voltereta|ponte a dar vueltas'))vv=[0,'1'];
+ if(vv){var nvv=/^\d$/.test(vv[1])?Math.min(5,+vv[1]):CUERPO_NUM[vv[1]]||1;
+  return mov('vuelta',nvv,L(['¡Wiii! 🌀','🌀 ¡Allá voy!','🌀 Vuelta y… ¡de vuelta!'],['Uiii! 🌀'],['Wheee! 🌀']),'girando')}
+ if(R('presume|presume un poco|presume de cuerpo|ensename lo (?:guapa|bonita|mona|guapo) que eres|lucete|posa|haz una pose|ponte guapa|ponte mona|presumida|desfila|haz de modelo'))
+  return mov('presume',1,L(['Mírame bien, que esto no se ve todos los días 💅','¿Qué tal? Modelo de pasarela 😎'],['Mira\'m bé 💅'],['Look at me 💅']),'contenta');
+ if(R('desaparece|escondete|hazte invisible|esfumate|haz magia|haz un truco de magia|desaparece un (?:rato|momento|ratito)|vete un (?:momento|rato|ratito)(?: y vuelve)?|escondete un (?:momento|rato|ratito)'))
+  return m?{r:elige(L(['¡Puf! 💨 Ahora vuelvo.','Me escondo… 🙈 Dime «aparece» si me echas de menos.','¡Abracadabra! ✨'],['Puf! 💨'],['Poof! 💨']),'cu_des'),e:'picara',acc:'desaparece'}:mov('desaparece',1,[],'picara');
+ if(R('aparece|ya puedes salir|sal de ahi|donde te has metido|reaparece|vuelve a aparecer|vuelve a salir')&&m)
+  return {r:elige(L(['¡Aquí estoy! ✨','¡Tachán! Ya he vuelto 😄'],['Ja sóc aquí! ✨'],['I\'m back! ✨']),'cu_apa'),e:'contenta',acc:'aparece'};
+ if(R('mirame|mirame a los ojos|mira(?:me)? aqui|mirame fijamente'))return {r:L('👀 Aquí te miro. ¿Qué tal estoy?','👀 Et miro.','👀 Looking at you.'),e:'curiosa'};
+ // caras
+ var fc=t.match(new RegExp(pide+'(?:ponte|pon(?:me|nos)? (?:una )?(?:cara|carita|cara de estar)(?: de)?|haz(?:me)? (?:la |una )?(?:cara|carita)(?: de)?|haz(?:me)? como (?:que|si)(?: estas| estuvieras| te)?|finge (?:que )?(?:estas|estar)|hazte la|haz que estas|ponte en plan|actua|actua como)\\s+(?:muy |un poco |super )?([a-z]+)$'));
+ if(!fc)fc=t.match(new RegExp(pide+'(llora|lloras|llorar|rie|riete|reir|ries|rete|sonrie|sonrieme|asustate|enfadate|cabreate|sorprendete|enamorate|piensa)$'));
+ if(fc){var w=fc[1],mp={llora:'llorando',llorar:'llorando',lloras:'llorando',rie:'riendo',riete:'riendo',reir:'riendo',ries:'riendo',rete:'riendo',sonrie:'contenta',sonrieme:'contenta',asustate:'asustada',enfadate:'enfadada',cabreate:'enfadada',sorprendete:'sorprendida',enamorate:'enamorada',piensa:'pensando'},e=CUERPO_EMO[w]||mp[w];
+  if(!e)return null;
+  var RR={triste:'Así… 🥺 Tristona. Pero que conste que contigo se me pasa rápido.',llorando:'Snif, snif… 😢 Ya está, ya está, era teatro.',riendo:'¡Jajaja! 😆 Me río con todo el cuerpo.',contenta:'¡Así de contenta! 😊',enfadada:'Grrr. 😠 ¿Doy miedo o doy risa?',sorprendida:'¡¿Quééé?! 😲',asustada:'¡Uy, qué susto! 😱',pensando:'Mmm… 🤔 Pensando, pensando…',cansada:'Uff… 🥱 Qué cansancio de repente.',enamorada:'🥰 Ojitos de corazón.',picara:'😏 Esta es mi cara de tramar algo.',curiosa:'🧐 A ver, a ver… cuéntame.',dormida:'Zzz… 😴 (de mentira, ¿eh?)'};
+  return {r:L(RR[e],'Així! 🙂','Like this! 🙂'),e:e,acc:m&&e==='riendo'?'salta':null,hold:2200}}
+ return null}
+function cuerpoHaz(cu){window.CUERPO_ULT=null;if(!cu||!cu.acc||!window.MIA_CUERPO)return;var a=cu.acc;
+ if(a==='__fea')a=Math.random()<.5?'espalda':'desaparece';
+ if(MIA_CUERPO.tiene())window.CUERPO_ULT={acc:a,v:cu.v||1,ts:Date.now()};
+ try{MIA_CUERPO.haz(a,cu.v||1)}catch(e){}}
 function privado(raw){if(raw!==ULT_RAW&&ULT_RAW)return;var t=limpia(raw).replace(/^(?:(?:hola|holi|buenas|hey|ey|oye|eh)(?: mia)?\s+)+/,'');
  function dila(r,e,via){traza(raw,'privado-'+via);try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(r,e||'curiosa',followUp)}
  var mb=miniBase(t);if(mb)return dila(mb.r,mb.e,'base');

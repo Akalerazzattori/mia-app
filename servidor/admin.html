@@ -1,27 +1,27 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="robots" content="noindex">
-<link rel="manifest" href="/creador.webmanifest"><link rel="icon" type="image/png" href="/icono_creador.png"><link rel="apple-touch-icon" href="/icono_creador.png"><meta name="theme-color" content="#120e08">
+<link rel="manifest" href="/creador.webmanifest"><link rel="icon" type="image/png" href="/icono_creador.png"><link rel="apple-touch-icon" href="/icono_creador.png"><meta name="theme-color" content="#111316">
 <title>M.I.A. · Panel del Creador</title>
 <style nonce="{{N}}">
-:root{--f:#120e08;--c:#1d160c;--b:#3a2d17;--t:#f3ecdf;--s:#b0a28a;--a:#e5a52e;--ok:#5fd39a;--w:#e5c35a;--m:#ff7a6b}
+:root{--f:#111316;--c:#1b1e23;--b:#2e333a;--t:#e8eaed;--s:#9aa1ab;--a:#c4c9d0;--pl:linear-gradient(#e4e7eb,#b9bfc7);--ok:#5fd39a;--w:#e5c35a;--m:#ff7a6b}
 *{box-sizing:border-box}.den{margin:10px 0}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--f);color:var(--t)}
 header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--b);position:sticky;top:0;background:var(--f);z-index:2}
-header h1{font-size:18px;margin:0;flex:1}nav{display:flex;gap:6px;padding:10px 18px;flex-wrap:wrap}
+header h1{font-size:18px;font-weight:600;margin:0;flex:1;display:flex;align-items:center;gap:10px}header h1 img{width:30px;height:30px;border-radius:7px}nav{display:flex;gap:6px;padding:10px 18px;flex-wrap:wrap}
 button{background:var(--c);color:var(--t);border:1px solid var(--b);border-radius:9px;padding:8px 13px;font-size:14px;cursor:pointer}
-button.on,button.pri{background:var(--a);border-color:var(--a);color:#1a1206;font-weight:600}main{padding:8px 18px 40px;max-width:1100px}
+button.on,button.pri{background:var(--pl);border-color:var(--a);color:#111316;font-weight:600}main{padding:8px 18px 40px;max-width:1100px}
 .cajas{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.caja{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px}
 .caja b{display:block;font-size:26px;margin-top:4px}.peq{color:var(--s);font-size:13px}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--b);vertical-align:top}
 tr.fila{cursor:pointer}tr.fila:hover{background:var(--c)}input,select{background:var(--f);color:var(--t);border:1px solid var(--b);border-radius:8px;padding:8px;font-size:14px}
-.msg{padding:8px 11px;border-radius:10px;margin:6px 0;max-width:85%;white-space:pre-wrap;word-wrap:break-word}.msg.user{background:#4a3612;margin-left:auto}.msg.assistant{background:var(--c)}
+.msg{padding:8px 11px;border-radius:10px;margin:6px 0;max-width:85%;white-space:pre-wrap;word-wrap:break-word}.msg.user{background:#2b3440;margin-left:auto}.msg.assistant{background:var(--c)}
 .barra{height:10px;background:var(--b);border-radius:6px;overflow:hidden;margin-top:6px}.barra i{display:block;height:100%;background:var(--ok)}
-pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font-size:13px}.oculto{display:none}.dias{display:flex;align-items:flex-end;gap:3px;height:90px;margin:8px 0}.dias i{flex:1;background:var(--a);border-radius:3px 3px 0 0;min-height:2px}.etq{display:flex;gap:3px}.etq span{flex:1;font-size:10px;color:var(--s);text-align:center}.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.chip{display:inline-block;background:var(--b);border-radius:8px;padding:2px 8px;margin:2px;font-size:13px}.ancho{width:min(380px,100%)}.sep{margin-top:14px}.arriba{margin-top:0}
+pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font-size:13px}.oculto{display:none}.dias{display:flex;align-items:flex-end;gap:3px;height:90px;margin:8px 0}.dias i{flex:1;background:var(--a);border-radius:3px 3px 0 0;min-height:2px}.etq{display:flex;gap:3px}.etq span{flex:1;font-size:10px;color:var(--s);text-align:center}.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.chip{display:inline-block;background:var(--b);border-radius:8px;padding:2px 8px;margin:2px;font-size:13px}.ancho{width:min(380px,100%)}.sep{margin-top:14px}.arriba{margin-top:0}.est{display:inline-block;width:1.4em;font-weight:700}.est.ok{color:var(--ok)}.est.aviso{color:var(--w)}.est.mal{color:var(--m)}code.uri{display:block;word-break:break-all;background:var(--f);border:1px solid var(--b);border-radius:7px;padding:6px 8px;margin:4px 0;user-select:all}
 </style><style>html{touch-action:manipulation;-webkit-text-size-adjust:100%}</style></head>
 <body>
-<header><h1>👑 Panel del Creador</h1><span class="peq" id="hora"></span><button id="salir">Salir</button></header>
-<nav><button data-v="resumen" class="on">Resumen</button><button data-v="visitas">Visitas</button><button data-v="usuarios">Usuarios</button><button data-v="uso">Cerebros y gasto</button><button data-v="voces">Voces</button><button data-v="servicio">Servicio</button><button data-v="denuncias">Denuncias</button><button data-v="registro">Registro</button></nav>
+<header><h1><img src="/icono_creador.png" alt="">Panel del Creador</h1><span class="peq" id="hora"></span><button id="salir">Salir</button></header>
+<nav><button data-v="resumen" class="on">Resumen</button><button data-v="visitas">Visitas</button><button data-v="usuarios">Usuarios</button><button data-v="uso">Cerebros y gasto</button><button data-v="voces">Voces</button><button data-v="servicio">Servicio</button><button data-v="denuncias">Denuncias</button><button data-v="registro">Registro</button><button data-v="config" id="bconfig">Configuración</button></nav>
 <main>
-<p class="peq">Solo para el Creador de M.I.A. Lo de cada persona (voz, cerebros propios, memoria) lo gestiona ella en sus <b>Ajustes ⚙</b>. Aquí nunca se ven claves ni contraseñas.<br>👑 Las herramientas de <b>cada aparato</b> («espera al callarte», probar emociones) están en la app de Mía: <b>Ajustes → toca 5 veces el número de versión de abajo</b> y escribe esta misma clave. Van ahí porque en el iPhone cada app instalada guarda sus cosas aparte.</p>
+<p class="peq">Solo para el Creador de M.I.A. Lo de cada persona (voz, cerebros propios, memoria) lo gestiona ella en sus <b>Ajustes ⚙</b>. Aquí nunca se ven claves ni contraseñas.<br>Las herramientas de <b>cada aparato</b> («espera al callarte», probar emociones) están en la app de Mía: <b>Ajustes → toca 5 veces el número de versión de abajo</b> y escribe esta misma clave. Van ahí porque en el iPhone cada app instalada guarda sus cosas aparte.</p>
  <section id="v-resumen"></section>
  <section id="v-visitas" class="oculto"></section>
  <section id="v-usuarios" class="oculto">
@@ -33,6 +33,7 @@ pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font
  <section id="v-servicio" class="oculto"></section>
  <section id="v-denuncias" class="oculto"></section>
  <section id="v-registro" class="oculto"></section>
+ <section id="v-config" class="oculto"></section>
 </main>
 <script nonce="{{N}}">
 (function(){
@@ -43,7 +44,7 @@ function fecha(t){if(!t)return '—';var d=new Date(t*1000);return d.toLocaleDat
 function api(p,cuerpo){return fetch('/api/admin/'+p,cuerpo?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)}:{}).then(function(r){if(r.status===401){location.reload();throw new Error('sesión')}return r.json()})}
 function caja(t,n,sub){return '<div class="caja">'+esc(t)+'<b>'+esc(n)+'</b>'+(sub?'<span class="peq">'+esc(sub)+'</span>':'')+'</div>'}
 var NOMBRE_CER={gemini:'Gemini',groq:'Groq',openrouter:'OpenRouter',pollinations:'Pollinations'};
-var VISTAS={resumen:resumen,visitas:visitas,usuarios:usuarios,uso:uso,voces:voces,servicio:servicio,denuncias:denuncias,registro:registro};
+var VISTAS={resumen:resumen,visitas:visitas,usuarios:usuarios,uso:uso,voces:voces,servicio:servicio,denuncias:denuncias,registro:registro,config:config};
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.classList.toggle('on',x===b)});
  Object.keys(VISTAS).forEach(function(v){$('v-'+v).classList.toggle('oculto',v!==b.dataset.v)});VISTAS[b.dataset.v]()}});
 $('salir').onclick=function(){fetch('/api/admin/salir',{method:'POST'}).then(function(){location.reload()})};
@@ -154,7 +155,17 @@ function denuncias(){api('denuncias').then(function(d){var l=d.denuncias||[];
  $('v-denuncias').querySelectorAll('button[data-b]').forEach(function(b){b.onclick=function(){if(confirm('¿Borrar esta denuncia?'))api('denuncia',{id:b.dataset.b,borrar:1}).then(denuncias)}})})}
 function registro(){api('resumen').then(function(d){
  $('v-registro').innerHTML='<h3>Lo último que se ha hecho en este panel</h3><p class="peq">Cada vez que se mira la ficha o una conversación de alguien, queda apuntado aquí.</p><table>'+(d.registro.map(function(r){return '<tr><td class="peq">'+fecha(r.t)+'</td><td>'+esc(r.accion)+'</td></tr>'}).join('')||'<tr><td class="peq">Nada todavía.</td></tr>')+'</table>'})}
+/* v113: qué está bien puesto y qué se puede haber desconfigurado (nunca enseña claves, solo si están) */
+var MARCA={ok:'✓',aviso:'!',mal:'✗'};
+function config(){api('config').then(function(d){var l=d.comprobaciones||[],grupos=[];l.forEach(function(x){if(grupos.indexOf(x.grupo)<0)grupos.push(x.grupo)});
+ var h='<h3>Configuración</h3><p class="peq">Lo que está puesto en Cloudflare y en Google. Aquí nunca se ven las claves: solo si están. ✓ bien · ! conviene mirarlo · ✗ hay que arreglarlo.</p>';
+ grupos.forEach(function(g){h+='<div class="caja sep"><h3 class="arriba">'+esc(g)+'</h3><table>'+l.filter(function(x){return x.grupo===g}).map(function(x){
+  return '<tr><td><span class="est '+esc(x.estado)+'">'+(MARCA[x.estado]||'?')+'</span>'+esc(x.nombre)+'</td><td class="peq">'+esc(x.nota)+'</td></tr>'}).join('')+'</table></div>'});
+ if(d.google)h+='<div class="caja sep"><h3 class="arriba">Google Cloud (si sale «Error 400: redirect_uri_mismatch»)</h3><p class="peq">En Google Cloud ▸ APIs y servicios ▸ Credenciales ▸ tu cliente OAuth tienen que estar estas direcciones, exactas. Si un día cambias de dominio, hay que añadir las nuevas.</p>'+
+  '<p><b>Orígenes de JavaScript autorizados</b></p><code class="uri">'+esc(d.google.origen)+'</code><p><b>URI de redireccionamiento autorizados</b></p>'+d.google.vueltas.map(function(u){return '<code class="uri">'+esc(u)+'</code>'}).join('')+'</div>';
+ $('v-config').innerHTML=h;var malos=l.filter(function(x){return x.estado==='mal'}).length;$('bconfig').textContent=malos?'Configuración ✗'+malos:'Configuración'})}
 resumen();
+api('config').then(function(d){var n=(d.comprobaciones||[]).filter(function(x){return x.estado==='mal'}).length;if(n)$('bconfig').textContent='Configuración ✗'+n}).catch(function(){});
 })();
 </script>
 </body></html>

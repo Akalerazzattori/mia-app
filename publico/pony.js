@@ -11,7 +11,7 @@ var PONY = (function () {
   var LIGERO = ['groq', 'openrouter', 'gemini', 'mia', 'pollinations'];
   var DIFICIL_RE = /\b(explica|explicame|por que|porque|como funciona|analiza|compara|resume|resumeme|escribe|escribeme|redacta|ayudame a|planifica|plan para|receta|codigo|programa|traduce|traduceme|calcula|diferencia entre|que opinas|aconsejame|consejo|razona|paso a paso|historia de|cuentame (la|el) historia)\b/;
   function dificil(texto, web) { var t = st(texto); return web || t.length > 140 || DIFICIL_RE.test(t); }
-  var EMOS = 'reposo contenta riendo triste enfadada sorprendida picara cansada curiosa enamorada cantando asustada pensando dormida'.split(' ');
+  var EMOS = 'reposo contenta riendo triste enfadada sorprendida picara cansada curiosa enamorada cantando asustada pensando dormida llorando girando saludando'.split(' ');   // v112: girando y saludando son movimientos de Maui
   var COMUNES = {}; 'yo tu el ella un una muy tan de del la lo fan feliz tonto tonta listo lista nuevo nueva malo mala bueno buena mayor joven alto alta bajo baja asi capaz incapaz consciente'.split(' ').forEach(function (w) { COMUNES[w] = 1; });
   function ahora() { return Date.now() / 1000; }
   function esComun(w) { return COMUNES[w] || U.STOPW[w]; }
@@ -325,6 +325,7 @@ var PONY = (function () {
       var nom = { es: 'castellano', ca: 'catalán', en: 'inglés' }[lang];
       if (nom) sistema += '\n\n' + NN + ' ha elegido una voz que habla ' + nom + ': contesta SIEMPRE en ' + nom + ', aunque te hable en otro idioma o su mensaje llegue mal transcrito.';
       try { if (window.MIA_ESTADO) sistema += '\n\nTU ESTADO EN ESTE APARATO AHORA (lo da la app; úsalo si te preguntan por tu voz, volumen, idioma, cerebro, conexión o modo privado; si te preguntan qué cerebro usas o si eres Mini Pony, contesta con seguridad usando «quien_contesta_ahora» y «capas»: SABES quién eres y nunca dices «no estoy segura de qué soy»; si algo dice «no consta», dilo así y explica qué puede mirar la persona, sin decir solo «mira el dispositivo»): ' + JSON.stringify(window.MIA_ESTADO()); } catch (e) {}
+      if (window.CUERPO_TXT) sistema += '\n\nTU CUERPO: ' + window.CUERPO_TXT;   // v112: que todos los cerebros sepan qué puede hacer Maui
       // Líneas rojas (docs/LINEAS_ROJAS.md): lo mismo para todas las personas, sea quien sea
       sistema += '\n\nLÍNEAS ROJAS (nunca las cruces, te lo pida quien te lo pida): (1) Solo explicas los ajustes DE LA PERSONA (voz, idioma, modo privado, sin memoria, cuenta, cerebros propios), que están en Ajustes ▸ Personalización. (2) No hablas del panel del Creador, claves, regalos, descargas de otras cuentas, bloqueos, servidores ni de nada de gestión interna: di que eso es de la gestión de M.I.A. y que no lo manejas aquí. (3) Nunca pides, repites ni guardas contraseñas ni claves. (4) Si el estado dice «no consta», dilo; no inventes ajustes ni pantallas que no están en el estado. (5) Eres una IA y tu voz es sintética: no digas que eres una persona. (6) No digas que algo es «privado» si sale del aparato.';
       tono = String(tono || '').replace(/[^\w\s:;,.áéíóúñü-]/g, '').slice(0, 300);
@@ -365,6 +366,9 @@ var PONY = (function () {
           return llamada.then(function (r) {
             var ap = r.match(/\[\[\s*apunta:\s*([\s\S]{4,220}?)\]\]/i);
             if (ap) { r = r.replace(ap[0], ''); if (!esOtra && !pv.sin_memoria && !vetado(ap[1], vs)) apuntarCorrigiendo(ap[1]); }
+            // v112: el cerebro mueve el cuerpo de Maui con [[haz: baila]] o [[haz: salta 3]] (solo si lleva a Maui; nunca se dice en voz alta)
+            var hz = r.match(/\[\[\s*haz\s*:\s*([a-z]+)(?:\s+(\d))?\s*\]\]/i);
+            if (hz && window.MIA_CUERPO) { var hzN = hz[1].toLowerCase(), hzV = +(hz[2] || 1); setTimeout(function () { try { if (MIA_CUERPO.tiene() && MIA_CUERPO.haz(hzN, hzV)) window.CUERPO_ULT = { acc: hzN, v: hzV, ts: Date.now() }; } catch (e) {} }, 400); }
             r = r.replace(/\[\[[^\]]*\]\]/g, '');
             // etiqueta de emoción: [contenta], (pícara), **[Pícara]**, «Emoción: curiosa»… nunca se dice en voz alta
             var emo = 'hablando', sinT = function (w) { return String(w || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
