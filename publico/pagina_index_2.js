@@ -62,8 +62,9 @@ function aplicaApariencia(){var a=apariencia();
  else if(MAUI){MAUI.pausa(true);MAUI=null;document.body.classList.remove('maui')}}
 function puenteMaui(){
  if(MAUI_E!==emo){MAUI_E=emo;MAUI.emo(emo)}
- MAUI.habla(talking);if(talking)MAUI.nivel(ta);
- var oye=active&&awake&&!speaking;MAUI.escucha(oye);MAUI.nivelOido(oye?Math.min(1,level*3):0)}
+ /* v132: la piedra del cuello solo cuando suena su voz; las orejas siempre que el micro te oye (aunque no esté «despierta») */
+ var habla=talking&&speaking;MAUI.habla(habla);if(habla)MAUI.nivel(ta);
+ var oye=active&&!speaking;MAUI.escucha(oye);MAUI.nivelOido(oye?Math.min(1,Math.max(0,level-.02)*3.2):0)}
 /* v111: lo que Mía puede hacer con su cuerpo cuando lleva a Maui. Lo usa la conversación (Mini Pony y cerebros):
    MIA_CUERPO.haz('salta',3) · 'vuelta' · 'saluda' · 'baila' · 'presume' · 'algo' (algo divertido al azar) · 'izquierda' · 'derecha' · 'espalda' · 'brazos' · 'desaparece' · 'aparece'.
    Devuelve false si no lleva a Maui (con la cara de siempre no tiene cuerpo: que lo diga con gracia). */
@@ -167,14 +168,26 @@ aplicaApariencia();requestAnimationFrame(frame);
 var active=false,awake=false,speaking=false,rec=null,committed='',interim='',endTimer=null,followTimer=null,ignoreUntil=0,ctx=null,micStream=null,restarts=0,lastStart=0,quick=0,sessions=0,baseEmo='dormida';
 var ETQ={fuerte:'fuerte',bajito:'bajito',agudo:'aguda',grave:'grave',monotono:'plana',expresivo:'expresiva',rapido:'deprisa',lento:'despacio',apagado:'suenas apagado',alterado:'suenas alterado',animado:'suenas animado',dudas:'dudando',risa:'risa',pregunta:'sube al final'};
 function tonoTxt(){if(!ULTONO)return '';if(ULTONO.sinDatos&&!ULTONO.etq.length)return ' · tono: no lo he podido medir';if((BASE.n||0)<3&&!ULTONO.etq.length)return ' · aprendiendo tu voz ('+(BASE.n||0)+'/3)';return ' · tono: '+(ULTONO.etq.length?ULTONO.etq.map(function(e){return ETQ[e]||e}).join(', '):'normal')}
-function modoMini(on,vuelve){try{if(on&&PRIV.local)on=false;$('modo').classList.toggle('on',!!on);$('modov').textContent=on&&vuelveLuego(vuelve)?L(' · a tope otra vez sobre las ',' · a tota màquina cap a les ',' · back to full power around ')+vuelve:''}catch(e){}}
+var MODO_ANT=false,MODO_T=0;function modoMini(on,vuelve){try{if(on&&PRIV.local)on=false;var nuevo=!!on&&!MODO_ANT;MODO_ANT=!!on;clearTimeout(MODO_T);$('modo').classList.toggle('on',nuevo);if(nuevo)MODO_T=setTimeout(function(){$('modo').classList.remove('on')},5000);   /* v132: el aviso sale un momento; luego se ve tocando el 🐴 */
+ $('modov').textContent=on&&vuelveLuego(vuelve)?L(' · a tope otra vez sobre las ',' · a tota màquina cap a les ',' · back to full power around ')+vuelve:''}catch(e){}}
 // v107: solo se dice la hora de vuelta si es de verdad más tarde (una hora igual a la de ahora confunde)
 function vuelveLuego(v){var m=/^(\d{1,2}):(\d{2})$/.exec(String(v||''));if(!m)return false;var d=new Date(),ahora=d.getHours()*60+d.getMinutes(),luego=(+m[1])*60+(+m[2]);return luego!==ahora&&luego!==ahora+1&&luego!==ahora-1}
 function info(t){try{$('info').textContent=t||''}catch(e){}
  // lo que se ve debajo de cada respuesta es también lo que Mía sabe de sí misma: quién ha contestado (para «¿qué cerebro usas?»)
  try{if(/^🐴 Mini Pony/.test(t))ULT_CEREBRO='Mini Pony (dentro de tu aparato, sin gastar cerebro)';else if(/^🧠 /.test(t))ULT_CEREBRO=String(t).slice(2).split(' · ')[0].trim();else if(/^🔒 Modo privado/.test(t))ULT_CEREBRO='Mini Pony (modo privado)'}catch(e){}}
 function diag(t,bad){$('dtxt').textContent=t;$('dtxt').style.color=bad?'#ff8a8a':'#7c86b3'}
-function status(t){$('status').textContent=t}
+var ESTADO_TXT='';function status(t){ESTADO_TXT=t;$('status').textContent=String(t).split(' · ')[0].replace(/\s*[🎤⌨]\s*/g,' ').trim()}
+/* v132: al tocar el estado, Mía explica qué está pasando y qué puedes hacer (con nuestro micro) */
+function explicaEstado(){var m=IC.mic,k=IC.tec;
+ if(typeof PAUSA!=='undefined'&&PAUSA)return L('Estoy en pausa. Di «continúa» o toca ','Estic en pausa. Digues «continua» o toca ','I\'m paused. Say «continue» or tap ')+IC.sigue+'.';
+ if(speaking)return L('Estoy hablando. Toca '+m+' si quieres interrumpirme.','Estic parlant. Toca '+m+' si vols interrompre\'m.','I\'m speaking. Tap '+m+' to interrupt me.');
+ if(/Pensando|Pensant|Thinking/.test(ESTADO_TXT))return L('Estoy pensando la respuesta. Un momento.','Estic pensant la resposta. Un moment.','I\'m thinking. One moment.');
+ if(!active)return L('Estoy dormida. Toca '+m+' para hablar conmigo o escríbeme con '+k+'.','Estic adormida. Toca '+m+' per parlar amb mi o escriu-me amb '+k+'.','I\'m asleep. Tap '+m+' to talk to me or type with '+k+'.');
+ if(/pantalla|screen/.test(ESTADO_TXT))return L('Toca la pantalla y te saludo: el móvil no me deja sonar hasta que lo tocas.','Toca la pantalla i et saludo.','Tap the screen and I\'ll greet you.');
+ if(SORDA)return L('Este aparato no me deja oírte. Escríbeme con '+k+'.','Aquest aparell no em deixa sentir-te. Escriu-me amb '+k+'.','This device won\'t let me hear you. Type with '+k+'.');
+ if(awake)return L('Te escucho: habla cuando quieras. Toca '+m+' para que deje de escuchar.','T\'escolto: parla quan vulguis. Toca '+m+' perquè deixi d\'escoltar.','I\'m listening. Tap '+m+' to stop.');
+ return L('Estoy atenta. Toca '+m+' para hablar o escríbeme con '+k+'.','Estic atenta. Toca '+m+' per parlar o escriu-me amb '+k+'.','I\'m here. Tap '+m+' to talk or type with '+k+'.')}
+try{$('status').onclick=function(){aviso(explicaEstado(),5000)}}catch(e){}
 var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 var DORMIR_MS=120000,SALUDO_PEND='',AUDIO_OK=false,PRIMER_TOQUE=0,SORDA=false,DESPERTADAS=0;
 // Un solo texto de estado, según cómo está Mía (dormida / despierta / esperando el primer toque / sin oído)
@@ -284,8 +297,13 @@ function dormir(){if(active)$('go').click()}
 // saludar en voz alta en cuanto haya un toque (el móvil y Chrome no dejan hablar antes)
 function saludarYa(){if(!SALUDO_PEND||!active)return;var t=SALUDO_PEND;SALUDO_PEND='';status(textoEstado());say(t,'contenta',followUp)}
 function norm(s){return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}
-function clock(){$('clock').textContent=new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}
-setInterval(clock,10000);clock();
+/* v132: arriba ya no va la hora: va «Mía» y, debajo, la versión en pequeño */
+(function(){try{var v=$('ver');v.setAttribute('data-v',v.textContent.replace('M.I.A. · ',''))}catch(e){}})();
+var IC={sigue:'<img class="ico" src="iconos/seguir.webp" alt="" draggable="false">',pausa:'<img class="ico" src="iconos/pausa.webp" alt="" draggable="false">',mic:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/></svg>',tec:'<img class="ico" src="iconos/teclado.webp" alt="" draggable="false">',tec0:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12.5" rx="3.5"/><g fill="currentColor" stroke="none"><circle cx="7" cy="10" r="1.05"/><circle cx="10.3" cy="10" r="1.05"/><circle cx="13.7" cy="10" r="1.05"/><circle cx="17" cy="10" r="1.05"/></g><path d="M8 14.6h8"/></svg>',
+ pausa0:'<svg class="ic" viewBox="0 0 24 24" fill="currentColor"><rect x="6.2" y="5" width="4.2" height="14" rx="2.1"/><rect x="13.6" y="5" width="4.2" height="14" rx="2.1"/></svg>',
+ sigue0:'<svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M8.5 6.2 17.6 12l-9.1 5.8z"/></svg>'};
+var BURT=0;function aviso(html,ms){var b=$('burbuja');if(!b)return;b.innerHTML=html;b.classList.add('on');clearTimeout(BURT);BURT=setTimeout(function(){b.classList.remove('on')},ms||4500)}
+try{document.body.appendChild($('burbuja'));$('burbuja').onclick=function(){this.classList.remove('on')}}catch(e){}
 try{var pz0=parseFloat(localStorage.getItem('mia_pausa'));if(pz0>=1&&pz0<=4){$('pause').value=pz0;$('pv').textContent=pz0+' s'}}catch(e){}
 $('pause').oninput=function(){$('pv').textContent=this.value+' s';try{localStorage.setItem('mia_pausa',this.value)}catch(e){}};
 function rest(){baseEmo=!active?'dormida':(awake?'escuchando':'reposo');setEmo(baseEmo)}
@@ -1553,7 +1571,7 @@ var REPITE_RE=/^(?:(?:vale|perdona|perdon|mia|oye|no te he oido)\s+)*(?:repite|r
 var CANCEL_RE=/^(?:(?:vale|bueno|mia|oye|no)\s+)*(?:dejalo|olvidalo|ya esta|da igual|no sigas|cancela|para ya|no hace falta)\b/;
 var SI_RE=/^(?:si|sip|vale|claro|venga|ok|dale|sigue|continua|adelante|por favor)\b/,NO_RE=/^(?:no|nada|dejalo|da igual|no hace falta)\b/;
 function esEco(sp){if(!CUR)return false;var a=limpia(sp),b=limpia(CUR.text);return a.length>3&&b.indexOf(a)>=0}
-function pausaUI(on,hablando){try{var b=$('pausab');b.style.display=(on||hablando||PAUSA)?'':'none';b.textContent=PAUSA?'▶':'⏸';b.title=PAUSA?'Seguir (o di «continúa»)':'Pausa (o di «espera, Mía»)'}catch(e){}}
+function pausaUI(on,hablando){try{var b=$('pausab');b.style.display=(on||hablando||PAUSA)?'':'none';b.innerHTML=PAUSA?'<img class="ico" src="iconos/seguir.webp" alt="" draggable="false">':'<img class="ico" src="iconos/pausa.webp" alt="" draggable="false">';b.title=PAUSA?'Seguir (o di «continúa»)':'Pausa (o di «espera, Mía»)'}catch(e){}}
 function pausar(){if(!speaking||!CUR)return;var aud=CUR.audio&&!au.paused;
  PAUSA={text:CUR.text,full:CUR.full||CUR.text,emo:CUR.emo,after:CUR.after,lang:CUR.lang,pos:CUR.pos||0,audio:aud,t:Date.now()};
  SAYN++;try{au.onended=au.onerror=null;au.pause()}catch(e){}if(!aud){try{speechSynthesis.cancel()}catch(e){}}
@@ -1746,7 +1764,13 @@ function escucharLocal(){if(ESC_L||!active)return;ESC_L=true;var n0=null,t0=Date
    setTimeout(poll,300)}).catch(function(){setTimeout(poll,700)})}
  fetch('/oido/frase',{method:'POST'}).then(function(r){return r.json()}).then(function(d){n0=d.n;status('Te escucho (aquí, en casa)');poll()}).catch(function(){ESC_L=false})}
 function avisoEne(){var k='mia_ene_'+new Date().toDateString();try{if(localStorage.getItem(k))return false;localStorage.setItem(k,'1')}catch(e){}return true}
-function ene(e){if(!e)return;ENE_MAUI=e.todos?0:(e.pct===null?1:Math.max(0,Math.min(1,e.pct/100)));if(MAUI_C)MAUI_C.energia(ENE_MAUI);try{var f=$('enef'),t=$('enet');
+var ENE_ULT=null;function explicaEne(){var e=ENE_ULT||{};
+ if(e.sin)return L('🐴 Ahora contesto en modo básico: no hay cerebro grande conectado. Sé lo básico y no gasto nada.','🐴 Ara contesto en mode bàsic.','🐴 Basic mode: no big brain connected.');
+ if(e.todos)return L('🐴 Se me ha acabado la energía de hoy: mi cerebro grande descansa y contesto yo sola lo básico'+(e.vuelve?'. Vuelvo a tope sobre las '+e.vuelve+'.':'.'),'🐴 M\'he quedat sense energia avui'+(e.vuelve?'. Torno cap a les '+e.vuelve+'.':'.'),'🐴 I\'m out of energy for today'+(e.vuelve?'. Back around '+e.vuelve+'.':'.'));
+ if(e.pct===null||e.pct===undefined)return L('⚡ Mi energía de hoy: lo que le queda a mi cerebro grande en la nube. Aún estoy aprendiendo cuánto aguanta.','⚡ La meva energia d\'avui.','⚡ My energy for today.');
+ return L('⚡ Mi energía de hoy: me queda un '+e.pct+' %'+(e.quedan?' (unas '+e.quedan+' respuestas)':'')+' del cerebro grande. Cuando se acaba, contesto yo sola lo básico hasta el día siguiente.','⚡ Energia d\'avui: '+e.pct+' %.','⚡ Today\'s energy: '+e.pct+'%.')}
+try{$('ene').onclick=function(){aviso(explicaEne(),5500)}}catch(e){}
+function ene(e){if(!e)return;ENE_ULT=e;try{$('ene').classList.toggle('pony',!!(e.sin||e.todos))}catch(er){}ENE_MAUI=e.todos?0:(e.pct===null?1:Math.max(0,Math.min(1,e.pct/100)));if(MAUI_C)MAUI_C.energia(ENE_MAUI);try{var f=$('enef'),t=$('enet');
  if(e.sin){f.style.width='0';t.textContent='🐴';$('ene').title=L('Sin cerebro conectado: contesta Mini Pony','Sense cervell connectat: contesta Mini Pony','No brain connected: Mini Pony answers');return}
  if(e.todos){f.style.width='0';t.textContent='🐴';$('ene').title='Sin energía: contesta Mini Pony'+(e.vuelve?'. Vuelve sobre las '+e.vuelve:'');return}
  if(e.pct===null){f.style.width='100%';f.style.background='#4b5a7a';t.textContent='?';$('ene').title='Energía: aún aprendiendo cuánto aguanta cada cerebro (necesito ver un día en que se agote)';return}

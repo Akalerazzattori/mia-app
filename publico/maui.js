@@ -296,7 +296,7 @@ function componer(idx,esp,sc,yawAbs,slot){
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=.10*cur.brillo+.05*env;c.drawImage(tinta(F.visor,COL,1,TMP),0,0);c.restore();
  }
  /* 4) la boca: luz que sale de detrás de la piedra, por su contorno, al ritmo de la voz; la piedra se aclara un poco */
- var luz=boca*(.12+.5*env);
+ gemS=L(gemS,env,ease(DT,env>gemS?10:4));var luz=boca*(.1+.32*gemS);   /* v132: la piedra respira con la voz, sin encenderse y apagarse */
  if(f.gem&&luz>.02){halo(c,F.gema,F.img,.1+.8*luz,3.5+4*luz);
   dentro(c,F.gema,f,.08+.55*luz,sc)}
  /* 4b) orejas: halo por detrás del disco y luz suave dentro, cuando escucha */
@@ -441,7 +441,7 @@ function extras(cx,cy,Hd){
  g.restore();
 }
 
-var DT=0,FALLOS=0;function bucle(ahora){requestAnimationFrame(bucle);if(PAUSA){ult=ahora;return}var dt=Math.min(.05,(ahora-ult)/1000);ult=ahora;DT=dt;
+var DT=0,FALLOS=0,gemS=0;function bucle(ahora){requestAnimationFrame(bucle);if(PAUSA){ult=ahora;return}var dt=Math.min(.05,(ahora-ult)/1000);ult=ahora;DT=dt;
  try{paso(dt);dibuja()}catch(e){if(++FALLOS<4)try{console.warn('Maui:',e)}catch(e2){}}}   /* un fallo de un fotograma no para la animación (se avisa una vez) */
 requestAnimationFrame(bucle);
 
@@ -467,7 +467,7 @@ var CARA={
 /* ---------- tocar a Maui ----------
    toque corto en el cuerpo: saltito · mantener y arrastrar el cuerpo: lo giras un poco · coger un brazo: lo mueves.
    Solo en reposo (no mientras habla, gira o entra). */
-function puedeTocar(){return !PAUSA&&!INTRO&&visible>.99&&(emo==='reposo'||emo==='contenta'||(emo==='escuchando'&&oido<.15))&&!hablar}
+function puedeTocar(){return !PAUSA&&!INTRO&&!ACC&&visible>.99&&(emo==='reposo'||emo==='contenta'||emo==='escuchando'||emo==='dormida'||emo==='curiosa')&&!hablar}   /* v132: también dormida y escuchando (antes el ruido de la sala lo bloqueaba) */
 function avisa(q){if(OP.toque)try{OP.toque(q)}catch(e){}}
 function aCanvas(e){var r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*DPR,y:(e.clientY-r.top)*DPR}}
 function queToca(p){
