@@ -2669,32 +2669,31 @@ function borrarMio(b){quitaPapeleras();var datos;if(b.id==='me'&&(ME_VIVO||EDIT)
   var quitar=[b],x=b.nextElementSibling;while(x&&x.classList.contains('ella')){quitar.push(x);x=x.nextElementSibling}
   quitar.forEach(function(z){z.classList.add('fuera');setTimeout(function(){z.remove()},260)})}
  try{fetch('/charla/borrar',{method:'POST',body:JSON.stringify(datos)}).catch(function(){})}catch(e){}}
-/* v142: corregir a mano mientras hablas (como el dictado de Claude). Tocas el texto que se va escribiendo → se abre el teclado
-   justo en ese punto. Mientras corriges, Mía espera: no envía sola tras la pausa, no se duerme, y sigue escuchando
-   (lo que digas se añade al final). Al pulsar ➤ o Intro se envía tal cual lo has dejado y se cierra el teclado. */
-function editaBoton(){quitaPapeleras();var d=document.createElement('button');d.type='button';d.className='borrab enviab';d.title=L('Enviar','Enviar','Send');d.setAttribute('aria-label',d.title);
- d.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';d.contentEditable='false';$('me').appendChild(d)}
-function editaTexto(){var m=$('me'),t='';m.childNodes.forEach(function(n){if(!(n.classList&&n.classList.contains('borrab')))t+=n.textContent});return t.replace(/\s+/g,' ').trim()}
-function editaEmpieza(e){var m=$('me');EDIT=true;awake=true;clearTimeout(endTimer);clearTimeout(followTimer);graceUntil=Date.now()+25000;
- m.textContent=sinPunto((committed+' '+fmt(interim)).trim()||m.textContent);committed='';interim='';
- m.contentEditable='true';m.setAttribute('enterkeyhint','send');editaBoton();
- try{m.focus({preventScroll:true})}catch(x){m.focus()}
- try{var r=null,sel=getSelection();if(document.caretRangeFromPoint)r=document.caretRangeFromPoint(e.clientX,e.clientY);else if(document.caretPositionFromPoint){var cp=document.caretPositionFromPoint(e.clientX,e.clientY);if(cp){r=document.createRange();r.setStart(cp.offsetNode,cp.offset)}}
-  if(!r||!m.contains(r.startContainer)){r=document.createRange();r.selectNodeContents(m.firstChild||m);r.collapse(false)}r.collapse(true);sel.removeAllRanges();sel.addRange(r)}catch(x){}
- status(L('Corrigiendo… pulsa ➤ para enviar','Corregint… prem ➤ per enviar','Editing… press ➤ to send'))}
+/* v142→v149: corregir a mano mientras hablas (como el dictado de Claude). Tocas el texto que se va escribiendo → se abre el
+   MODO TECLADO con tu frase en la barra de escribir y el cursor donde has tocado. Mientras corriges, Mía espera: no envía sola
+   tras la pausa, no se duerme, y el micro sigue escuchando (lo que digas se añade al final). Al enviar (➤ de la barra o Intro)
+   se manda lo corregido y se vuelve al modo voz, salvo que tú ya estuvieras en modo teclado. La ✕ cierra sin enviar. */
+var KB_TEMP=false;
 function sinPunto(t){return String(t||'').replace(/([^.])\.\s*$/,'$1')}   // el punto final estorba al corregir (se vuelve a poner al enviar)
-function editaAnade(t){t=sinPunto(t);if(editaTexto()&&!/^(Mía|Marc|[A-ZÁÉÍÓÚÑ]{2,}\b)/.test(t))t=t.charAt(0).toLowerCase()+t.slice(1);var m=$('me'),b=m.querySelector('.enviab'),tx=document.createTextNode((editaTexto()?' ':'')+t);if(b)m.insertBefore(tx,b);else m.appendChild(tx)}
-function editaFin(){var m=$('me');EDIT=false;ME_VIVO=false;m.contentEditable='false';m.removeAttribute('contenteditable');quitaPapeleras();try{m.blur();getSelection().removeAllRanges()}catch(x){}}
-function editaEnvia(){if(!EDIT)return;var t=editaTexto();editaFin();
+function editaEmpieza(e){var m=$('me'),vis=(m.textContent||'').trim(),pos=-1;
+ try{var r=null;if(document.caretRangeFromPoint)r=document.caretRangeFromPoint(e.clientX,e.clientY);else if(document.caretPositionFromPoint){var cp=document.caretPositionFromPoint(e.clientX,e.clientY);if(cp){r=document.createRange();r.setStart(cp.offsetNode,cp.offset)}}
+  if(r&&m.contains(r.startContainer)){var rr=document.createRange();rr.selectNodeContents(m);rr.setEnd(r.startContainer,r.startOffset);pos=rr.toString().replace(/^\s+/,'').length}}catch(x){}
+ var t=sinPunto((committed+' '+fmt(interim)).trim()||vis);
+ EDIT=true;awake=true;clearTimeout(endTimer);clearTimeout(followTimer);graceUntil=Date.now()+25000;committed='';interim='';
+ var ty=$('typed');ty.value=t;m.textContent='';
+ KB_TEMP=!document.body.classList.contains('kb');if(KB_TEMP)modoTeclado(true,true);
+ try{ty.focus({preventScroll:true})}catch(x){ty.focus()}
+ var p=pos<0||pos>t.length?t.length:pos;try{ty.setSelectionRange(p,p)}catch(x){}
+ caja();status(L('Corrigiendo… pulsa ➤ para enviar','Corregint… prem ➤ per enviar','Editing… press ➤ to send'))}
+function editaAnade(t){t=sinPunto(t);var ty=$('typed'),v=ty.value.replace(/\s+$/,'');if(v&&!/^(Mía|Marc|[A-ZÁÉÍÓÚÑ]{2,}\b)/.test(t))t=t.charAt(0).toLowerCase()+t.slice(1);
+ var a=ty.selectionStart,b=ty.selectionEnd,fin=a===ty.value.length;ty.value=(v?v+' ':'')+t;if(!fin){try{ty.setSelectionRange(a,b)}catch(x){}}caja()}
+function editaFin(){EDIT=false;ME_VIVO=false;var vuelve=KB_TEMP;KB_TEMP=false;if(vuelve)modoTeclado(false,true);else{try{$('typed').blur()}catch(x){}}}
+function editaEnvia(){if(!EDIT)return;var t=$('typed').value.replace(/\s+/g,' ').trim();$('typed').value='';caja();editaFin();
  if(!t||/^[\s….]*$/.test(t)){$('me').textContent='';HABLA0=0;if(active)followUp();return}
  committed=fmt(t);interim='';finalize()}
-function editaCancela(){editaFin();committed='';interim='';HABLA0=0;$('me').textContent='';if(active)followUp();else{rest();status(textoEstado())}}
-$('me').addEventListener('keydown',function(e){if(EDIT&&e.key==='Enter'){e.preventDefault();editaEnvia()}});
-$('me').addEventListener('input',function(){if(EDIT){graceUntil=Date.now()+25000;clearTimeout(endTimer);if(!$('me').querySelector('.enviab'))editaBoton()}});
+function editaCancela(){$('typed').value='';caja();editaFin();committed='';interim='';HABLA0=0;$('me').textContent='';if(active)followUp();else{rest();status(textoEstado())}}
 $('subs').addEventListener('click',function(e){
- var eb=e.target.closest&&e.target.closest('.enviab');if(eb){e.stopPropagation();e.preventDefault();editaEnvia();return}
  var pb=e.target.closest&&e.target.closest('.borrab');if(pb){e.stopPropagation();borrarMio(pb.parentNode);return}
- if(EDIT&&e.target.closest&&e.target.closest('#me'))return;   // ya corrigiendo: el cursor va donde toques
  var b=e.target.closest&&e.target.closest('#hist .yo,#me');if(!b){if(!EDIT)quitaPapeleras();return}
  if(b.id==='me'&&ME_VIVO&&!speaking&&(b.textContent||'').trim()&&!/^[\s….]*$/.test(b.textContent)){editaEmpieza(e);return}
  if(!(b.textContent||'').trim()||b.classList.contains('esc'))return;
@@ -2703,15 +2702,15 @@ $('subs').addEventListener('click',function(e){
 // modo teclado: la cara arriba, la conversación en medio y la barra de escribir abajo
 var DIC=null;
 function caja(){$('caja').classList.toggle('lleno',!!$('typed').value.trim())}
-function modoTeclado(on){var b=document.body;if(on===b.classList.contains('kb'))return;
+function modoTeclado(on,micVivo){var b=document.body;if(on===b.classList.contains('kb'))return;
  b.classList.toggle('kb',on);$('more').classList.toggle('on',on);$('masb').classList.toggle('on',on);
- if(on){if(active)$('go').click();   // mientras escribes, el micro grande descansa (no oye la tele ni se pisa con el dictado)
+ if(on){if(active&&!micVivo)$('go').click();   // mientras escribes, el micro grande descansa (no oye la tele ni se pisa con el dictado)
   setTimeout(function(){if(emo==='dormida')setEmo('reposo')},60);try{$('typed').focus()}catch(e){}}
- else{dictarParar();try{$('typed').blur()}catch(e){}rest()}
+ else{dictarParar();try{$('typed').blur()}catch(e){}if(!micVivo)rest()}
  caja();ajustaVV();PEGADO=true;setTimeout(bajar,60)}
-function enviarTexto(){var v=$('typed').value.trim();if(!v)return;if(!DIC_USADO&&tieneTaco(v)&&!/\*/.test(v)){try{localStorage.setItem('mia_tacos','1')}catch(e){}}DIC_USADO=false;dictarParar();ULTONO=null;$('typed').value='';caja();awake=true;$('me').textContent=v;if(emo==='dormida')setEmo('reposo');reply(v)}
-$('enviar').onclick=function(){enviarTexto();try{$('typed').focus()}catch(e){}};
-$('kbx').onclick=function(){modoTeclado(false)};
+function enviarTexto(){if(EDIT){editaEnvia();return}var v=$('typed').value.trim();if(!v)return;if(!DIC_USADO&&tieneTaco(v)&&!/\*/.test(v)){try{localStorage.setItem('mia_tacos','1')}catch(e){}}DIC_USADO=false;dictarParar();ULTONO=null;$('typed').value='';caja();awake=true;$('me').textContent=v;if(emo==='dormida')setEmo('reposo');reply(v)}
+$('enviar').onclick=function(){var ed=EDIT;enviarTexto();if(!ed)try{$('typed').focus()}catch(e){}};
+$('kbx').onclick=function(){if(EDIT){editaCancela();return}modoTeclado(false)};
 $('typed').addEventListener('input',caja);
 // dictado: escucho y lo escribo en el cuadro; tú lo revisas y lo envías
 var DIC_USADO=false;
