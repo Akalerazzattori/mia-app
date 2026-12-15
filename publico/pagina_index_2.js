@@ -55,9 +55,23 @@ function dyn(T,tl,tr){
    emoción, si habla y con qué fuerza (la luz de la piedra), si escucha y cuánto oye (las orejas) y la energía (el logo del pecho). */
 var MAUI=null,MAUI_C=null,MAUI_E='',ENE_MAUI=1;
 /* v118: Maui sale por defecto; quien eligió la de siempre la conserva (guardada como 'mia') */
-function apariencia(){var a='';try{a=localStorage.getItem('mia_apariencia')||''}catch(e){}return a!=='mia'&&window.MAUI?'maui':'mia'}
+var ESPIRITU=false;
+function apariencia(){var a='',l='';try{a=localStorage.getItem('mia_apariencia')||'';l=localStorage.getItem('mia_ligera')||''}catch(e){}
+ if(a!=='maui'&&l==='1')a='mia';   /* v137: si el aparato iba justo con Maui, la cara de ojos (más ligera); si eliges Maui a mano, Maui */
+ return a!=='mia'&&window.MAUI?'maui':'mia'}
+/* v137: mide si el aparato mueve a Maui con soltura. Solo si nadie ha elegido apariencia a mano: dos tandas de 4 s por debajo de 20 imágenes por segundo → cara ligera */
+var LIGERA={n:0,f:0,t0:0,malas:0,hecho:false};
+function mideLigera(ts){if(LIGERA.hecho)return;var a='';try{a=localStorage.getItem('mia_apariencia')||''}catch(e){}
+ if(a||!MAUI||document.visibilityState!=='visible'){LIGERA.t0=0;requestAnimationFrame(mideLigera);return}
+ if(!LIGERA.t0){LIGERA.t0=ts;LIGERA.f=0;requestAnimationFrame(mideLigera);return}
+ LIGERA.f++;var dt=ts-LIGERA.t0;
+ if(dt>=4000){var fps=LIGERA.f*1000/dt;LIGERA.n++;LIGERA.t0=0;
+  if(LIGERA.n>1){if(fps<20)LIGERA.malas++;else LIGERA.malas=0}   /* la primera tanda no cuenta: es la entrada */
+  if(LIGERA.malas>=2){LIGERA.hecho=true;try{localStorage.setItem('mia_ligera','1')}catch(e){}diag('Maui iba a '+Math.round(fps)+' imágenes por segundo: pongo la cara ligera.');aplicaApariencia();return}
+  if(LIGERA.n>=6){LIGERA.hecho=true;return}}
+ requestAnimationFrame(mideLigera)}
 function aplicaApariencia(){var a=apariencia();
- if(a==='maui'){if(!MAUI_C){MAUI_C=window.MAUI.monta($('maui'),'maui/',{toque:function(q){if(q==='despierta'){despiertaPorToque();return}sfx(SFX[q]?q:'suelta')}});MAUI_C.energia(ENE_MAUI)}
+ if(a==='maui'){if(!MAUI_C){MAUI_C=window.MAUI.monta($('maui'),'maui/',{toque:function(q){if(q==='despierta'){despiertaPorToque();return}sfx(SFX[q]?q:'suelta')},espiritu:function(on){ESPIRITU=on;document.body.classList.toggle('espiritu',on);sfx(on?'espiritu':'espirituSe')}});MAUI_C.energia(ENE_MAUI)}
   if(!MAUI){MAUI=MAUI_C;MAUI_E='';document.body.classList.add('maui');MAUI.pausa(false);MAUI.entrada();setTimeout(function(){sfx('aparece')},150)}}
  else if(MAUI){MAUI.pausa(true);MAUI=null;document.body.classList.remove('maui')}}
 function puenteMaui(){
@@ -118,7 +132,7 @@ function frame(now){
  var asleep=emo==='dormida';
  ta=lerp(ta,talking?(ampExt>=0?Math.min(1,ampExt*3):(.35+.65*Math.abs(Math.sin(T*9.3)*Math.sin(T*4.1+1)))):0,1-Math.exp(-dt*18));
  onda(dt);   /* ondas suaves alrededor de la cara cuando habla ella */
- if(MAUI){puenteMaui();requestAnimationFrame(frame);return}   /* v105: con la apariencia Maui, la cara SVG no se pinta */
+ if(MAUI){puenteMaui();if(!ESPIRITU){requestAnimationFrame(frame);return}}   /* v137: con el espíritu a la vista, la cara de siempre también se pinta */   /* v105: con la apariencia Maui, la cara SVG no se pinta */
  nextBlink-=dt;
  if(nextBlink<=0&&!asleep&&emo!=='enamorada'){blinkT=.16;nextBlink=Math.random()<.2?.28:2.4+Math.random()*3.6}
  if(blinkT>0){blinkT-=dt;blink=Math.sin(Math.max(0,blinkT)/.16*Math.PI)}else blink=0;
@@ -163,7 +177,7 @@ function frame(now){
  if(eqv>.003||eqa>.003)for(var i=0;i<NB;i++){var prof=Math.exp(-Math.pow((i-(NB-1)/2)/5.2,2));var v=eqa*(.5+.5*Math.sin(T*8+i*.9))*prof;var h=9+v*64;sa(bars[i],'height',h.toFixed(1));sa(bars[i],'y',(-h/2).toFixed(1))}
  requestAnimationFrame(frame);
 }
-aplicaApariencia();requestAnimationFrame(frame);
+aplicaApariencia();requestAnimationFrame(frame);requestAnimationFrame(mideLigera);
 /* ---------- UI ---------- */
 var active=false,awake=false,speaking=false,rec=null,committed='',interim='',endTimer=null,followTimer=null,ignoreUntil=0,ctx=null,micStream=null,restarts=0,lastStart=0,quick=0,sessions=0,baseEmo='dormida';
 var ETQ={fuerte:'fuerte',bajito:'bajito',agudo:'aguda',grave:'grave',monotono:'plana',expresivo:'expresiva',rapido:'deprisa',lento:'despacio',apagado:'suenas apagado',alterado:'suenas alterado',animado:'suenas animado',dudas:'dudando',risa:'risa',pregunta:'sube al final'};
@@ -343,6 +357,8 @@ var SFX={
  vueltaCuerpo:{t:'triangle',lp:2400,vib:[12,30],n:[[392,880,0,.3,.6],[880,659,.28,.22,.5],[659,988,.48,.22,.45],[988,523,.68,.4,.4]]}, // vuelta entera: «wishiwiwiwishuush»
  cae:{t:'sine',lp:2200,vib:[6,12],n:[[1175,392,0,.5,.55]]},                                    // v135 Maui: cae desde arriba «fiiiiuuu»
  golpe:{t:'sine',lp:1400,n:[[170,55,0,.3,1.3],[523,784,.07,.18,.35],[784,1047,.17,.22,.25]]},       // v135 Maui: aterriza fuerte, «pum» y un brillo
+ espiritu:{t:'sine',lp:2600,vib:[5,14],n:[[523,784,0,.6,.35],[784,1047,.4,.7,.25]]},                 // v137: aparece el espíritu de Mía (secreto), un «uuuh» suave y etéreo
+ espirituSe:{t:'sine',lp:2000,vib:[5,12],n:[[784,392,0,.7,.25]]},                              // y se desvanece
  asustada:{t:'triangle',lp:2600,vib:[22,30],n:[[880,988,0,.07,.8],[988,880,.07,.07,.8],[880,988,.14,.07,.8],[988,1100,.21,.14,.8]]}
 };
 var sfxM=null,ultRx='';
@@ -1964,7 +1980,7 @@ function cuerpo(t){
  if(m&&/^que (?:mas )?(?:cosas )?(?:sabes|puedes) hacer$/.test(t))return {r:cuerpoSabe()+L(' Y además: el tiempo, cuentas, recordatorios, canciones, chistes y charlar.',' I a més: el temps, comptes, recordatoris i xerrar.',' Plus weather, sums, reminders, songs and chat.'),e:'contenta',acc:'saluda'};
  // apariencia de palabra
  if(R('(?:ponte|pon|cambiate a|cambia a|cambiame a|quiero ver a|quiero|activa|sal como|hazte|vuelve a ser|ponme a|ponme el|ponme la)\\s+(?:la apariencia de |el cuerpo de |el aspecto de |la cara de |en )?(?:el |la )?(?:maui|robot|robotito|cuerpo de robot|modo robot|cuerpo)')){
-  try{localStorage.setItem('mia_apariencia','maui')}catch(e){}aplicaApariencia();
+  try{localStorage.setItem('mia_apariencia','maui');localStorage.removeItem('mia_ligera')}catch(e){}aplicaApariencia();
   return {r:L('¡Aquí estoy, con mi cuerpo de Maui! 🤖 Pídeme que baile, que dé una vuelta o que salude.','Ja sóc aquí, amb el cos de Maui! 🤖','Here I am, as Maui! 🤖 Ask me to dance, spin or wave.'),e:'contenta',hold:2600}}
  if(R('(?:quitate|quita|quitame|vuelve a|ponte|pon|ponme|cambiate a|cambia a)\\s+(?:el |la |tu |tus )?(?:robot|maui|cuerpo de robot|modo robot|apariencia de siempre|de siempre|cara de siempre|cara normal|ojos de luz|ojos de siempre|ojos)')&&!/(?:ponte|pon|ponme|cambiate a|cambia a)\s+(?:el |la )?(?:robot|maui)/.test(t)){
   try{localStorage.setItem('mia_apariencia','mia')}catch(e){}aplicaApariencia();

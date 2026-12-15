@@ -521,7 +521,12 @@ function queToca(p){
   if(Math.abs(lx)<Hd*.11&&Math.abs(ly)<Hd*.26)best=sd});
  if(best)return best;
  var ex=(p.x-GEO.cx)/(Hd*.36),ey=(p.y-GEO.cy)/(Hd*.52);return ex*ex+ey*ey<1?'cuerpo':null}
-cv.addEventListener('pointerdown',function(e){if(!puedeTocar())return;var p=aCanvas(e),q=queToca(p);if(!q)return;
+/* v137: secreto — mantener pulsado (o pulsar y arrastrar) en el fondo, fuera de Maui, hace aparecer el espíritu de Mía; al soltar se va */
+var FONDO=null;
+function espiritu(on){if(OP.espiritu)try{OP.espiritu(on)}catch(e){}}
+cv.addEventListener('pointerdown',function(e){var p=aCanvas(e),q=queToca(p);
+ if(!q){if(PAUSA||FONDO)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}FONDO={x:p.x,y:p.y,on:false,tm:setTimeout(function(){if(FONDO&&!FONDO.on){FONDO.on=true;espiritu(true)}},450)};return}
+ if(!puedeTocar())return;
  cv.setPointerCapture(e.pointerId);TOQ.drag={tipo:q,x0:p.x,y0:p.y,t0:performance.now(),mov:false,yaw0:TOQ.yaw};
  var d=TOQ.drag;d.tp=d.t0;d.w=0;d.vx=0;d.vy=0;d.lx=p.x;d.ly=p.y;
  if(q==='cuerpo'){if(CUE.on){CUE.on=false;TOQ.yaw=envolver(CUE.a);d.yaw0=TOQ.yaw}}
@@ -532,6 +537,7 @@ cv.addEventListener('pointerdown',function(e){if(!puedeTocar())return;var p=aCan
   d.ang=Math.atan2(ddy,ddx)*180/Math.PI;d.a0=G.a;d.ox0=G.ox;d.oy0=G.oy;d.giro=0}
  e.preventDefault()});
 cv.addEventListener('pointermove',function(e){var p=aCanvas(e),d=TOQ.drag;
+ if(FONDO){if(!FONDO.on&&Math.hypot(p.x-FONDO.x,p.y-FONDO.y)>18*DPR){FONDO.on=true;clearTimeout(FONDO.tm);espiritu(true)}return}
  if(!d){var r=cv.getBoundingClientRect();if(e.pointerType==='mouse')CARA.mira(((e.clientX-r.left)/r.width*2-1),((e.clientY-r.top)/r.height*2-1));
   cv.style.cursor=puedeTocar()&&queToca(p)?'grab':'default';return}
  var dx=p.x-d.x0,dy=p.y-d.y0,Hd=GEO.Hd;if(Math.hypot(dx,dy)>6*DPR)d.mov=true;cv.style.cursor='grabbing';
@@ -541,7 +547,8 @@ cv.addEventListener('pointermove',function(e){var p=aCanvas(e),d=TOQ.drag;
   if(d.punta){var an=Math.atan2(p.y-d.py,p.x-d.px)*180/Math.PI,da=envolver(an-d.ang);d.ang=an;d.giro+=da;G.a=d.a0+d.giro;d.w=L(d.w,da/pdt,.45)}
   else{G.ox=d.ox0+dx/Hd;G.oy=d.oy0+dy/Hd;d.vx=L(d.vx,(p.x-d.lx)/Hd/pdt,.45);d.vy=L(d.vy,(p.y-d.ly)/Hd/pdt,.45);G.a=d.a0+Math.max(-25,Math.min(25,d.vx*6))}}
  d.lx=p.x;d.ly=p.y});
-function suelta(e){var d=TOQ.drag;if(!d)return;TOQ.drag=null;cv.style.cursor='default';
+function suelta(e){if(FONDO){clearTimeout(FONDO.tm);if(FONDO.on)espiritu(false);FONDO=null;return}
+ var d=TOQ.drag;if(!d)return;TOQ.drag=null;cv.style.cursor='default';
  var quieto=performance.now()-d.tp>120;              /* si te paras antes de soltar, no hay impulso */
  if(d.mov&&d.tipo==='cuerpo'){var w=quieto?0:d.w;
   if(Math.abs(TOQ.yaw)>100||Math.abs(w)>300){var sg=Math.abs(w)>300?Math.sign(w):Math.sign(TOQ.yaw);

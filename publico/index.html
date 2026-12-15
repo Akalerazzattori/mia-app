@@ -24,6 +24,11 @@ html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 30%,#24
 #onda{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#face,#maui{position:relative;z-index:1}#halo{display:none}
 #face{width:100%;height:100%}
 #maui{display:none;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}body.maui #face{display:none}body.maui #maui{display:block}
+/* v137: el espíritu de Mía (secreto): con Maui, mantener pulsado en el fondo deja ver detrás, en holograma, la cara de siempre con su boca de ondas */
+body.maui #face{display:block;position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;visibility:hidden;transform:scale(1.4) translateY(-29%);transition:opacity 1.2s ease,visibility 0s 1.2s,transform 1.6s ease;
+ filter:blur(.7px) drop-shadow(0 0 14px rgba(94,235,255,.55));-webkit-mask-image:repeating-linear-gradient(to bottom,#000 0 2px,rgba(0,0,0,.45) 2px 4px);mask-image:repeating-linear-gradient(to bottom,#000 0 2px,rgba(0,0,0,.45) 2px 4px)}
+body.maui.espiritu #face{opacity:.6;visibility:visible;transform:scale(1.5) translateY(-31%);transition:opacity .45s ease,visibility 0s,transform 2.4s ease;animation:holo 3.2s ease-in-out infinite}
+@keyframes holo{0%,100%{opacity:.52;translate:0 0}22%{opacity:.62}47%{opacity:.48;translate:0 -6px}49%{opacity:.25}51%{opacity:.58}75%{opacity:.6;translate:0 -3px}}
 .neon{filter:drop-shadow(0 0 9px var(--c))}
 .st{fill:none;stroke:var(--c);stroke-width:15;stroke-linecap:round;stroke-linejoin:round}
 .st2 path{fill:none;stroke:var(--c);stroke-width:10;stroke-linecap:round}
@@ -220,7 +225,7 @@ body.kbopen #app{padding-bottom:0}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock" title="MIA">MIA</span><span id="ver">M.I.A. · v137</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube"><s id="rayo"><img class="ico" src="iconos/energia.webp" alt="" draggable="false"></s><i><u id="enef"></u></i><b id="enet">?</b><img id="ponyi" class="ico" src="iconos/pony.webp" alt="Modo básico" draggable="false"></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes"><img class="ico" src="iconos/ajustes.webp" alt="" draggable="false"></button></span></div>
+ <div id="top"><span id="clock" title="MIA">MIA</span><span id="ver">M.I.A. · v138</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube"><s id="rayo"><img class="ico" src="iconos/energia.webp" alt="" draggable="false"></s><i><u id="enef"></u></i><b id="enet">?</b><img id="ponyi" class="ico" src="iconos/pony.webp" alt="Modo básico" draggable="false"></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes"><img class="ico" src="iconos/ajustes.webp" alt="" draggable="false"></button></span></div>
  <div id="stage">
  <canvas id="onda" aria-hidden="true"></canvas>
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">

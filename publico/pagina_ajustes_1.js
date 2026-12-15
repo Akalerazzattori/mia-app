@@ -80,8 +80,9 @@ MEM.listo.then(pintarPrivado);
 
 /* ---------- v95: Creador (oculto: 5 toques en la versión de abajo) ---------- */
 /* v105: apariencia de Mía (la cara de siempre o Maui). La app lo lee al volver a ella. */
-(function () { var s = $('aparSel'); if (!s) return; s.value = ls('mia_apariencia') === 'mia' ? 'mia' : 'maui';   // v118: Maui por defecto
-  s.onchange = function () { ls('mia_apariencia', s.value === 'mia' ? 'mia' : 'maui'); $('aparOk').textContent = '✓ Guardado: la verás al volver a Mía'; }; })();
+(function () { var s = $('aparSel'); if (!s) return; var lig = false; try { lig = localStorage.getItem('mia_ligera') === '1' && ls('mia_apariencia') !== 'maui'; } catch (e) {}
+  s.value = ls('mia_apariencia') === 'mia' || lig ? 'mia' : 'maui'; if (lig) $('aparOk').textContent = 'Tu aparato iba justo con Maui y he puesto la cara de ojos, que es más ligera. Puedes volver a elegir Maui cuando quieras.';   // v118: Maui por defecto
+  s.onchange = function () { ls('mia_apariencia', s.value === 'mia' ? 'mia' : 'maui'); try { localStorage.removeItem('mia_ligera'); } catch (e) {} $('aparOk').textContent = '✓ Guardado: la verás al volver a Mía'; }; })();
 function creador() { return ls('mia_creador') === '1'; }
 function pintarCreador() {
   var c = creador(); $('m-creador').hidden = !c; $('crCerrado').hidden = c; $('crAbierto').hidden = !c;
