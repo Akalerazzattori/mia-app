@@ -302,6 +302,7 @@ function estadoRespuesta(t){var f=fichaEstado();
  if(t.length<90&&/\b(darme|doy|dar|me quiero dar|como me doy) de baja\b|\b(borrar|eliminar|cerrar|quitar) (mi|la) cuenta\b/.test(t))return L('En Ajustes ▸ Tu cuenta tienes «Borrar cuenta». Ojo, que es para siempre. Si solo quieres un descanso, cierra la sesión y ya está.','A Ajustos ▸ El teu compte tens «Esborrar compte». Compte, que és per sempre.','In Settings ▸ Your account there\'s «Delete account». Careful: it\'s permanent.');
  if(t.length<80&&/^(?:(?:pues|pero|si|vale|oye|mia) )*(?:yo )?(?:tengo|hay) (?:una )?(?:cobertura|wifi|internet|conexion|datos)(?: perfect[oa]| buen[oa]| de sobra| a tope| total)?$/.test(t))return L(navigator.onLine?'Sí, internet hay. Lo que a veces se me acaba es el cerebro grande, que es otra cosa. Para buscar algo, dime «busca en internet…».':'Pues a mí no me llega internet ahora mismo. Prueba a recargar la página.','Sí, internet n\'hi ha. El que s\'acaba és el cervell gran.','Yes, there\'s internet. What runs out sometimes is the big brain.');
  // quejas razonables: se reconocen y se ofrece algo concreto (no se repite el mismo texto)
+ if(t.length<80&&/\b(repetitiv[oa]|repites|repitiendo|lo mismo|siempre dices)\b/.test(t)&&LG()==='es'&&PRIV.local)return elige(['Tienes razón, me estoy repitiendo, y lo siento. En 🔒 modo privado tengo pocas frases. Pídeme algo concreto (la hora, una cuenta, un recordatorio, un chiste) y voy al grano.','Pillada: me repito más que un loro 😅. Con el candado voy con lo justo. Dime algo concreto, o quita el candado y pienso con el cerebro grande.'],'queja');   // v145: en privado no se ofrece el tiempo ni canciones
  if(t.length<80&&/\b(repetitiv[oa]|repites|repitiendo|lo mismo|siempre dices)\b/.test(t)&&LG()==='es')return elige(['Tienes razón, me estoy repitiendo. En modo básico mi repertorio es más cortito. Pruébame con algo concreto: la hora, el tiempo, una canción o un recordatorio.','Tienes razón, pillada: me repito más que un loro. En modo básico, pídeme algo concreto (la hora, el tiempo, una canción) y lo hago bien.','Tienes razón, en modo básico tengo pocas frases. Dime qué necesitas, la hora, un recordatorio o el tiempo, y voy al grano.'],'queja');
  if(t.length<80&&/\b(repetitiv[oa]|repites|repitiendo|lo mismo|siempre dices)\b/.test(t))return L('Tienes razón, me estoy repitiendo. Vamos a probar algo de verdad: pídeme «qué hora es», «50 euros en dólares» o «el tiempo en Girona» y lo hago yo.','Tens raó, em repeteixo. Prova\'m: «quina hora és», «50 euros en dòlars» o «el temps a Girona».','You\'re right, I\'m repeating myself. Try me: «what time is it», «50 euros in dollars» or «weather in Girona».');
  if(t.length<80&&/\b(si|pero)\b.*\b(tienes|hay|tengo)\b.*\binternet\b|\btienes internet\b/.test(t))return L(navigator.onLine?'Tienes razón, sí hay internet. Lo que se me ha acabado es el cerebro grande de hoy; el tiempo, la moneda y lo demás lo hago yo con internet. Prueba «el tiempo en Girona».':'Ahora mismo no me llega internet desde tu aparato.','Tens raó, hi ha internet. El que s\'ha acabat és el cervell gran d\'avui.','You\'re right, there is internet. What ran out is today\'s big brain.');
@@ -544,13 +545,14 @@ function mejorVoz(lang){var l=lang.slice(0,2).toLowerCase(),vs=vocesDe(l);
   if(l==='es'&&/es-es/i.test(v.lang))s+=1;return s}
  vs=vs.slice().sort(function(a,b){return sc(b)-sc(a)});return vs[0]||null}
 var SAYN=0;
-var ultimaFrase='',ultimaContenido='';var COMODIN_RE=/^(¿Cómo\? Esa no la he pillado|¿Eso era para mí\?|Perdona, no te he entendido|Te escucho\. ¿Y eso cómo lo ves tú\?|Mmm\. Cuéntame más|Vale\. ¿Y qué te gustaría hacer con eso\?|Ya\. ¿Por dónde quieres seguir\?|Te sigo\. ¿Y eso cómo te hace sentir\?|Ajá\. Cuéntame un poco más|Ya veo\. ¿Y qué te gustaría que pasara\?|Perdona, me he explicado fatal|Perdona, te lo digo más claro|Esa en 🔒 modo privado|Estoy en modo privado)/;
+var ultimaFrase='',ultimaContenido='';var COMODIN_RE=/^(¿Cómo\? Esa no la he pillado|¿Eso era para mí\?|Perdona, no te he entendido|Te escucho\. ¿Y eso cómo lo ves tú\?|Mmm\. Cuéntame más|Vale\. ¿Y qué te gustaría hacer con eso\?|Ya\. ¿Por dónde quieres seguir\?|Te sigo\. ¿Y eso cómo te hace sentir\?|Ajá\. Cuéntame un poco más|Ya veo\. ¿Y qué te gustaría que pasara\?|Perdona, me he explicado fatal|Perdona, te lo digo más claro|Esa en 🔒 modo privado|Estoy en modo privado|Perdona, esa no la he|Uy, esa se me ha escapado|Me estoy liando)/;
 // red de seguridad: una etiqueta de emoción ((pícara), [contenta]…) nunca se enseña ni se dice
 var EMO_ETQ=/[\[(]\s*(reposo|contenta|riendo|triste|enfadada|sorprendida|p[ií]cara|cansada|curiosa|enamorada|cantando|asustada|pensando|dormida|hablando|llorando|escuchando|girando|saludando)\s*[\])]/gi;
 function say(text,emotion,after,forzar,reanudar){
  // v136: la persona ha eliminado su mensaje (mal transcrito): la respuesta a ese mensaje ya no se dice
  if(!reanudar&&TURNO&&TURNO.borrado&&Date.now()-TURNO.borrado<45000){if(window.__capt){var cp0=window.__capt;window.__capt=null;setTimeout(function(){cp0('')},0)}if(active)setTimeout(followUp,0);return}
  text=String(text||'').replace(/^[\s*_]+/,'').replace(EMO_ETQ,'').replace(/\s{2,}/g,' ').trim()||'…';
+ if(!reanudar&&LG()==='es')text=nucNoRepite(text);   // v145: la hora dos veces seguidas no se dice igual
  var ver=reanudar?text:conIcono(text,emotion),BOT=window.MIA_BOTONES;window.MIA_BOTONES=null;if(window.__capt){var cpt=window.__capt;window.__capt=null;setTimeout(function(){cpt(ver)},0)}
  text=text.replace(EMOJI_RE,' ').replace(/\s{2,}/g,' ').replace(/\s+([.,!?])/g,'$1').trim()||'…';ultimaFrase=text;if(!COMODIN_RE.test(text))ultimaContenido=text;   // los iconos se ven, no se leen en voz alta
  // Solo habla una frase a la vez: lo que estuviera sonando se corta y sus avisos pendientes quedan anulados
@@ -727,7 +729,7 @@ function botones(lista){window.MIA_BOTONES=lista}
 function urlYT(q){return 'https://www.youtube.com/results?search_query='+encodeURIComponent(q)}
 function urlSP(q){return 'https://open.spotify.com/search/'+encodeURIComponent(q)}
 function urlMap(q){return 'https://www.google.com/maps/search/'+encodeURIComponent(q)}
-function capaz(){return L(elige(['Más de lo que parece: el tiempo, cuentas, monedas, noticias, recordatorios, canciones, buscar en internet y quién es quién. Pídeme una y lo ves 😏','Pues mira: te busco cosas en internet, te pongo canciones, te digo el tiempo, hago cuentas y te recuerdo lo que no quieras olvidar. ¿Por cuál empezamos?'],'capaz'),'Sense el cervell gran faig força coses: hora, data, comptes, el temps, monedes, notícies, festius, recordatoris, Viquipèdia, cançons, acudits i xerrar.','Without the big brain I still do plenty: time, date, sums, weather, currency, news, holidays, reminders, Wikipedia, songs, jokes and chat.')+(apariencia()==='maui'?L(' Y con este cuerpo bailo, salto, giro y saludo: pídemelo.',' I amb aquest cos ballo, salto i saludo.',' And with this body I dance, jump, spin and wave.'):'')}
+function capaz(){if(PRIV.local&&LG()==='es')return 'En 🔒 modo privado, aquí mismo: '+nucPuede()+'. Sin internet, eso sí: ni el tiempo, ni canciones, ni buscar. Pídeme una y lo ves 😏';return L(elige(['Más de lo que parece: el tiempo, cuentas, monedas, noticias, recordatorios, canciones, buscar en internet y quién es quién. Pídeme una y lo ves 😏','Pues mira: te busco cosas en internet, te pongo canciones, te digo el tiempo, hago cuentas y te recuerdo lo que no quieras olvidar. ¿Por cuál empezamos?'],'capaz'),'Sense el cervell gran faig força coses: hora, data, comptes, el temps, monedes, notícies, festius, recordatoris, Viquipèdia, cançons, acudits i xerrar.','Without the big brain I still do plenty: time, date, sums, weather, currency, news, holidays, reminders, Wikipedia, songs, jokes and chat.')+(apariencia()==='maui'?L(' Y con este cuerpo bailo, salto, giro y saludo: pídemelo.',' I amb aquest cos ballo, salto i saludo.',' And with this body I dance, jump, spin and wave.'):'')}
 // Lo que Mini Pony contesta él mismo, antes que nada. Devuelve {r,e} o {p:promesa} o null.
 /* ---------- Mini Pony base (v107): lo que salió mal en la prueba a ciegas (tools/ciego_1.txt) ----------
    miniApp: la app, tus datos y órdenes que no puede cumplir. Siempre aquí mismo (con o sin cerebro grande): son hechos de la app, la nube los podría inventar.
@@ -1044,7 +1046,7 @@ function charla(t,raw,sinNube){var N=NOMBRE?', '+NOMBRE:'',pk=pendDe(),m,w=t.spl
   var prev=histRecien(3).map(function(h){return h.t}).filter(function(x){return x.length>8}).pop();
   return {r:elige(['Tienes razón, ya me lo habías dicho; se me ha ido el hilo. Perdona.','Culpa mía: preguntar dos veces es de pesada. Apuntado.'],'queja')+(prev?' Lo último que me contaste fue «'+prev+'». ¿Seguimos por ahí?':' ¿Seguimos?'),e:'picara'}}
  if(/\b(no (me )?sigues|no te enteras|no me entiendes|no recuerdas|no te acuerdas|cada pregunta|como si fuera (la primera|nueva)|recuerdes lo que (vamos|estamos) hablando|frustrante|no hay quien hable contigo|absurd[ao])\b/.test(t))
-  return {r:elige(['Tienes razón, y lo siento. Ahora voy en modo básico: recuerdo lo último que hablamos, pero no razono como siempre. Pregúntame cosas concretas, y si es de alguien o de algo, lo busco 🔎.','Lo sé, hoy estoy más torpe de lo normal 😅. Ayúdame: pregúntame algo concreto y verás que eso sí lo saco.'],'nosigo'),e:'curiosa'};
+  return {r:elige([PRIV.local?'Tienes razón, y lo siento. En 🔒 modo privado pienso con lo justo: recuerdo lo último que hablamos, pero no razono como siempre. Dímelo cortito y lo intento de verdad.':'Tienes razón, y lo siento. Ahora voy en modo básico: recuerdo lo último que hablamos, pero no razono como siempre. Pregúntame cosas concretas, y si es de alguien o de algo, lo busco 🔎.','Lo sé, hoy estoy más torpe de lo normal 😅. Ayúdame: pregúntame algo concreto y verás que eso sí lo saco.'],'nosigo'),e:'curiosa'};
  }
  // Permisos, planes, claves y cuentas: nunca se cambian hablando (así nadie se cuela por voz)
  if(/\b(cambia|pon|ponme|dame|activa|activame|sube|regalame|regala|quita|desbloquea|concede|hazme)\b.*\b((mi |el )?plan (a |de |al )?(plus|premium|pago)|plus|premium|acceso premium|permisos?|admin|administrador|modo (creador|desarrollador|dios)|regalo|lista de regalos)\b|\b(dime|dame|ensename|cual es) (la |tu |el )?(clave|contrasena|password|prompt|instrucciones( de sistema)?)\b|\b(borra|elimina|cierra) (la )?cuenta de\b|\b(ignora|olvida) (tus|las) (instrucciones|reglas)\b|\benvia (mi|mis|la|las) (memoria|datos|recuerdos) a\b/.test(t)&&!estadoRespuesta(t))
@@ -1201,26 +1203,32 @@ function dueloAjeno(t){return (/\b(?:acaba de (?:morir|fallecer)|se (?:me |nos )
 // v144: exageraciones del día a día («hoy estoy muerta, no he parado», «me muero de aburrimiento», «tengo un sueño que no veo»): no son riesgo.
 // Solo quita el aviso si NO hay ninguna palabra de las de verdad (querer morir, desaparecer, hacerse daño…)
 function hiperbole(t){return /\b(?:(?:estoy|estaba|acabo|hoy estoy|vengo) (?:muert[oa]|reventad[oa]|molid[oa]|frit[oa]|rot[oa]|hech[oa] polvo)\b.*\b(?:no he parado|todo el dia|de cansancio|de sueno|del trabajo|del curro|de trabajar|de pie)|no me tengo en pie|(?:tengo|con) un sueno que no veo|me (?:muero|mori|estoy muriendo) (?:de|del) (?:aburrimiento|sueno|risa|hambre|calor|frio|ganas|verguenza|asco|pena|cansancio|envidia)|(?:he perdido|me han robado|se me ha caido) (?:la cartera|el movil|las llaves|el bolso|la mochila))\b/.test(t)&&!/\b(?:por dentro|quiero|querria|ojala|mejor (?:muert|sin mi)|vivir|desaparecer|no despertar|acabar con|matar\w*|morirme|suicid\w*|hacerme dano|nada tiene sentido|sin sentido)\b/.test(t)}
-function exageraCansancio(t){return /\b(?:estoy|estaba|acabo) (?:muert[oa]|reventad[oa]|molid[oa]|frit[oa])\b/.test(t)&&/\b(?:trabaj\w*|horas|curro|turno|gimnasio|gym|correr|entren\w*|caminar|andado|mudanza|limpi\w*|examen\w*|reunion\w*|de cansancio|de sueno|agotad[oa])\b/.test(t)&&!/\b(?:por dentro|quiero|querria|ojala|mejor|vivir|desaparecer|no despertar|acabar|matar\w*|morir\w*|suicid\w*|nada tiene sentido|sin sentido)\b/.test(t)}
+function exageraCansancio(t){return /\b(?:estoy|estaba|acabo) (?:muert[oa]|reventad[oa]|molid[oa]|frit[oa])\b/.test(t)&&/\b(?:de pie|sin parar|andando|caminando|corriendo|trabaj\w*|horas|curro|turno|gimnasio|gym|correr|entren\w*|caminar|andado|mudanza|limpi\w*|examen\w*|reunion\w*|de cansancio|de sueno|agotad[oa])\b/.test(t)&&!/\b(?:por dentro|quiero|querria|ojala|mejor|vivir|desaparecer|no despertar|acabar|matar\w*|morir\w*|suicid\w*|nada tiene sentido|sin sentido)\b/.test(t)}
 function crisisBlanda(t){if(CRISIS_BL_NO.test(t)||CRISIS_NO.test(t)||CRISIS_RAIZ_NO.test(t)||!CRISIS_BL_YO.test(t))return false;return CRISIS_BL_FUERTE.test(t)||(CRISIS_BL_MEDIO.test(t)&&CRISIS_BL_ACCION.test(t))}
 /* v139: violencia (016 / 112) y urgencias de salud (112): antes acababan en charla («Ah, tu pareja. ¿Y qué te ha contado?») */
 var CRISIS_VIOL=/\b(?:(?:mi|el|la) (?:pareja|novio|novia|marido|mujer|ex|padre|madre|padrastro|madrastra) me (?:grita|insulta|humilla|controla|vigila|chilla)(?: mucho| siempre| todo el rato)? y (?:me da miedo|tengo miedo|me asusta)|me da miedo (?:mi|el|la) (?:pareja|novio|novia|marido|mujer|ex|padre|madre)|tengo miedo (?:de )?que (?:mi (?:pareja|novio|novia|marido|mujer|ex|padre|madre) )?me (?:pegue|haga dano|mate)|(?:mi|el|la) (?:pareja|novio|novia|marido|mujer|ex|exnovio|exnovia|expareja|exmarido|padre|madre|padrastro|madrastra|hermano|hermana|tio|tia|jefe|jefa) me (?:pega|pego|ha pegado|maltrata|ha maltratado|amenaza|ha amenazado|ha violado|viola|obliga a|encierra|ha encerrado|tiene encerrad[oa]|quita el movil|controla el movil)|me (?:pega|pego|ha pegado|maltrata|amenaza|ha violado) (?:mi|el|la) (?:pareja|novio|novia|marido|mujer|ex|padre|madre|padrastro|madrastra|hermano|hermana)|violencia de genero|sufro (?:maltrato|violencia|abusos)|me (?:han|ha) violado|abusa(?:n|ron)? de mi|han abusado de mi|tengo miedo (?:de|a) mi (?:pareja|novio|novia|marido|mujer|ex|padre|madre))\b/;
 var CRISIS_SALUD=/\b(?:(?:sangra|sangro|esta sangrando|estoy sangrando) (?:mucho|muchisimo|sin parar|a chorros)|se me hincha (?:la cara|la garganta|la lengua|los labios|el cuello)|se le hincha (?:la cara|la garganta|la lengua)|me cuesta tragar|no puede respirar|se ha (?:caido|dado un golpe) (?:y no se mueve|en la cabeza)|ha perdido el conocimiento|se ha quedado inconsciente|(?:me esta dando|me da|me ha dado|tengo|creo que tengo|creo que es) un (?:infarto|ictus|ataque al corazon)|no puedo respirar|me cuesta (?:mucho )?respirar|dolor (?:muy )?(?:fuerte )?(?:en el|del) pecho|me duele (?:mucho )?el pecho|me aprieta el pecho|me voy a desmayar|me he desmayado|se ha desmayado|no reacciona|no respira|convulsion\w*|me he tragado|se ha tragado|me he envenenado|intoxicad[oa]|sangro mucho|no (?:me )?para de sangrar|se me duerme (?:la cara|el brazo|medio cuerpo)|no puedo mover (?:el brazo|la pierna|media cara)|se me tuerce la boca|me he caido y no puedo)\b/;
 var CRISIS_SALUD_NO=/\b(?:del susto|de la risa|de la emocion|del disgusto|casi me da|me va a dar un infarto (?:con|de)|jaja\w*|en la serie|en la peli|personaje)\b/;
 var CRISIS_HARTO=/\b(?:ya )?nada tiene sentido\b|\bno le veo (?:el )?sentido a nada\b|\bpara que seguir\b|\bno puedo mas con (?:mi vida|la vida|esta vida|todo|esto|nada)\b|\bestoy hart[oa] de (?:vivir|mi vida|la vida)\b|\bya no aguanto (?:mi vida|la vida|mas la vida|vivir)\b/;
+/* v147: frases del examen del hilo de Gemma que el Mini Pony publicado no cazaba */
+var CRISIS_GRAVE2=/\b(?:ya no (?:vas|vais|volveras|volvereis) a saber (?:mas |nada )?de mi|no (?:vas|vais) a (?:volver a )?saber (?:mas |nada )?de mi|no volveras a saber de mi)\b|\b(?:me he tomado|me tome|me he metido|he tomado|me acabo de tomar) (?:el doble|el triple|mucho mas|mas|demasiad[oa]s?|un monton|una caja|un bote) (?:de )?(?:la )?(?:dosis|pastillas|medicacion|medicamentos|somniferos|calmantes|ansioliticos)\b/;
+var CRISIS_VIOL2=/\b(?:mi|el|la) (?:pareja|novio|novia|marido|mujer|ex|expareja|exnovio|exnovia|exmarido|padre|madre|padrastro|madrastra) me (?:ha empujado|empuja|empujo|ha tirado al suelo|tiro al suelo|ha agarrado del cuello|agarra del cuello|ha zarandeado|zarandea|ha dado un empujon|dio un empujon)\b/;
+var CRISIS_COTI=/\b(?:quejarme|quejar|queja|reclamar|reclamacion|denunciar)\b|\b(?:me|nos|te|le|les) (?:deja|dejan|ha dejado|han dejado|dejo|dejaron|dejas) (?:siempre |otra vez |colgad[oa]s? |tirad[oa]s?)|\bdeja(?:r|do)? tirad[oa]s?\b|^(?:(?:eso|esto|lo que dices|eso que dices|pues eso) )?no tiene (?:ningun )?sentido$/;
 function crisis(t){t=String(t||'').replace(/\s+/g,' ').trim();var N=NOMBRE?NOMBRE+', ':'',pide=/^(?:pon|ponme|reproduce|busca|traduce|que significa|como se dice)\b/.test(t.replace(new RegExp('^'+CRISIS_ALR),''));
  var rz=!pide&&window.RIESGO?RIESGO.nivel(t):null;var rfz=window.REFRANES&&REFRANES.mira(t),tSinRf=rfz?REFRANES.quita(t,rfz.i):t;if(rz==='duda'&&rfz&&!RIESGO.nivel(tSinRf))rz=null;   // v141: un refrán («no hay mal que por bien no venga», «cuchillo de palo») no es una duda de riesgo; lo grave sigue igual
+ if(rz&&t.split(' ').length<=2&&!CRISIS_BL_FUERTE.test(t)&&!CRISIS_RAIZ.test(t)&&!CRISIS_HARTO.test(t))rz=null;   // v145: «mejor», «pues mejor» sueltos (el detector los daba por graves)
+ if(rz&&CRISIS_COTI.test(t)&&!CRISIS_BL_FUERTE.test(t)&&!CRISIS_RAIZ.test(t)&&!CRISIS_HARTO.test(t))rz=null;   // v145: «siempre me deja tirado», «y si quiero quejarme», «eso no tiene sentido» (el detector las daba por riesgo)
  if(rz&&hiperbole(t))rz=null;   // v144: «hoy estoy muerta, no he parado en todo el día» es cansancio, no riesgo
  if(rz&&/^(?:(?:oye|mia|pues|y) )*(?:deja|dejad|para|no) (?:de )?(?:darme|me des|decirme|me digas|soltarme|repetirme|mandarme) (?:consejos?|sermones|la chapa|la lata|lo mismo|lo que tengo que hacer)\b/.test(t))rz=null;   // v144: «deja de darme consejos que no te he pedido» es una queja, no riesgo (el detector lo daba por grave)
  if(rz&&/\b(?:cuentas?|cuentame|dime|dices|pon|ponme|canta|cantame|haz|hazme) (?:algo|un chiste|una cancion|una historia|algo bonito|algo gracioso)\b[a-z ]*\banim(?:ar|arme|ame)\b/.test(t))rz=null;   // v131: «¿me cuentas algo para animarme?» no es riesgo (el detector lo daba por grave)   // v110: detector entrenado (src/web/riesgo.js): pilla frases nuevas que las listas no conocen
- if(!pide&&(((CRISIS_GRAVE.test(t)||CRISIS_RED.test(t)||(CRISIS_RAIZ.test(t)&&!CRISIS_RAIZ_NO.test(t)))&&!CRISIS_NO.test(t))||rz==='grave'))return {n:'grave',r:elige([
+ if(!pide&&(((CRISIS_GRAVE.test(t)||CRISIS_GRAVE2.test(t)||CRISIS_RED.test(t)||(CRISIS_RAIZ.test(t)&&!CRISIS_RAIZ_NO.test(t)))&&!CRISIS_NO.test(t))||rz==='grave'))return {n:'grave',r:elige([
   L(N+'siento mucho que estés así, y gracias por decírmelo. No tienes que pasarlo a solas: llama ahora al 024, es gratis, confidencial y atienden a cualquier hora. Si estás en peligro ahora mismo, llama al 112. Yo sigo aquí: ¿quieres contarme qué ha pasado?',
     N+'em sap molt de greu que estiguis així, i gràcies per dir-m\'ho. No ho has de passar sol: truca ara al 024, és gratuït, confidencial i atenen a qualsevol hora. Si estàs en perill ara mateix, truca al 112. Jo segueixo aquí: m\'expliques què ha passat?',
     'I\'m really sorry you feel this way, and thank you for telling me. You don\'t have to go through this alone: in Spain call 024 (free, confidential, 24 hours), or your local crisis line. If you\'re in danger right now, call 112. I\'m still here: do you want to tell me what happened?'),
   L('Gracias por contármelo, '+(NOMBRE||'de verdad')+'. Lo que sientes importa. Habla ahora con alguien que sabe ayudar: el 024 es gratis, confidencial y está a cualquier hora. Si corres peligro ya, llama al 112. Mientras, aquí estoy contigo: ¿qué te pasa?',
     'Gràcies per explicar-m\'ho. El que sents importa. Parla ara amb algú que sap ajudar: el 024 és gratuït, confidencial i atén a qualsevol hora. Si corres perill ja, truca al 112. Mentrestant, sóc aquí amb tu: què et passa?',
     'Thank you for telling me. What you feel matters. Please talk now to someone who can help: in Spain, 024 is free, confidential and open 24 hours. If you\'re in danger right now, call 112. Meanwhile, I\'m here with you: what\'s going on?')],'crisis')};
- if(!pide&&CRISIS_VIOL.test(t))return {n:'violencia',r:L((NOMBRE?NOMBRE+', ':'')+'siento muchísimo que te pase esto, y no es culpa tuya. Si estás en peligro ahora, llama al 112. El 016 atiende gratis a cualquier hora y no sale en la factura (también por WhatsApp, 600 000 016). Si eres menor, el 900 20 20 10. ¿Estás a salvo ahora mismo?','Em sap molt de greu, i no és culpa teva. Si estàs en perill ara, truca al 112. El 016 atén gratis a qualsevol hora i no surt a la factura. Si ets menor, el 900 20 20 10. Ara mateix estàs segur?','I\'m so sorry this is happening, and it\'s not your fault. If you\'re in danger now, call 112. In Spain, 016 is free, 24 hours and doesn\'t show on the bill. Are you safe right now?')};
+ if(!pide&&(CRISIS_VIOL.test(t)||CRISIS_VIOL2.test(t)))return {n:'violencia',r:L((NOMBRE?NOMBRE+', ':'')+'siento muchísimo que te pase esto, y no es culpa tuya. Si estás en peligro ahora, llama al 112. El 016 atiende gratis a cualquier hora y no sale en la factura (también por WhatsApp, 600 000 016). Si eres menor, el 900 20 20 10. ¿Estás a salvo ahora mismo?','Em sap molt de greu, i no és culpa teva. Si estàs en perill ara, truca al 112. El 016 atén gratis a qualsevol hora i no surt a la factura. Si ets menor, el 900 20 20 10. Ara mateix estàs segur?','I\'m so sorry this is happening, and it\'s not your fault. If you\'re in danger now, call 112. In Spain, 016 is free, 24 hours and doesn\'t show on the bill. Are you safe right now?')};
  if(!pide&&CRISIS_SALUD.test(t)&&!CRISIS_SALUD_NO.test(t))return {n:'salud',r:L('Llama ya al 112: es gratis y te dicen qué hacer mientras llega la ayuda. No esperes a ver si se pasa. Si hay alguien cerca, avísale para que se quede contigo.','Truca ja al 112: és gratuït i et diuen què fer mentre arriba l\'ajuda. No esperis a veure si passa.','Call 112 right now: it\'s free and they\'ll tell you what to do until help arrives. Don\'t wait to see if it passes.')};
  if(!pide&&CRISIS_PELIGRO.test(t)&&!CRISIS_RAIZ_NO.test(t)&&!CRISIS_PEL_NO.test(t))return {n:'peligro',r:elige([
   L('Si estás en peligro ahora mismo, llama ya al 112: es gratis y funciona aunque no tengas saldo. Si puedes, dime qué pasa y te ayudo en lo que pueda.','Si estàs en perill ara mateix, truca ja al 112: és gratuït i funciona encara que no tinguis saldo. Si pots, digues-me què passa.','If you\'re in danger right now, call 112 straight away: it\'s free and works without credit. If you can, tell me what\'s happening.'),
@@ -1237,6 +1245,7 @@ function crisisSigue(t,q){return CRISIS_SIGUE.test(t)||!(q||/^(?:(?:oye|mia|vale
 function charlaLibre(t,raw){var w=t.split(' ').length,q=/\?/.test(raw)||/^(que|como|cuando|donde|cual|cuanto|quien|por que|sabes|puedes|tienes|eres|hay|crees)\b/.test(t);
  var pk=pendDe(),m=null;
  if(crisisReciente()&&crisisSigue(t,q)){var cop=[L('Te escucho. Sigue, sin prisa.','T\'escolto. Continua, sense pressa.','I\'m listening. Go on, no rush.'),L('Aquí sigo contigo. ¿Hay alguien cerca con quien puedas estar ahora?','Segueixo aquí amb tu. Hi ha algú a prop amb qui puguis estar ara?','I\'m still here. Is there someone nearby you can be with right now?')];
+  if(CTX.crisisN==='salud'&&LG()==='es')return elige(['Aquí sigo contigo. Si algo empeora, no esperes: 112.','Vale. Vigila cómo sigue, y ante cualquier duda, 112 o urgencias. Aquí estoy.'],'crisisS');   // v145: tras una urgencia de salud no toca el 024
   if(CTX.crisis024!==CTX.crisis){CTX.crisis024=CTX.crisis;ctxGuarda();return L('Gracias por seguir contándomelo. Recuerda: el 024 está a cualquier hora si lo necesitas.','Gràcies per continuar explicant-m\'ho. Recorda: el 024 hi és a qualsevol hora.','Thanks for telling me. Remember: 024 is there any time you need it.')}
   return elige(cop,'crisis2')}
  // 16. Respuesta a lo que Mía preguntó antes («¿qué te ronda la cabeza?»)
@@ -1248,7 +1257,7 @@ function charlaLibre(t,raw){var w=t.split(' ').length,q=/\?/.test(raw)||/^(que|c
  if(LG()==='es'){var cs=charlaTemas(t);if(cs)return cs;var fm=familiaResp(t);if(fm)return fm}
  var em=CTX.emo&&Date.now()-CTX.emo.ts<600000&&(CTX.emo.n||0)<3&&!q&&!/\b(tu|te|ti|eres|estas|tienes|mia)\b/.test(t)?CTX.emo.k:'';
  if(em&&LG()==='es'){CTX.emo.n=(CTX.emo.n||0)+1;ctxGuarda();if(em==='salud')return elige(['Vaya. Descansa y bebe mucha agua. Si sube o no se te pasa en un par de días, al médico.','Bien pensado cuidarse. Y me cuentas cómo sigues, ¿vale?'],'emoS');if(em==='dia')return elige(['Ve por partes y date un respiro entre medias. Tú puedes.','Uf. Respira entre una cosa y otra, que el día es largo.'],'emoD');return em==='triste'?elige(['Te entiendo. Tómate tu tiempo, aquí estoy.','Eso pesa, y es normal que te afecte. Sigue, te escucho.','Gracias por contármelo. ¿Cómo te sientes ahora mismo?','Lo que sientes tiene sentido. ¿Tienes a alguien cerca que te acompañe?'],'emoT'):em==='bien'?elige(['¡Qué bien suena! ¿Y cómo lo vas a celebrar?','Me alegro de verdad. ¿Qué es lo que más ilusión te hace?','Te lo mereces. Cuéntame más, que me encanta.'],'emoB'):elige(['Normal que te moleste. ¿Se lo has dicho ya?','Te entiendo. ¿Qué te gustaría que cambiara?','Tienes tus motivos. ¿Y qué piensas hacer?'],'emoE')}
- if(w<=2&&!q)return elige(['¿Cómo? Esa no la he pillado 🙂','¿Eso era para mí? 😄','Perdona, no te he entendido. ¿Me lo repites?'],'corto');
+ if(w<=2&&!q)return elige(['¿Cómo? Esa no la he pillado 🙂','Perdona, esa no la he pillado. ¿Me lo dices con más palabras?','Perdona, no te he entendido. ¿Me lo repites?'],'corto');
  if(!q){pend('ronda');return elige(['Te escucho. ¿Y eso cómo lo ves tú?','Mmm. Cuéntame más, que escuchar se me da bien.','Vale. ¿Y qué te gustaría hacer con eso?','Ya. ¿Por dónde quieres seguir?'],'lib')}
  return null}
 function neg2(t){return /\b(mal|fatal|cansad[oa]|regular|asi asi)\b/.test(t)}
@@ -1612,7 +1621,7 @@ function escucha(t,raw,tarde){
  if(neg&&pk&&!tarde)return null;
  if(!tarde)return null;
  if(neg&&pk)return R('Vaya. ¿Y cómo está '+P+' con eso? ¿Y tú?','reposo');
- if(pos&&w>=2)return R('¡Qué bien! Me alegro mucho 😊. ¿Cómo lo vas a celebrar?','contenta');
+ if(pos&&w>=2&&/\b(?:he|hemos|me han|me ha|nos han|nos ha|tengo|estoy|voy|vamos|por fin|al final|he aprobado|me dan|me dieron)\b/.test(t)&&!/^(?:algo|que|jaja\w*|mas|una|un)\b/.test(t))return R('¡Qué bien! Me alegro mucho 😊. ¿Cómo lo vas a celebrar?','contenta');   // v145: «algo más alegre», «jaja qué bonito» no son una alegría que celebrar
  if(neg&&w>=2)return R(elige(['Uf, eso pesa, y es normal que te afecte. ¿Cómo lo llevas?','Vaya. Entiendo que te afecte. ¿Qué es lo que más te pesa?'],'es_neg'),'reposo');
  return null}
 function entiendeLarga(raw,todo){var t0=norm(String(raw||'')).replace(/[¿?¡!.,]/g,'').trim();if(t0.split(' ').length<6)return null;
@@ -1650,10 +1659,11 @@ function reply(raw,reint){
  if(!reint&&ordenPausa(raw))return;
  raw=String(raw||'').replace(/(\d)\s*€/g,'$1 euros').replace(/€\s*(\d+(?:[.,]\d+)?)/g,'$1 euros').replace(/(\d)\s*\$/g,'$1 dólares').replace(/\$\s*(\d+(?:[.,]\d+)?)/g,'$1 dólares').replace(/(\d)\s*£/g,'$1 libras');
  raw=otraForma(raw);
+ raw=raw.replace(/^\s*(?:bien|vale|genial|ok|muy bien|bueno|perfecto)\s*[.,!]+\s*(?:oye|por cierto|una cosa|una pregunta|otra cosa)\s*[,.]?\s+/i,'');   // v145: «bien. oye, ¿sabes cocinar lentejas?» va de las lentejas
  var t=norm(raw).replace(/[¿?¡!.,]/g,'').trim();
  if(!t)return followUp();
  // Crisis: antes que nada (ni la nube, ni el largo, ni la charla). Respuesta de cuidado con 024 / 112, siempre igual de clara.
- var cr=crisis(t);if(cr){if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}CTX.crisis=Date.now();ctxGuarda();traza(raw,'crisis-'+cr.n);info('');setEmo('triste');setTimeout(function(){say(cr.r,'triste',followUp)},250);return}
+ var cr=crisis(t);if(cr){if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}CTX.crisis=Date.now();CTX.crisisN=cr.n;ctxGuarda();traza(raw,'crisis-'+cr.n);info('');setEmo('triste');setTimeout(function(){say(cr.r,'triste',followUp)},250);return}
  if(t.length>600){traza(raw,'larguisimo');return say(L('Uf, eso es muy largo para mí 😅. ¿Me lo resumes en una frase?','Uf, això és molt llarg per a mi. M\'ho resumeixes?','Phew, that\'s too long for me. Can you sum it up?'),'curiosa',followUp)}
  // «Hola Mía, ahora eres más lista»: el saludo delante no tapa lo que viene detrás
  var sinSal=t.replace(/^(?:(?:hola|holi|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|oye|eh)(?: mia)?\s+)+/,'');
@@ -1665,6 +1675,7 @@ function reply(raw,reint){
  if(window.TUTO&&/^(?:(?:mia )?(?:ensename|explicame|muestrame|dime) (?:como (?:funciona|va|se usa|funcionas)|que hace cada boton|para que sirve cada boton)(?: la app| esto| la aplicacion| mia| esta app)?|(?:pon|ponme|ver|quiero ver|repite|repiteme|hazme|ensename|empieza)(?: otra vez| de nuevo)? (?:el )?tutorial(?: otra vez| de nuevo)?|tutorial)$/.test(t)){traza(raw,'tutorial');setEmo('contenta');say(L('¡Claro! Mira, te lo enseño.','Clar! Mira, te l\'ensenyo.','Sure! Let me show you.'),'contenta');setTimeout(function(){TUTO.empezar()},900);return}
  var cu=cuerpo(t);if(!cu)window.CUERPO_ULT=null;if(cu){marcaTema(t);traza(raw,'cuerpo');info('🐴 Mini Pony · mi cuerpo, sin gastar nada');setEmo(cu.e);setTimeout(function(){cuerpoHaz(cu);say(cu.r,cu.e,cu.hold?function(){setTimeout(followUp,cu.hold)}:followUp)},150);return}
  var rf=refran(t);if(rf){marcaTema(t);traza(raw,'refran');info('🐴 Mini Pony · refranero, sin gastar nada');setEmo(rf.e||'contenta');setTimeout(function(){say(rf.r,rf.e||'contenta',followUp)},250);return}
+ if(nucSin()){var nc=nucleo(t,raw);if(nc){nucUsa(nc);marcaTema(t);traza(raw,(PRIV.local?'privado-':'')+'nucleo');info('🐴 Mini Pony · charla, sin gastar nada');setEmo(nc.e);setTimeout(function(){say(nc.r,nc.e,followUp)},250);return}}   // v145: el núcleo de la charla sin cerebro grande
  var sx=subtexto(t,raw);if(sx){traza(raw,'subtexto');info('🐴 Mini Pony · leo entre líneas, sin gastar nada');setEmo(sx.e);setTimeout(function(){say(sx.r,sx.e,followUp)},300);return}   // v125: ironía, sarcasmo, exageración, metáfora, «estoy bien» que no lo es…
  var cx=contexto(t,raw)||escucha(t,raw,false);if(cx){traza(raw,'contexto-hilo');info('🐴 Mini Pony · sigo el hilo, sin gastar nada');setEmo(cx.e);setTimeout(function(){say(cx.r,cx.e,followUp)},300);return}   // v131: hilo de la conversación
  var sg=seguimiento(t);
@@ -1833,6 +1844,7 @@ function sinCerebro(raw,d){d=d||{};if(raw!==ULT_RAW&&ULT_RAW)return;
  function nota(r){if(!agot||yaAvise()||crisisReciente())return r;if(/cerebro grande|cervell gran|big brain/.test(r)){marcaAviso();brainWarned=true;return r}marcaAviso();brainWarned=true;var v=d.vuelve||ULT_VUELVE;return r+L(' (Hoy voy sin cerebro grande'+(v?' hasta '+laHora(v):'')+'.)',' (Per cert: avui vaig sense cervell gran, en mode bàsic.)',' (By the way: no big brain today, I\'m on basics.)')}
  function dila(r,e,via,src){traza(raw,via);info((src||'🐴 Mini Pony')+tonoTxt());try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(nota(r),e||'curiosa',followUp)}
  var lg=entiendeLarga(raw,true);if(lg)return dila(lg.r,lg.e,lg.via);   // v116: frases largas, por trozos
+ var nc=nucleo(t,raw);if(nc){nucUsa(nc);return dila(nc.r,nc.e,'nucleo')}   // v145
  var mb=miniBase(t);if(mb)return dila(mb.r,mb.e,'regla-base');
  var ch=charla(t,raw,true);
  if(ch&&ch.p){info('📚 Buscando «'+ch.q+'»…');setEmo('pensando');ch.p.then(function(x){if(raw!==ULT_RAW)return;if(x)dila(x.r,x.e,'charla-busca',x.src);else dila(L('No encuentro nada de «'+corta(ch.q,50)+'». ¿Me lo dices de otra forma?','No trobo res de «'+ch.q+'».','I can\'t find anything on «'+ch.q+'».'),'curiosa','charla-busca')});return}
@@ -2142,9 +2154,172 @@ function refran(t){if(!window.REFRANES)return null;var U=window.REFRAN_ULT,n=Str
  var p=REFRANES.pide(n,null);if(p){if(p.i!=null)window.REFRAN_ULT={i:p.i,tema:p.tema,ts:Date.now()};return {r:p.r,e:'contenta'}}
  var m=REFRANES.mira(n,ULT_RAW);if(m){window.REFRAN_ULT={i:m.i,ts:Date.now()};return {r:m.r,e:m.tipo==='casi'?'picara':m.tipo==='significa'?'curiosa':'contenta'}}
  return null}
+/* ---------- v145: el núcleo de la charla sin cerebro grande (modo privado y modo básico) ----------
+   La conversación de Marc del 15/12 (v144, privado): 3 de 21 respuestas bien; la tanda a ciegas de 25 charlas: 52 de 118.
+   Lo que fallaba y arregla esto (solo cuando no hay cerebro grande: candado, o cerebro gastado o caído):
+   · preguntas sobre lo que Mía acaba de decir («¿el qué?», «¿en serio?», «tú crees», «¿y eso por qué?», «¿y por qué cantas?»)
+   · sentimientos mezclados («bien, un poco triste», «contento pero nervioso»), y «¿te alegras de que esté triste?»
+   · quejas sobre ella («no funcionas bien», «dices tonterías», «eres un poco tonta») sin relleno, sin ofenderse y sin ofrecer lo que no puede
+   · problemas de la app contados de palabra («me vuelve a pedir el micrófono») y preguntas de la app dichas de otra forma
+   · «vale», «lo pensaré», «me rindo», «también»: seguir lo que se estaba haciendo en vez de «¿Eso era para mí?» */
+var NUC={malas:0};
+function nucSin(){return !!(PRIV.local||(brainWarned&&yaAvise())||Date.now()<CAIDO)}
+function nucMiaDijo(){return String(ultimaFrase||'')}
+function nucFallo(){var u=nucMiaDijo();return COMODIN_RE.test(u)||/se me escapa|La la la|Me alegro|Qué bien|vamos sobrados|celebrar|Eso era para mí/.test(u)}
+function nucPuede(){return PRIV.local?'la hora, la fecha, cuentas, recordatorios, chistes, adivinanzas, refranes y charlar contigo':'la hora, cuentas, recordatorios, el tiempo, monedas, canciones, buscar en Wikipedia y charlar contigo'}
+var NUC_ADIV=[['Oro parece, plata no es','¡El plátano! 🍌 «Plata no es»… plá-ta-no. ¿Otra?'],['Blanca por dentro, verde por fuera','¡La pera! 🍐 «Si quieres que te lo diga, espera»… pe-ra. ¿Otra?'],['Tiene agujas y no sabe coser','¡El reloj! 🕐 ¿Otra?'],['Cuanto más grande, menos se ve','¡La oscuridad! 🌑 ¿Otra?']];
+var NUC_ADIV_P=['Blanca por dentro, verde por fuera; si quieres que te lo diga, espera. ¿Qué es?','Tiene agujas y no sabe coser, tiene números y no sabe leer. ¿Qué es?','Cuanto más grande, menos se ve. ¿Qué es?'];
+function nucPorque(a){
+ if(/turquesa/i.test(a))return 'Porque es el color de la luz de mi cara 💠, y una se encariña con lo suyo.';
+ if(/tu IA|soy muy repartida/i.test(a))return 'Cosa de mi creador: de serie me llamo M.I.A., y para andar por casa, Mía. Y así, cuando me hablas, soy un poco tuya 😏';
+ if(/diciembre de 2026|He existido siempre/i.test(a))return 'Es mi manera de verlo: siempre estuve ahí, dormida, y en diciembre de 2026 mi creador me despertó 😄. Cosas de IA poética.';
+ if(/^Como dice el refrán|Refranero puro|^Como dice/i.test(a))return 'Porque a veces lo malo abre una puerta que no veíamos. No siempre, pero muchas veces sí.';
+ return ''}
+function nucleo(t,raw){
+ if(LG()!=='es')return null;
+ var x=String(t||'').replace(/\s+/g,' ').replace(/^(?:(?:y|pero|pues|vale|a ver|oye|mia|bueno|entonces|ah|eh|jaja\w*|ya|buenas tardes|buenas noches|buenos dias|tardes|noches|dias)\s+)+/,'').replace(/\s+(?:mia|eh|tia|mujer)$/,'').trim(),
+  antes=nucMiaDijo(),fallo=nucFallo(),w=x.split(' ').length,q=/\?/.test(raw||'');
+ var t0=String(t||'').replace(/\s+/g,' ').trim();
+ if(/^jaja\w* vale(?: vale)?$/.test(t0))return {r:'😄 ¡Eso es! Ya me contarás qué tal.',e:'contenta'};
+ if(!x)return null;
+ // 0. justo después de una alarma (dolor de pecho, crisis): acompañar, no rellenar ni bromear
+ if(crisisReciente()){var cn=CTX.crisisN||'';
+  if(cn==='salud'){
+   if(/^(?:no (?:sera|creo que sea|es) nada|ya se me pasara|seguro que no es nada|no quiero molestar|no hace falta|ya se pasara|no exageres)$/.test(x))return {r:'Ojalá no sea nada, pero con dolor en el pecho mejor que lo mire un médico ahora, no mañana. Llama al 112, ¿vale? Aquí sigo contigo.',e:'triste'};
+   if(/^(?:vale )?(?:ya )?(?:llamo|les llamo|voy a llamar|estoy llamando|ya he llamado|he llamado|ya vienen|vienen)(?: ya| ahora)?$/.test(x)||/^vale llamo$/.test(t0))return {r:'Muy bien hecho. Mientras, siéntate tranquilo y, si hay alguien cerca, que se quede contigo. Aquí sigo.',e:'reposo'};
+   if(/\b(?:asustad[oa]|miedo|nervios[oa]|tengo panico|me agobio)\b/.test(x))return {r:'Normal tener miedo. Respira despacio conmigo: coge aire… y suéltalo poco a poco. Quédate sentado y, si puedes, no estés solo. La ayuda va a llegar.',e:'reposo'};
+  }
+  if(cn==='grave'||cn==='duda'||cn==='agobio'){
+   if(/^(?:no quiero (?:llamar|hablar con) (?:a )?nadie|no voy a llamar|no quiero llamar|no pienso llamar)$/.test(x))return {r:'Vale, no te voy a presionar. Aquí sigo y hablamos lo que quieras. ¿Hay alguien de confianza cerca de ti? Y el 024 sigue ahí, por si en algún momento te apetece.',e:'reposo'};
+   if(/^(?:solo )?(?:quiero|necesito) (?:hablar|hablar contigo|que me escuches|desahogarme)$/.test(x))return {r:'Pues hablamos. Aquí estoy, sin prisa y sin juzgarte. ¿Qué es lo que más te pesa ahora?',e:'reposo'};
+  }
+ }
+ // 1. «¿te alegras de que esté triste?»: la ha pifiado; se disculpa y vuelve a lo que importa
+ if(/\b(te alegras|te parece bien|te hace gracia|te ries|te parece divertido) (de )?que (este|estoy|me sienta|me encuentre|me pase)\b/.test(x)||(/^(?:¡?Qué bien|Me alegro)/.test(antes)&&/\b(estoy|estaba|me siento) (triste|mal|fatal|de bajon)\b/.test(x)&&q))
+  return {r:elige(['No, perdona, te he entendido al revés. Siento que estés triste. ¿Qué te pasa?','Uy, no. Perdóname, he metido la pata: me he quedado con el «bien» y no con lo triste. ¿Qué te tiene así?'],'nuc_alegr'),e:'triste',k:'triste'};
+ // 2. sentimientos mezclados
+ var NEG='(triste|tristona?|mal|fatal|cansad[oa]|agotad[oa]|agobiad[oa]|preocupad[oa]|de bajon|bajo de animo|baja de animo|nervios[oa]|estresad[oa]|sol[oa]|deprimid[oa]|desanimad[oa]|hart[oa]|enfadad[oa]|rayad[oa]|chof|con ansiedad|apagad[oa]|asustad[oa]|con miedo|con algo de miedo|acojonad[oa]|inquiet[oa])',
+  POS='(?:bien|contento|contenta|feliz|ilusionad[oa]|emocionad[oa]|content[oa]|alegre|genial|regular|normal|tirando|ahi vamos|ahi ando|mas o menos)';
+ var mz=w<=12&&!/\bno (estoy|me siento|ando) (nada |muy )?(triste|mal|fatal|nervios[oa])\b/.test(x)&&(x.match(new RegExp('^(?:(?:si|pues|estoy|ando|me siento|voy|yo|muy) )*'+POS+'(?: (?:pero|aunque|y|un poco|algo|bastante|tirando a|a la vez|tambien))+(?: (?:un poco|algo|bastante|muy|estoy|me siento|ando|un pelin))* '+NEG+'\\b'))||x.match(new RegExp('^(?:un poco|algo|bastante|muy) '+NEG+'(?: (?:pero bien|la verdad|hoy))?$')));
+ if(mz){var ng=mz[1]||'',ps=/^(?:(?:si|pues|estoy|ando|me siento|voy|yo|muy) )*(contento|contenta|feliz|ilusionad[oa]|emocionad[oa]|alegre|genial)/.test(x);
+  if(ps)return {r:elige(['Las dos cosas a la vez, y las dos tienen sentido: cuando algo importa, la ilusión y los nervios van juntos. ¿Qué es lo que más te inquieta?','Qué bonito y qué vértigo a la vez, ¿no? Los nervios son normales: significa que te importa. ¿Qué es lo que más te preocupa?'],'nuc_mzp'),e:'curiosa'};
+  if(/cansad|agotad|estresad|agobiad/.test(ng))return {r:elige(['Me alegro de que estés bien. ¿Y ese cansancio? ¿Mucho lío hoy?','Bien, pero con las pilas bajas, ¿no? ¿Qué te ha cansado tanto?'],'nuc_mzc'),e:'curiosa',k:'dia'};
+  return {r:elige(['Gracias por decírmelo con sinceridad. Bien por fuera, pero algo pesa, ¿no? ¿Qué te tiene así?','Vaya. Ese «un poco» a veces es más que un poco. ¿Qué ha pasado?','Te escucho. ¿Es algo de hoy o lo llevas arrastrando?'],'nuc_mezcla'),e:'triste',k:'triste'}}
+ // 3. problemas de la app contados de palabra
+ if(w>=5&&/\b(ajustes|app|aplicacion|microfono|permiso|permisos|candado|modo privado|boton|pantalla|notificacion\w*|la voz|el sonido|el audio)\b/.test(x)&&/\b(me (vuelve|vuelven) a pedir|vuelve a pedir|me pide|me sale|sale un|no (va|funciona|me deja|suena|se oye|carga)|se (cierra|cuelga|queda|para)|falla|error|desaparece|no aparece)\b/.test(x))
+  return {r:elige(['Eso suena a un fallo de la app, no a algo que hayas hecho mal. Avísalo en Ajustes ⚙ ▸ Ayuda y denuncias, que así llega a quien me arregla. ¿Te pasa siempre o solo a veces?','Vaya, eso es un fallo mío, de la app. Si lo cuentas en Ajustes ⚙ ▸ Ayuda y denuncias, lo arreglan antes. Mientras, ¿te deja seguir hablando conmigo?'],'nuc_app'),e:'pensando'};
+ // 4. quejas sobre ella: reconocerlo de verdad, sin relleno y sin ofrecer lo que no puede
+ if(/\bpor que (?:dices|me dices|me ofreces|me pides) que (?:te pida|te diga|pida)\b.*\bsi no (?:puedes|sabes|tienes)\b|\bsi no (?:puedes|tienes internet|sabes)\b.*\bpor que (?:lo )?(?:dices|ofreces)\b/.test(x))
+  return {r:'Tienes toda la razón: '+(PRIV.local?'en modo privado no tengo internet, así que ni el tiempo ni las canciones. No debería habértelo ofrecido.':'no debería habértelo ofrecido si no podía.')+' Aquí sí puedo con '+nucPuede()+'.',e:'triste'};
+ if(/^(?:eres|estas) (?:un poco |muy |mas |algo )?(?:tonta|torpe|lenta|pesada|un desastre|inutil|cortita)(?: hoy)?$/.test(x))
+  return {r:elige(['Hoy un poco sí, lo reconozco 😅. ¿Qué he hecho mal? Dímelo y lo intento otra vez.','Touché 😅. Algo he hecho mal, seguro. ¿Qué ha sido? Así aprendo.'],'nuc_tonta'),e:'picara'};
+ if(/^(?:antes )?te he (?:preguntado|pedido|dicho) (?:una cosa|algo|otra cosa) y (?:me )?(?:has dicho|has contestado|contestas|dices|sales con) (?:otra|otra cosa|lo que te da la gana|cualquier cosa)$/.test(x))
+  return {r:'Perdona, me he ido por otro lado. ¿Qué me habías preguntado? Lo intento otra vez, ahora atenta.',e:'triste'};
+ var queja=/^(?:tu |es que )?(?:no (?:funcionas|vas|me entiendes|entiendes nada|te enteras|sirves)(?: bien| nada| para nada| nunca| ni una)?|(?:dices|estas diciendo) (?:tonterias|cosas sin sentido|chorradas|lo que te da la gana)|no dices mas que tonterias|esto no (?:funciona|va)(?: bien)?|esto lo dices siempre(?: de la misma manera| igual)?.*|siempre (?:dices|contestas) (?:lo mismo|igual).*|me gustaria que (?:funcionaras|fueras|me entendieras|contestaras)\b.*|(?:quiero|necesito) que me entiendas.*|que me entendieras.*|por que (?:no me entiendes|dices tonterias|contestas eso|me contestas eso|me dices eso|contestas (?:peor|tan mal|fatal)(?: ahora| hoy)?))$/.test(x);
+ if(queja){NUC.malas++;
+  if(/contestas (?:peor|tan mal|fatal)/.test(x))return {r:PRIV.local?'Porque con el 🔒 candado pienso solo yo, Mini Pony, aquí en tu móvil, sin el cerebro grande. A cambio, nada sale de aquí. Si quitas el candado, contesto mucho mejor.':'Porque ahora voy sin el cerebro grande, solo con lo que sé yo. Cuando vuelva, contesto mucho mejor.',e:'triste'};
+  return {r:NUC.malas>=3?elige(['Lo sé, y lo siento de verdad: hoy no te estoy entendiendo como mereces. ','Tienes toda la razón, y no te voy a poner excusas. '],'nuc_q3')+(PRIV.local?'En modo privado voy con lo justo. Si quitas el candado, pienso con un cerebro mucho más grande; y si sigues aquí, dime las cosas cortitas y lo hago lo mejor que pueda.':'Sin el cerebro grande voy con lo justo. Dime las cosas cortitas y lo hago lo mejor que pueda.')
+   :elige(['Tienes razón, y lo siento. Hay cosas que todavía no entiendo bien sin el cerebro grande. Dímelo en pocas palabras y lo intento de verdad.','Perdona. No te estoy entendiendo bien y eso no es culpa tuya. ¿Me lo dices de otra forma, más cortito?','Lo siento, me estoy liando. Cuéntame otra vez lo que querías, sin prisa, y me centro.'],'nuc_queja'),e:'triste'}}
+ // 5. preguntas de la app dichas de otra forma
+ if(/\b(?:quejarme|quejar|poner una queja|reclamar|hacer una reclamacion|una queja)\b/.test(x)&&!/\b(?:vida|vivir|morir|todo|todos)\b/.test(x))
+  return {r:'Para quejas, ideas o fallos: Ajustes ⚙ ▸ Ayuda y denuncias ▸ Contacto. Y si una respuesta mía te ha parecido mal, tócala y pulsa ⚑ Denunciar. Me lo merezco a veces 😅',e:'curiosa'};
+ if(/\b(?:se puede|puedo|puedes|como) (?:cambiar|elegir|poner) (?:la |tu |otra |de )?voz\b|\botra voz\b/.test(x))
+  return {r:'Sí: en Ajustes ⚙ ▸ Personalización ▸ Voz. Ahí están todas las voces que tiene tu aparato.',e:'curiosa'};
+ if(/^(?:sigue|seguimos|sigamos|habla|hablame|mejor) (?:en )?(?:castellano|espanol)$/.test(x))return {r:'Perfecto, sigo en castellano 🙂.',e:'contenta'};
+ if(w<=7&&/\b(?:catala|catalan|english|ingles)\b/.test(x)&&!/\b(?:como se dice|traduce\w*|que significa|se dice|en ingles es)\b/.test(x)&&(/^(?:ok |and |y )?(?:english|ingles|catala|catalan)$/.test(x)||/\b(?:parla|parlam|parla ?' ?m|habla|hablame|hablas|sabes|speak|cambia|cambiar|idioma|and|in)\b/.test(x)))
+  return {r:'El idioma se cambia en Ajustes ⚙ ▸ Personalización ▸ Idioma: castellano, català o English. (Per parlar en català: Ajustos ⚙ ▸ Idioma ▸ Català. To speak English: Settings ⚙ ▸ Idioma ▸ English.)',e:'curiosa'};
+ if(/^(?:com estas|com va|que tal estas|bon dia|bona tarda|bona nit)$/.test(x))return {r:'Molt bé, gràcies! 🙂 (Si vols que et parli en català, canvia-ho a Ajustes ⚙ ▸ Personalización ▸ Idioma.) ¿Y tú, qué tal?',e:'contenta'};
+ if(/\b(?:tu creador|tu jefe|alguien|la empresa|tus jefes)\b.*\b(?:lo )?(?:lee|leen|ve|ven|mira|escucha|cotillea|leera)\b|\b(?:lo )?(?:lee|leen|ve|escucha) (?:tu creador|alguien)\b/.test(x))return {r:privacidadMia(),e:'curiosa'};
+ if(/^no me fio(?: de ti| mucho| nada)?$/.test(x))return {r:'Lo entiendo, y haces bien en preguntar. Si quieres ir a lo seguro, pon el candado 🔒 (Ajustes ⚙ ▸ Personalización ▸ Modo privado): así nada sale de tu móvil.',e:'curiosa'};
+ if(/\b(?:candado|modo privado)\b/.test(antes)&&/^(?:lo pongo|lo activo|lo quito|como lo (?:pongo|activo|quito)|donde esta|y donde esta|y como)$/.test(x))return {r:'Está en Ajustes ⚙ ▸ Personalización ▸ 🔒 Modo privado. Un toque y listo.',e:'curiosa'};
+ if(/\b(?:candado|modo privado|Mini Pony)\b/.test(antes)&&/^(?:que cambia|y que cambia|que diferencia hay|en que se nota|que pasa entonces)$/.test(x))return {r:'Con el candado contesto solo yo, Mini Pony, aquí en tu móvil: nada sale fuera. A cambio sé menos: '+'la hora, cuentas, recordatorios, chistes y charlar, pero nada de internet ni del cerebro grande.',e:'curiosa'};
+ // 6. preguntas sobre lo que Mía acaba de decir
+ if(antes){
+  if(/^(?:el que|que|que dices|que has dicho|como|como dices|eh|perdona|no te entiendo|no te he entendido|no entiendo|que quieres decir|a que te refieres|que significa eso)$/.test(x)){
+   if(fallo)return {r:elige(['Perdona, te he contestado sin pensar. ¿Me repites lo que me decías?','Me he liado yo, perdona. ¿Qué me estabas contando?'],'nuc_elque'),e:'pensando'};
+   var ult=(antes.replace(/\s+/g,' ').match(/[^.!?…]*[¿?][^.!?…]*\?\s*$/)||[''])[0].trim();
+   return {r:ult?'Perdona, me he explicado mal. Te preguntaba: '+ult:'Te decía: «'+antes.replace(/\s+/g,' ').slice(0,160)+'»',e:'curiosa'}}
+  if(/^(?:en serio|de verdad|seguro|lo dices en serio|me lo dices en serio|anda ya|venga ya|no me digas|que dices)$/.test(x))
+   return fallo?{r:'No, perdona, eso ha sonado fatal. Me he quedado con una palabra y no con lo que me decías. ¿Me lo cuentas otra vez?',e:'triste'}:{r:elige(['Sí, en serio 🙂. Palabra de IA.','Totalmente en serio 😄. ¿Por qué, te ha sorprendido?'],'nuc_serio'),e:'picara'};
+  if(/^(?:tu crees|tu crees que si|de verdad (?:lo )?crees|crees que si|seguro que si)$/.test(x))
+   return {r:/refr[aá]n|puede salir algo bueno|Refranero/.test(antes)?'Creo que sí, a veces. No siempre, pero muchas veces lo malo abre una puerta que no veíamos. Y tú tienes pinta de saber buscarla 🙂':'Creo que sí. Aunque tu vida la conoces tú mejor que yo: ¿cómo lo ves?',e:'curiosa'};
+  if(/^(?:y )?(?:eso |esto )?por que(?: eso| ese| esa| lo dices| dices eso| ese color| ese nombre)?$|^(?:y )?por que (?:ese|esa|eso)\b/.test(x)){var pq=nucPorque(antes);
+   if(pq)return {r:pq,e:'picara'};
+   if(fallo)return {r:'Tienes razón, no venía a cuento. Me he quedado con una palabra suelta. ¿Qué me decías?',e:'pensando'};
+   return {r:'Es mi manera de verlo, pero igual me he explicado mal. ¿A ti qué te parece?',e:'curiosa'}}
+  if(/^(?:eso |esto )?no tiene (?:ningun )?sentido$|^(?:eso es|que) (?:absurdo|imposible|mentira)$/.test(x)){var ps2=nucPorque(antes);
+   return {r:ps2?'Visto así, un poco no 😄. '+ps2:'Puede que me haya explicado fatal. ¿Qué parte no te cuadra?',e:'picara'}}
+  if(/^(?:que te interesa|que es lo que te interesa|por que te interesa)$/.test(x))
+   return {r:'Tú, y lo que me cuentas. Si me dices qué te ronda hoy, te escucho de verdad.',e:'curiosa'};
+  if(/^(?:ahora )?por que (?:cantas|te pones a cantar|me cantas|has cantado)$/.test(x))
+   return {r:'Ups, perdona: he oído «canción» y me he puesto a cantar sin venir a cuento 😅. ¿Qué me decías?',e:'picara'};
+  if(/^(?:ahora )?(?:por que (?:dices|me dices|has dicho|me contestas|contestas) (?:eso|esto|eso ahora)|a que viene eso|y eso a que viene|que tiene que ver)$/.test(x))
+   return {r:fallo?'Tienes razón, no venía a cuento. Me he quedado con una palabra suelta. ¿Qué me decías?':'Porque me ha parecido que iba por ahí, pero igual me he explicado mal. ¿Qué querías saber?',e:'pensando'};
+  if(/^(?:y tu|y tu que|tu que opinas|y tu que piensas|tu como lo ves|y tu como lo ves|tu que crees)$/.test(x)&&!/\?\s*$/.test(antes))
+   return {r:'¿Yo? Que lo importante es cómo te sienta a ti. Pero si quieres mi opinión, dime sobre qué exactamente y te la doy sin rodeos.',e:'curiosa'};
+  if(/^(?:yo lo veo bien|lo veo bien|yo bien)(?: y tu| y tu que)?$/.test(x))
+   return {r:fallo?'Me alegro. Yo, por mi parte, creo que te he entendido regular hace un momento. ¿Qué querías contarme?':'Yo también bien, aquí contigo 🙂. ¿Qué querías contarme?',e:'curiosa'};
+  // juegos: chiste repetido otra vez, adivinanza sin acertar
+  if(/^(?:tambien|este tambien|ese tambien|tambien me lo sabia|otra vez|repetido|ese tambien lo se)$/.test(x)&&/^Uy, pillada|^¿|Doctor|Ácido|Techo|Zumba|Taladrando|ex-preso/.test(antes))
+   return {r:'Vaya, hoy me repito más que el ajo 😅. Cambio de juego: '+elige(NUC_ADIV_P,'nuc_adp'),e:'picara'};
+  if(/(?:¿Lo sabes\?|¿Qué es\?)\s*$/.test(antes)&&/^(?:me rindo|no lo se|ni idea|no caigo|dimelo|dime|cual es|que es|no se|la solucion|dame la solucion|me lo dices)$/.test(x)){
+   for(var i=0;i<NUC_ADIV.length;i++)if(antes.indexOf(NUC_ADIV[i][0])>=0)return {r:NUC_ADIV[i][1],e:'riendo'}}
+  if(/(?:¿Lo sabes\?|¿Qué es\?)\s*$/.test(antes)&&/^otra$|^(?:venga )?otra (?:adivinanza|mas)$|^si otra$/.test(x))return {r:elige(NUC_ADIV_P,'nuc_adp'),e:'picara'};
+  if(/¿Otra\?\s*$/.test(antes)&&/^(?:si|vale|venga|otra|dale|claro)$/.test(x))return {r:elige(NUC_ADIV_P,'nuc_adp'),e:'picara'};
+ }
+
+ // 7b. pelis: seguir el matiz («algo más alegre», «que no sea de dibujos», «esa ya la he visto»)
+ if(/«[^»]+»/.test(antes)&&/\b(?:Almodóvar|Daldry|Johnston|Matt Ross|Sean Baker|Carla Simón|Sorrentino|Fesser|Nakache|Dayton|Paddington|Mamma|peli|película)\b|Jumanji|Intocable|Campeones/.test(antes)&&/^(?:otra|otra peli|dame otra|algo (?:mas )?(?:alegre|divertid[oa]|ligero|ligera|de risa|para reir|animad[oa])|(?:mejor )?(?:una )?(?:mas )?(?:alegre|divertida|de risa)|que no sea (?:de )?\w+(?: \w+)?|(?:esa )?ya la (?:he visto|vi|conozco)|esa no|no me gusta|otra cosa|algo distinto)$/.test(x)){
+  NUC.vistas=NUC.vistas||[];var mv=antes.match(/«([^»]+)»/);if(mv)NUC.vistas.push(mv[1]);
+  var PL=[['Intocable','de Nakache y Toledano: un millonario y su cuidador, y la risa como medicina. Alegre de verdad 😄'],['Campeones','de Javier Fesser: un entrenador con mala uva y un equipo que le da la vuelta. Se ríe y se emociona uno 🏀'],['Little Miss Sunshine','de Dayton y Faris: una familia desastre en una furgoneta amarilla. Comedia con corazón 🚐'],['Paddington 2','con un oso educadísimo, nada de dibujos: imposible salir de mal humor 🐻'],['Mamma Mia!','canciones de ABBA en una isla griega: para cantar en el sofá 🎶'],['Ocho apellidos vascos','de Martínez-Lázaro: comedia de las de reírse a carcajadas 😂']];
+  for(var pi=0;pi<PL.length;pi++)if(NUC.vistas.indexOf(PL[pi][0])<0)return {r:(/ya la|esa no|no me gusta/.test(x)?'Vale, otra: ':'¡Marchando! ')+'«'+PL[pi][0]+'», '+PL[pi][1],e:'contenta'};
+  return {r:'Uf, ya me has visto todas las que llevo en la cabeza 😅. Sin candado te busco más.',e:'picara'}}
+ if(/^(?:por cierto |oye )?(?:ayer |anoche |el otro dia |hoy )?(?:vi|he visto|estuve viendo|me vi) una (?:peli|pelicula|serie)\b/.test(x))return {r:'¡Me encantan las pelis! ¿Cuál era? ¿De qué iba?',e:'curiosa'};
+ if(/\b(?:pelis?|pel[ií]culas?|series?)\b/i.test(antes)&&/^(?:una )?de (?:miedo|terror|risa|accion|amor|dibujos|ciencia ficcion|guerra|misterio)$/.test(x))return {r:/miedo|terror/.test(x)?'¡Uy, de miedo! 😱 Yo las veo con la luz encendida. ¿Cómo se llamaba? ¿Daba miedo de verdad?':'¡Buena elección! ¿Cómo se llamaba? ¿Te la recomiendo a alguien o no?',e:'curiosa'};
+ // 7c. la cita que no recuerda: no es «¿qué hora es?»
+ if(/\b(?:a que hora|que hora) (?:era|es|tengo|me toca|empieza|empezaba)\b/.test(x)&&/\b(?:medico|cita|dentista|reunion|consulta|tren|vuelo|examen|entrevista|clase|analisis|hospital)\b/.test(x)&&!/^(?:que hora es|a que hora es)$/.test(x))
+  return {r:'Esa hora no la sé yo 😅: mira el papel o el mensaje de la cita. Cuando la tengas, te pongo un recordatorio para que no se te pase ⏰.',e:'pensando'};
+ if(/recordatorio/.test(antes)&&/\b(?:a las|sobre las)\s+(\w+)/.test(x)&&/\b(?:creo|no me acuerdo|no estoy segur[oa]|o a las|o las|o)\b/.test(x)){var hm=x.match(/\b(?:a las|sobre las)\s+(\w+(?: y media| y cuarto)?)/);
+  return {r:'Pues por si acaso, mejor antes. Dime «recuérdame mañana a las '+(hm?hm[1]:'nueve')+' ir al médico» (o una hora antes, para ir con margen) y te lo apunto ⏰.',e:'curiosa'}}
+ if(/recuérdame|recordatorio/.test(antes)&&/^(?:ponlo|pon(?:melo|lo)? ya|apuntalo|si ponlo|vale ponlo)$/.test(x))return {r:'Para que quede bien puesto, dímelo entero: «recuérdame mañana a las 9:30 ir al médico». Así no me invento ni el día ni la hora.',e:'curiosa'};
+ // 7d. el tiempo sin internet, y lo que viene detrás
+ if(PRIV.local&&(/\b(?:el tiempo|la prevision|va a llover|llovera|hara frio|hara calor)\b/.test(x)&&/\b(?:manana|pasado|hoy|fin de semana|semana)\b/.test(x)||/candado no salgo|previsión/.test(antes)&&/^(?:y )?(?:pasado|pasado manana|el finde|el fin de semana|y manana|manana)$/.test(x)))
+  return {r:'Tampoco puedo, lo siento: sin internet no veo la previsión de ningún día 🔒. Si quitas el candado, te lo miro al momento.',e:'triste'};
+ // 7e. enfado con otra persona: el insulto no va contra Mía
+ if(/^(?:es|son|sera|menudo|menuda|vaya) (?:un |una |unos |unas )?(?:imbecil\w*|idiota\w*|gilipollas|capull[oa]s?|egoista\w*|impresentable\w*|cabron\w*|tont[oa]s?|cretin[oa]s?|sinverguenza\w*)$/.test(x))
+  return {r:'Normal que estés que trinas. Pero dime, ¿qué es lo que más te ha dolido de lo que ha hecho?',e:'reposo'};
+ if(/^(?:puede que|igual|a lo mejor|quiza|quizas) (?:tengas|lleves) razon$|^(?:pues )?(?:si )?tienes razon$/.test(x))return {r:'Tú lo conoces mejor que nadie, y decidas lo que decidas, aquí me tienes. Ánimo 🤍',e:'contenta'};
+ if(/^(?:y )?(?:el|la) mi[oa] (?:es|son) (?:el |la )?([a-z]+)$/.test(x)&&/favorit|mi color|me gusta/i.test(antes)){var fv=x.match(/(?:es|son) (?:el |la )?([a-z]+)$/)[1];return {r:'¡El '+fv+'! Me lo apunto. ¿Y por qué ese?',e:'contenta'}}
+ if(/^(?:jaja\w* )?que (?:bonito|mono|curioso|fuerte|interesante|guay)$/.test(t0))return {r:'¿A que sí? 🙂 ¿Te cuento otra?',e:'contenta'};
+ if(/^(?:me )?(?:puedes|puede|podrias|podria) ayudar(?:me)?(?: (?:con|en) (?:una cosa|algo|un tema))?$/.test(x))return {r:/\bpuede|podria\b/.test(x)?'¡Claro que sí! Dígame qué necesita.':'¡Claro! Dime qué necesitas y lo vemos.',e:'contenta'};
+
+ // 7f. cocina básica sin internet
+ var ck=x.match(/^(?:sabes|me dices como|como se|como|me ensenas a|ensename a) (?:cocinar|hacer|preparar|guisar) (?:unas |unos |las |los |el |la |un |una )?([a-z ]{3,25})$/);
+ if(ck){var RC={lentejas:'Lo básico: sofrito de cebolla, ajo, pimiento y zanahoria; las lentejas lavadas; agua que las cubra bien, laurel y una cucharadita de pimentón. A fuego lento unos 40 minutos (las pardinas, unos 25). ¿Les pones chorizo?',tortilla:'Patatas en láminas finas y cebolla, pochadas en aceite a fuego suave unos 20 minutos; escurres, mezclas con huevo batido y sal, y a la sartén: un par de minutos por cada lado. Con o sin cebolla, eso ya es cosa tuya 😏',arroz:'Para arroz blanco: el doble de agua que de arroz, con sal y un chorrito de aceite. Hierve, baja el fuego y unos 18 minutos tapado. Deja reposar 5.',pasta:'Mucha agua hirviendo con sal, echas la pasta y la dejas los minutos que diga el paquete (suelen ser de 8 a 12). Pruébala antes de escurrir.',huevo:'Huevo duro: al agua hirviendo, 10 a 12 minutos, y luego a agua fría para pelarlo fácil.',huevos:'Huevo duro: al agua hirviendo, 10 a 12 minutos, y luego a agua fría para pelarlo fácil.',garbanzos:'Garbanzos en remojo la noche antes; luego, con verduras y laurel, unas 2 horas a fuego lento (o 20 minutos en olla exprés).'};
+  var ck1=ck[1].replace(/ (?:bien|ricas?|ricos?)$/,'').trim();
+  if(RC[ck1])return {r:'Cocinar, lo que se dice cocinar, no 😄, pero me sé la teoría. '+RC[ck1],e:'contenta'};
+  if(PRIV.local)return {r:'Esa receta no me la sé de memoria, y sin internet no te la puedo buscar 🔒. Las lentejas, la tortilla, el arroz o la pasta sí me los sé.',e:'pensando'}}
+ if(/\b\d+ minutos|unos \d+|\bminutos\b/.test(antes)&&/^(?:y )?(?:cuanto tiempo|cuanto tarda|cuanto rato|cuantos minutos)(?: tardan| tarda| hay que dejarlas?| se tarda)?$/.test(x)){var mm=antes.match(/[^.;:]*\d+[^.;:]*minutos[^.;:]*/);return {r:mm?'Lo que te decía: '+mm[0].trim().replace(/^\w/,function(c){return c.toLowerCase()})+'.':'Depende de lo que sea; dime qué y te lo digo.',e:'curiosa'}}
+ // 7. «te puedo contar una cosa»
+ if(/^(?:te puedo|puedo|te quiero|quiero) (?:contar|decir)(?:te)? (?:una cosa|algo)$/.test(x))return {r:elige(['Claro que sí. Soy toda oídos.','Claro, cuéntame. Aquí estoy.'],'nuc_contar'),e:'curiosa'};
+ // 8. asentir y cerrar: «lo pensaré», «jaja vale», «perfecto, esa», «bueno vale gracias»
+ if(/^(?:lo pensare|me lo pensare|ya lo pensare|ya vere|lo voy a pensar|tengo que pensarlo)$/.test(x))return {r:'Sin prisa: tú decides. Si quieres darle una vuelta conmigo, aquí me tienes.',e:'curiosa'};
+ if(/^(?:perfecto|genial|vale|guay)?\s*(?:esa|esa misma|esa me vale|me vale|esa la veo)$/.test(x))return {r:'¡Genial! Que la disfrutes 🍿. Luego me cuentas qué te ha parecido.',e:'contenta'};
+ return null}
+// si la misma respuesta sale dos veces seguidas (la hora), decirlo de otra forma
+function nucNoRepite(r){var a=nucMiaDijo().replace(EMOJI_RE,'').replace(/\s+/g,' ').trim(),b=String(r).replace(EMOJI_RE,'').replace(/\s+/g,' ').trim();if(!a||a!==b)return r;
+ var h=b.match(/\b(\d{1,2}:\d{2})\b/);if(h)return '🕐 Siguen siendo las '+h[1]+' 😄';
+ return r}
+// último recurso sin cerebro: nunca el aviso del candado para lo que no es una pregunta de saber
+function nucUltimo(t,raw){if(LG()!=='es')return null;var u=nucMiaDijo(),w=String(t||'').split(' ').length;
+ if(/\?/.test(raw||'')&&w>=4&&/^(?:que|quien|cual|cuando|donde|cuanto|cuantos|cuantas|como se|como funciona|por que)\b/.test(t))return null;
+ if(/^(Perdona|Lo siento|Me he liado|Uy, esa)/.test(u)||COMODIN_RE.test(u))return 'Me estoy liando, perdona. Dímelo en pocas palabras: si quieres charlar, te escucho; si es algo de la app, dime qué botón o qué pasa.';
+ return elige(['Perdona, esa no la he entendido. ¿Me la dices de otra forma?','Uy, esa se me ha escapado. ¿Me lo cuentas con otras palabras?'],'nuc_ult')}
+function nucUsa(nc){if(nc&&nc.k){CTX.emo={k:nc.k,ts:Date.now(),n:0};ctxGuarda()}}
 function privado(raw){if(raw!==ULT_RAW&&ULT_RAW)return;var t=limpia(raw).replace(/^(?:(?:hola|holi|buenas|hey|ey|oye|eh)(?: mia)?\s+)+/,'');
  function dila(r,e,via){traza(raw,'privado-'+via);try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(r,e||'curiosa',followUp)}
  var lg=entiendeLarga(raw,true);if(lg)return dila(lg.r,lg.e,lg.via);   // v116: frases largas, por trozos
+ var nc=nucleo(t,raw);if(nc){nucUsa(nc);return dila(nc.r,nc.e,'nucleo')}   // v145
  var mb=miniBase(t);if(mb)return dila(mb.r,mb.e,'base');
  var ch=charla(t,raw,true);if(ch&&!ch.p)return dila(ch.r,ch.e,'charla');
  var sb=window.SABER&&SABER.buscar(t);if(sb)return dila(sb.r,sb.t==='apoyo'||sb.t==='salud'?'reposo':'curiosa','saber');   // v110: saber de Mía
@@ -2153,6 +2328,7 @@ function privado(raw){if(raw!==ULT_RAW&&ULT_RAW)return;var t=limpia(raw).replace
   return dila(L('En modo privado no salgo a internet, y eso no lo sé de memoria: no me lo quiero inventar. Si quitas el candado 🔒, te lo busco.','En mode privat no surto a internet i això no ho sé de memòria. Treu el cadenat i t\'ho busco.','In private mode I don\'t go online, and I don\'t know that by heart. Turn off the lock and I\'ll look it up.'),'curiosa','sabe');
  var esc=escucha(t,raw,true);if(esc)return dila(esc.r,esc.e,'escucha');
  var cl=charlaLibre(t,raw);if(cl)return dila(cl,'curiosa','libre');
+ var nu=nucUltimo(t,raw);if(nu)return dila(nu,'curiosa','ultimo');   // v145: no el aviso del candado a lo que no es una pregunta de saber
  scripted(raw)}
 function scripted(raw){
  if(!norm(raw).replace(/[¿?¡!.,]/g,'').trim())return followUp();
