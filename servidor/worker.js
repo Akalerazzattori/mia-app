@@ -529,6 +529,11 @@ function neuronas(entrada, r, txt) {
   const ent = us && us.prompt_tokens ? us.prompt_tokens : Math.ceil(letras / 3.2), sal = us && us.completion_tokens ? us.completion_tokens : Math.ceil(String(txt || '').length / 3.2) + 20;
   return Math.max(1, Math.ceil((ent * NEU_ENTRADA + sal * NEU_SALIDA) / 1e6));
 }
+// v144: neuronas gastadas hoy entre todos (cerebro + oído) y apuntarlas
+async function neuronasHoy(env, dia) { return (await env.DB.prepare("SELECT n FROM uso WHERE uid = 'neu:*' AND dia = ?").bind(dia).first())?.n || 0; }
+async function apuntarNeuronas(env, dia, n) {
+  await env.DB.prepare("INSERT INTO uso(uid, dia, n) VALUES('neu:*', ?, ?) ON CONFLICT(uid, dia) DO UPDATE SET n = n + excluded.n").bind(dia, n).run();
+}
 async function pensar(env, req, u) {
   const d = await leerJSON(req, 120_000), aj = await ajustes(env), dia = hoy();
   const tope = topeDe(u, aj), global = parseInt(aj.tope_global, 10) || 0, presu = parseInt(aj.neuronas_dia, 10) || 0;
@@ -554,7 +559,7 @@ async function pensar(env, req, u) {
     else return json({ error: 'cerebro', detalle: m.slice(0, 200) }, 502);
   }
   const txt = typeof r === 'string' ? r : (r?.response ?? r?.choices?.[0]?.message?.content ?? '');
-  await env.DB.prepare("INSERT INTO uso(uid, dia, n) VALUES('neu:*', ?, ?) ON CONFLICT(uid, dia) DO UPDATE SET n = n + excluded.n").bind(dia, neuronas(entrada, r, txt)).run();
+  await apuntarNeuronas(env, dia, neuronas(entrada, r, txt));
   if (!String(txt).trim()) return json({ error: 'cerebro', detalle: 'respuesta vacía' }, 502);
   return json({ reply: String(txt), quedan: Math.max(0, tope - mio - 1), tope });
 }
@@ -583,6 +588,13 @@ async function denunciar(env, req, u) {
    Solo se usa en aparatos sin reconocimiento de voz propio (p. ej. la app instalada en algunos iPhone).
    El audio no se guarda: se transcribe y se olvida. Tope por persona y día, y tope global. */
 const OIDO_MODELO = '@cf/openai/whisper-large-v3-turbo';
+// v144: precio del oído (developers.cloudflare.com/workers-ai/platform/pricing, 15/12/2026): neuronas por minuto de audio.
+// Si Cloudflare no dice cuánto duraba, se calcula por lo que pesa a la baja (4 KB por segundo): así se apunta de más, nunca de menos.
+const NEU_OIDO = 46.63, NEU_OIDO_VIEJO = 41.14;
+function neuronasOido(bytes, r, porMin) {
+  const dur = Number(r && r.transcription_info && r.transcription_info.duration) || bytes / 4000;
+  return Math.max(1, Math.ceil(Math.max(1, dur) / 60 * porMin));
+}
 async function oir(env, req, u, url) {
   const largo = Number(req.headers.get('Content-Length') || 0);
   if (largo > 1_600_000) return json({ error: 'demasiado largo' }, 413);
@@ -591,21 +603,24 @@ async function oir(env, req, u, url) {
   const mio = usos.find((x) => x.uid === k)?.n || 0, todos = usos.find((x) => x.uid === 'oir:*')?.n || 0;
   if (mio >= 300) return json({ error: 'cupo_usuario' }, 429);
   if (todos >= 4000) return json({ error: 'cupo_global' }, 429);
+  // v144: el oído también gasta neuronas de Workers AI (las mismas 10.000 gratis): se cuentan juntas y, si se acaban, para
+  if (await neuronasHoy(env, dia) >= parseInt((await ajustes(env)).neuronas_dia, 10)) return json({ error: 'cupo_global' }, 429);
   const buf = new Uint8Array(await req.arrayBuffer());
   if (buf.length < 800) return json({ texto: '' });
   if (buf.length > 1_600_000) return json({ error: 'demasiado largo' }, 413);
   await env.DB.batch([k, 'oir:*'].map((x) => env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, 1) ON CONFLICT(uid, dia) DO UPDATE SET n = n + 1').bind(x, dia)));
   const lgq = url.searchParams.get('lg'), lg = lgq === 'auto' ? '' : (({ es: 'es', ca: 'ca', en: 'en' })[lgq] || 'es');   // auto: Whisper adivina el idioma (Mía entiende cualquiera)
-  if (!env.AI) { if (env.PRUEBAS === '1') return json({ texto: 'qué hora es' }); return json({ error: 'sin oído' }, 503); }
+  if (!env.AI) { if (env.PRUEBAS === '1') { await apuntarNeuronas(env, dia, neuronasOido(buf.length, null, NEU_OIDO)); return json({ texto: 'qué hora es' }); } return json({ error: 'sin oído' }, 503); }
   let b64 = ''; for (let i = 0; i < buf.length; i += 0x8000) b64 += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
   try {
     const ent = { audio: btoa(b64), task: 'transcribe', vad_filter: true }; if (lg) ent.language = lg;
     const r = await env.AI.run(OIDO_MODELO, ent);
+    await apuntarNeuronas(env, dia, neuronasOido(buf.length, r, NEU_OIDO));
     return json({ texto: String(r?.text || '').trim().slice(0, 1000) });
   } catch (e) {
     const m = String(e && e.message || e);
     if (/4006|daily free allocation|neurons/i.test(m)) return json({ error: 'cupo_global' }, 429);
-    try { const r2 = await env.AI.run('@cf/openai/whisper', { audio: [...buf] }); return json({ texto: String(r2?.text || '').trim().slice(0, 1000) }); }
+    try { const r2 = await env.AI.run('@cf/openai/whisper', { audio: [...buf] }); await apuntarNeuronas(env, dia, neuronasOido(buf.length, r2, NEU_OIDO_VIEJO)); return json({ texto: String(r2?.text || '').trim().slice(0, 1000) }); }
     catch (e2) { return json({ error: 'oído', detalle: m.slice(0, 160) }, 502); }
   }
 }
@@ -877,6 +892,8 @@ async function revisarConfig(env, origen) {
   pon('Servicio', 'Voces premium (VOCES)', env.VOCES ? 'ok' : 'aviso', env.VOCES ? 'Conectado.' : 'Falta el KV VOCES: Rocío no se puede bajar.');
   pon('Servicio', 'Entrar con Google (GOOGLE_CLIENT_ID)', env.GOOGLE_CLIENT_ID ? 'ok' : 'aviso', env.GOOGLE_CLIENT_ID ? 'Puesto.' : 'No está puesto: nadie puede entrar con Google.');
   const neu = parseInt(aj.neuronas_dia, 10) || 0;
+  const hoyN = await neuronasHoy(env, hoy()), pcHoy = Math.round(100 * hoyN / Math.max(1, neu));
+  pon('Gasto', 'Gastado hoy (cerebro + oído)', pcHoy >= 80 ? 'aviso' : 'ok', hoyN + ' neuronas (' + pcHoy + ' %).' + (pcHoy >= 100 ? ' Parado hasta la 01:00: contesta Mini Pony.' : pcHoy >= 80 ? ' Cerca del tope: al llegar, contesta Mini Pony.' : ''));
   pon('Gasto', 'Gasto máximo del cerebro dentro de lo gratis', neu <= NEURONAS_GRATIS ? 'ok' : 'mal', neu <= NEURONAS_GRATIS ? neu + ' de ' + NEURONAS_GRATIS + ' neuronas al día.' : 'Más de ' + NEURONAS_GRATIS + ': podría costar dinero. Bájalo en «Servicio».');
   return { comprobaciones: c, google: env.GOOGLE_CLIENT_ID ? { origen, vueltas: [origen + '/api/admin/google', origen + '/api/google/vuelta'] } : null };
 }
