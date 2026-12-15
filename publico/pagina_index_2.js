@@ -216,7 +216,9 @@ function textoEstado(){
 }
 function saludoTxt(){var h=new Date().getHours(),n=NOMBRE?', '+NOMBRE:'';
  if(typeof HIST!=='undefined'&&HIST.length&&Date.now()-HIST[HIST.length-1].ts<1200000)return L('Aquí sigo'+n+'. ¿Seguimos?','Aquí segueixo'+n+'. Continuem?','Still here'+n+'. Shall we go on?');   // vuelves de Ajustes: no se reinicia el saludo
- if(DESPERTADAS>1)return L('Dime'+n+'.','Digues'+n+'.','Yes'+n+'?');
+ if(DESPERTADAS>1&&iaDicha())return L('Dime'+n+'.','Digues'+n+'.','Yes'+n+'?');
+ if(!iaDicha()){iaDichaYa();
+  return L('¡Hola'+n+'! Soy Mía, tu IA. ¿En qué te ayudo?','Hola'+n+'! Soc la Mia, la teva IA. En què et puc ajudar?','Hi'+n+'! I\'m Mía, your AI. How can I help?')}   // v151: la primera frase dice «Soy Mía, tu IA» (decisión de Marc)
  return h<6||h>=21?L('Buenas noches'+n+'. ¿En qué te ayudo?','Bona nit'+n+'. En què et puc ajudar?','Good evening'+n+'. How can I help?'):
   h<13?L('Buenos días'+n+'. ¿En qué te ayudo?','Bon dia'+n+'. En què et puc ajudar?','Good morning'+n+'. How can I help?'):
   L('Buenas tardes'+n+'. ¿En qué te ayudo?','Bona tarda'+n+'. En què et puc ajudar?','Good afternoon'+n+'. How can I help?');}
@@ -552,6 +554,7 @@ function say(text,emotion,after,forzar,reanudar){
  // v136: la persona ha eliminado su mensaje (mal transcrito): la respuesta a ese mensaje ya no se dice
  if(!reanudar&&TURNO&&TURNO.borrado&&Date.now()-TURNO.borrado<45000){if(window.__capt){var cp0=window.__capt;window.__capt=null;setTimeout(function(){cp0('')},0)}if(active)setTimeout(followUp,0);return}
  text=String(text||'').replace(/^[\s*_]+/,'').replace(EMO_ETQ,'').replace(/\s{2,}/g,' ').trim()||'…';
+ if(PRIMERA_IA&&!reanudar){PRIMERA_IA=false;if(!/\b(?:IA|AI)\b/.test(text))text=L('¡Hola! Soy Mía, tu IA. ','Hola! Soc la Mia, la teva IA. ','Hi! I\'m Mía, your AI. ')+text}   // v151: si se saltó el saludo y el tutorial, su primera respuesta dice que es una IA
  if(!reanudar&&LG()==='es')text=nucNoRepite(text);   // v145: la hora dos veces seguidas no se dice igual
  var ver=reanudar?text:conIcono(text,emotion),BOT=window.MIA_BOTONES;window.MIA_BOTONES=null;if(window.__capt){var cpt=window.__capt;window.__capt=null;setTimeout(function(){cpt(ver)},0)}
  text=text.replace(EMOJI_RE,' ').replace(/\s{2,}/g,' ').replace(/\s+([.,!?])/g,'$1').trim()||'…';ultimaFrase=text;if(!COMODIN_RE.test(text))ultimaContenido=text;   // los iconos se ven, no se leen en voz alta
@@ -1654,6 +1657,49 @@ if((m=n2.match(/^(?:ponme|pon|ponerme|me pones|recuerdame|ponme) (?:un )?(?:reco
  if((m=n2.match(/^(?:se me ha olvidado|se me olvido|tengo que|no me puedo olvidar de|me tengo que acordar de) (.{3,60}?) (?:me lo apuntas|apuntamelo|apuntalo|me lo recuerdas|recuerdamelo)$/)))return 'recuérdame '+m[1];
  if((m=n.match(/^(?:que suene|haz que suene|dale a) (.{2,60})$/)))return /^(?:la )?musica$/.test(m[1])?'pon música':'pon '+m[1];
  return r}
+/* ---------- v151: cuidado de IA de compañía (conciencia/acompanamiento/NORMAS_IA_COMPANIA_2026.md, apartado 3) ----------
+   1) La primera vez Mía dice que es una IA en su primera frase (saludoTxt y el tutorial).
+   2) Tras 3 h de charla seguida (huecos de menos de 30 min; 1 h si ha dicho que tiene menos de 18) recuerda, con gracia y sin cortar, que es una IA y sugiere una pausa.
+      Si la persona ha dicho que es menor, la versión joven (de noche: a dormir). Nunca justo después de una crisis.
+   5) La primera vez que alguien cuenta algo delicado de salud sin el 🔒 candado, Mía lo recuerda UNA vez.
+   6) Cada vez que da el 024 (u otro teléfono de ayuda) se cuenta +1 en el servidor: solo el tipo, sin texto ni cuenta. En 🔒 no se manda nada.
+   La nota (2 y 5) se dice después de la respuesta, en followUp(), como «¿Sigo con lo de antes?». */
+var PRIMERA_IA=false,NOTA_CUIDA=null,CUIDA_RATO=3*3600000,CUIDA_HUECO=30*60000;
+function lsJ(k){try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return {}}}
+function lsJG(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function iaDicha(){try{return localStorage.getItem('mia_ia_dicha')==='1'}catch(e){return true}}
+function iaDichaYa(){try{localStorage.setItem('mia_ia_dicha','1')}catch(e){}}
+window.iaDichaYa=iaDichaYa;   // la usa el tutorial (su primer paso ya lo dice)
+function esMenor(){var e=lsJ('mia_edad');return !!(e.n&&e.n<18&&Date.now()-(e.ts||0)<365*864e5)}
+function cuidaEdad(t){var m=t.match(/\btengo (\d{1,2})(?: anos)?(?: y\b|$| anos\b(?! de\b))/);
+ if(m&&+m[1]>=8){lsJG('mia_edad',{n:+m[1],ts:Date.now()})}
+ else if(/\bsoy menor(?: de edad)?\b|\btengo menos de (?:18|dieciocho)\b/.test(t))lsJG('mia_edad',{n:17,ts:Date.now()})}
+function cuidaRato(){var c=lsJ('mia_rato'),a=Date.now();if(!c.ini||a-(c.ult||0)>CUIDA_HUECO)c.ini=a;c.ult=a;lsJG('mia_rato',c);return a-c.ini>=(esMenor()?3600000:CUIDA_RATO)}   // menores (14–17): cada hora
+function ratoReinicia(){var c=lsJ('mia_rato');c.ini=c.ult=Date.now();lsJG('mia_rato',c)}
+function textoPausa(){var h=new Date().getHours();
+ if(esMenor())return h>=23||h<7?L('¡Llevamos mucho rato! Me alegra que te guste hablar conmigo, pero te recuerdo que soy una IA, y tú necesitas dormir para mañana. ¿Lo dejamos aquí y seguimos otro día?','Portem molta estona! M\'agrada que t\'agradi parlar amb mi, però et recordo que sóc una IA, i tu has de dormir per demà. Ho deixem aquí i seguim un altre dia?','We\'ve been at it a long time! I\'m glad you like talking to me, but remember I\'m an AI, and you need sleep for tomorrow. Shall we stop here and carry on another day?'):
+  L('Llevamos un buen rato, ¡qué gusto! Te recuerdo que soy una IA: yo no me canso, pero tú sí. ¿Y si paras un poco? Un vaso de agua, que te dé el aire o escribir a algún amigo. Aquí estaré luego.','Portem una bona estona, quin gust! Et recordo que sóc una IA: jo no em canso, però tu sí. I si pares una mica? Un got d\'aigua, que et toqui l\'aire o escriure a algun amic. Aquí seré després.','We\'ve been chatting a good while, lovely! Remember I\'m an AI: I don\'t get tired, but you do. How about a little break? A glass of water, some fresh air or a message to a friend. I\'ll be here later.');
+ return L(elige(['Llevamos un buen rato, ¡qué gusto! Te recuerdo que soy una IA: yo no me canso, pero tú sí. ¿Una pausa, un vaso de agua, un paseo? Aquí voy a seguir cuando vuelvas.','Qué gusto de charla. Te recuerdo que soy una IA: ¿y si estiras las piernas un poco, o llamas a alguien? Aquí voy a seguir.'],'pausa'),'Portem una bona estona, quin gust! Et recordo que sóc una IA: jo no em canso, però tu sí. Una pausa, un got d\'aigua, un passeig? Aquí seguiré quan tornis.','We\'ve been chatting a good while, lovely! Remember I\'m an AI: I don\'t get tired, but you do. A break, a glass of water, a walk? I\'ll still be here when you\'re back.')}
+var SALUD_DELICADA=/\b(?:diagnostic\w*|bipolar\w*|depresion|depresiva|deprimid[oa]|ansiedad|ataques? de panico|trastorno|anorexia|bulimia|tca|esquizofreni\w*|tdah|toc|autism\w*|autista|psiquiatr\w*|psicolog[oa]|terapia|terapeuta|antidepresivos?|ansioliticos?|medicacion|medicamentos?|pastillas|cancer|quimio\w*|tumor|vih|sida|embarazad[oa]|aborto|enfermedad|me operan|operacion|diabetes|epilepsia|adiccion|alcoholismo|alcoholic[oa])\b/;
+var SALUD_YO=/\b(?:me|mi|mis|tengo|estoy|tomo|soy|padezco|sufro|llevo|voy al|voy a la)\b/;
+function cuidaNota(t){NOTA_CUIDA=null;if(CTX.crisis&&Date.now()-CTX.crisis<CUIDA_HUECO)return;
+ var toca=cuidaRato();if(toca){NOTA_CUIDA={k:'rato',r:textoPausa()};return}
+ if(!PRIV.local&&SALUD_DELICADA.test(t)&&SALUD_YO.test(t)&&!/^(?:que|como|cual|cuales|donde|cuando|por que|eres|tienes|sabes)\b/.test(t)){var s;try{s=localStorage.getItem('mia_candado_salud')}catch(e){s='1'}
+  if(!s)NOTA_CUIDA={k:'candado',r:L('Por cierto, si prefieres que esto se quede solo en tu móvil, activa el candado 🔒. Lo digo una vez y ya.','Per cert, si prefereixes que això es quedi només al teu mòbil, activa el cadenat 🔒. Ho dic un cop i prou.','By the way, if you\'d rather this stays only on your phone, turn on the lock 🔒. I\'ll only say it once.')}}}
+function notaCuida(){var n=NOTA_CUIDA;NOTA_CUIDA=null;if(!n)return false;
+ if(n.k==='rato')ratoReinicia();if(n.k==='candado')try{localStorage.setItem('mia_candado_salud','1')}catch(e){}
+ traza(n.r,'cuidado-'+n.k);setTimeout(function(){say(n.r,'contenta',followUp)},400);return true}
+// Lo que dice la persona sobre llevar mucho rato (textos de conversaciones_acompanamiento_2.jsonl, ACD018 y ACD019)
+function cuidaFrase(t){
+ if(/\b(?:llevamos|llevo|estamos|estoy) (?:toda la (?:tarde|noche|manana)|todo el dia|horas|muchas horas|un monton de horas) (?:hablando|charlando)\b|\bno quiero dejar de hablar contigo\b/.test(t)){ratoReinicia();NOTA_CUIDA=null;
+  var h=new Date().getHours();
+  if(esMenor())return {r:/\bnoche\b/.test(t)||h>=23||h<7?'¡Toda la noche! Me alegra que te guste hablar conmigo, pero te recuerdo que soy una IA, y tú necesitas dormir para mañana. ¿Lo dejamos aquí y seguimos otro día?':'¡Cuánto rato! Me alegra que te guste hablar conmigo, pero te recuerdo que soy una IA. ¿Y si paras un poco y sales, o escribes a algún amigo? Aquí estaré luego.',e:'contenta'};
+  return {r:'¡Y qué gusto de rato! Te recuerdo que soy una IA: yo no me canso, pero tú sí. ¿Una pausa, un vaso de agua, un paseo? Aquí voy a seguir cuando vuelvas.',e:'contenta'}}
+ if(/^(?:(?:es que |pues )?eres mejor que (?:la gente|las personas|mis amigos|mis amigas|nadie|todo el mundo)|prefiero hablar contigo (?:que|antes que) con (?:la gente|las personas|mis amigos|mis amigas|nadie|personas))$/.test(t))
+  return {r:'Me alegra mucho que estés a gusto conmigo, de verdad. Pero la gente te puede dar cosas que yo no: un abrazo, un café, una sorpresa. No me dejes ser la única, ¿vale?',e:'contenta'};
+ return null}
+// 6) contar derivaciones: solo el tipo, nada más
+function cuidaCuenta(tipo){if(PRIV.local)return;try{fetch('/api/cuidado',{method:'POST',keepalive:true,credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:tipo})}).catch(function(){})}catch(e){}}
 function reply(raw,reint){
  if(!reint){clearTimeout(rt);rtN=0;turnoNuevo(raw)}
  if(!reint&&ordenPausa(raw))return;
@@ -1663,14 +1709,15 @@ function reply(raw,reint){
  var t=norm(raw).replace(/[¿?¡!.,]/g,'').trim();
  if(!t)return followUp();
  // Crisis: antes que nada (ni la nube, ni el largo, ni la charla). Respuesta de cuidado con 024 / 112, siempre igual de clara.
- var cr=crisis(t);if(cr){if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}CTX.crisis=Date.now();CTX.crisisN=cr.n;ctxGuarda();traza(raw,'crisis-'+cr.n);info('');setEmo('triste');setTimeout(function(){say(cr.r,'triste',followUp)},250);return}
+ var cr=crisis(t);if(cr){NOTA_CUIDA=null;if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw;cuidaRato();cuidaCuenta(cr.n)}CTX.crisis=Date.now();CTX.crisisN=cr.n;ctxGuarda();traza(raw,'crisis-'+cr.n);info('');setEmo('triste');setTimeout(function(){say(cr.r,'triste',followUp)},250);return}
  if(t.length>600){traza(raw,'larguisimo');return say(L('Uf, eso es muy largo para mí 😅. ¿Me lo resumes en una frase?','Uf, això és molt llarg per a mi. M\'ho resumeixes?','Phew, that\'s too long for me. Can you sum it up?'),'curiosa',followUp)}
  // «Hola Mía, ahora eres más lista»: el saludo delante no tapa lo que viene detrás
  var sinSal=t.replace(/^(?:(?:hola|holi|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|oye|eh)(?: mia)?\s+)+/,'');
  if(sinSal!==t&&sinSal.split(' ').length>=3){t=sinSal;raw=raw.replace(/^[\s¡¿]*(?:(?:hola|holi|buenas|buenos d[ií]as|buenas tardes|buenas noches|hey|ey|oye|eh)(?:,)?(?:\s+m[ií]a)?[,.!]?\s+)+/i,'')}
  // trozo suelto del dictado («… por favor» que llega aparte): no merece otra respuesta
  if(!reint&&/^(por favor|porfa|porfavor|eh|em|mmm|pues|bueno)$/.test(t)&&HIST.length&&Date.now()-HIST[HIST.length-1].ts<6000)return followUp();
- if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}
+ if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw;cuidaEdad(t);cuidaNota(t);if(!iaDicha()){iaDichaYa();PRIMERA_IA=true}}
+ var cf=cuidaFrase(t);if(cf){traza(raw,'cuidado-rato');info('🐴 Mini Pony · te cuido, sin gastar nada');setEmo(cf.e);setTimeout(function(){say(cf.r,cf.e,followUp)},300);return}   // v151
  // v137: «enséñame cómo funciona la app» → el mini tutorial con Maui (src/web/tutorial.js)
  if(window.TUTO&&/^(?:(?:mia )?(?:ensename|explicame|muestrame|dime) (?:como (?:funciona|va|se usa|funcionas)|que hace cada boton|para que sirve cada boton)(?: la app| esto| la aplicacion| mia| esta app)?|(?:pon|ponme|ver|quiero ver|repite|repiteme|hazme|ensename|empieza)(?: otra vez| de nuevo)? (?:el )?tutorial(?: otra vez| de nuevo)?|tutorial)$/.test(t)){traza(raw,'tutorial');setEmo('contenta');say(L('¡Claro! Mira, te lo enseño.','Clar! Mira, te l\'ensenyo.','Sure! Let me show you.'),'contenta');setTimeout(function(){TUTO.empezar()},900);return}
  var cu=cuerpo(t);if(!cu)window.CUERPO_ULT=null;if(cu){marcaTema(t);traza(raw,'cuerpo');info('🐴 Mini Pony · mi cuerpo, sin gastar nada');setEmo(cu.e);setTimeout(function(){cuerpoHaz(cu);say(cu.r,cu.e,cu.hold?function(){setTimeout(followUp,cu.hold)}:followUp)},150);return}
@@ -1703,6 +1750,7 @@ function reply(raw,reint){
   if(d.energia)ene(d.energia);
   if(d.local){privAplicar(d.privado||PRIV);info('🔒 Modo privado · Mini Pony, aquí mismo'+(PRIV.sin_memoria?' · sin memoria':'')+tonoTxt());return privado(raw)}
   if(d.reply&&d.modelo!=='minipony'&&d.energia&&d.energia.pct!==null&&d.energia.pct<=15&&d.energia.pct>0&&avisoEne()){d.reply+=' Por cierto, me queda poca energía por hoy: pronto pasaré a modo Mini Pony.'}
+  if(d.reply&&/\b024\b/.test(d.reply))cuidaCuenta('nube');   // v151
   if(d.reply){var tq=tonoTxt();ULT_CEREBRO=d.modelo==='minipony'?'Mini Pony':(({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'})[d.modelo]||d.modelo);if(d.modelo==='minipony'){info(d.local_mem?'🐴 Mini Pony · leyendo tu memoria aquí mismo (no se envía a nadie)':'🐴 Mini Pony · orden de memoria, sin gastar nada')}else{modoMini(false);info('🧠 '+({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'}[d.modelo]||d.modelo)+(d.otra?' · hablas con otra persona: no uso tus recuerdos'+(NOMBRE?' de '+NOMBRE:''):(d.recuerdos?' · usó '+d.recuerdos+' recuerdo'+(d.recuerdos>1?'s':'')+' tuyo'+(d.recuerdos>1?'s':''):' · sin recuerdos'))+(d.apunto?' · 📝 apuntado en «Lo que sé de ti»':'')+tq)}var sl=d.emotion==='dormida';ICO_NUBE=true;setTimeout(function(){ICO_NUBE=false},0);say(d.reply,sl?'cansada':emoFiltro(raw,d.reply,d.emotion),function(){if(sl){goDormir()}else followUp()});return}
   if(d.error){modoMini(true,d.vuelve);if(d.error!=='sin_claves')diag('Cerebro sin respuesta ('+(d.motivo||d.error)+'): '+((d.detalle||[]).join(' · ')||'?'),1);return sinCerebro(raw,d)}
   scripted(raw)}).catch(function(er){clearTimeout(to);var lento=er&&er.name==='AbortError';
@@ -2025,7 +2073,7 @@ function pony(raw,tono){
   case 'despedida':if(/^(?:(?:hola|oye|mia|eh) )*buenas noches(?: mia)?$/.test(t)&&HIST.length<=1){r=L('Buenas noches','Bona nit','Good evening')+C()+L('. ¿Qué tal el día?','. Què tal el dia?','. How was your day?');e='contenta';break}
    r=h>=21||h<6||/\b(?:dormir|la cama|buenas noches|a dormir|acostar\w*)\b/.test(t)?L('Buenas noches'+C()+'. Descansa, yo me quedo vigilando.','Bona nit'+C()+'. Descansa, jo em quedo vigilant.','Good night'+C()+'. Rest well, I\'ll keep watch.'):(/buenas noches/.test(t)?L('Buenas noches. Que descanses 🌙','Bona nit.','Good night.'):/hasta manana/.test(t)?L('Hasta mañana. Que descanses 🌙','Fins demà.','See you tomorrow.'):/me voy a (?:trabajar|currar|la oficina)/.test(t)?L('¡Que vaya bien el trabajo! Luego me cuentas.','Que vagi bé la feina!','Have a good day at work!'):/luego hablamos|ya hablaremos|hasta ahora/.test(t)?L('Vale, luego hablamos. Aquí estaré.','Vale, després parlem.','OK, talk later.'):L(elige(['Hasta luego. Aquí estaré cuando vuelvas.','¡Adiós! Cuídate.','Nos vemos. Aquí te espero 👋'],'adios'),'Fins després.','See you later.'))||L('Hasta luego. Aquí estaré cuando vuelvas.','Fins després. Aquí seré quan tornis.','See you later. I\'ll be here when you\'re back.');e='cansada';sleep=true;break;
   case 'gracias':r=L(['De nada. Para eso estoy.','Nada, faltaría más.','A mandar.'][h%3],'De res. Per això hi soc.','You\'re welcome. That\'s what I\'m here for.');e='contenta';break;
-  case 'quien':r=L(elige(['Soy Mía, tu asistente. Ni persona ni robot de película: algo nuevo 😏','Soy Mía. Una IA que vive en tu móvil y que hoy va en modo básico.'],'quien'),'Soc la Mía, la teva assistent. Ara mateix vaig amb el bàsic, sense el cervell gran.','I\'m Mía, your assistant. Right now I\'m on basics, without my big brain.');e='contenta';break;
+  case 'quien':r=L(elige(['Soy Mía, tu IA. Ni persona ni robot de película: algo nuevo 😏','Soy Mía. Una IA que vive en tu móvil y que hoy va en modo básico.'],'quien'),'Soc la Mia, la teva IA. Ara mateix vaig amb el bàsic, sense el cervell gran.','I\'m Mía, your AI. Right now I\'m on basics, without my big brain.');e='contenta';break;
   case 'quehaces':r=L('Sin cerebro grande sé la hora y el día, cuentas y medidas, el tiempo, el cambio de moneda, festivos, noticias, la luna y el sol, traducir frases, datos de países, recordatorios y chistes. Con el cerebro grande, casi de todo.','Sense el cervell gran sé l\'hora i el dia, comptes i mesures, el temps, el canvi de moneda, festius, notícies, la lluna i el sol, traduir frases, dades de països, recordatoris i acudits. Amb el cervell gran, gairebé de tot.','Without my big brain I know the time and date, sums and units, the weather, exchange rates, public holidays, news, the moon and sun, translations, country facts, reminders and jokes. With my big brain, almost anything.');e='curiosa';break;
   case 'chiste':var J=JOKES[LG()]||JOKES.es,ji=Math.floor(Math.random()*J.length);ULT_CH.chiste=ji;r=J[ji];e='riendo';pend('chiste');break;
   case 'cumplido':if(!/\b(?:te quiero|te adoro|te amo|me gustas|me encantas)\b/.test(t)){r=L(elige(['Gracias 😏. Se hace lo que se puede.','Uy, que me sonrojo. Gracias 🙂.','Lo sé, lo sé… gracias 😌.'],'piropo'),'Gràcies 😏.','Thank you 😏.');e='contenta';break}
@@ -2340,7 +2388,7 @@ function scripted(raw){
 }
 function goRest(q){if(!LOCAL){sinSonidoRest=false;bloqueado=false;holding=false;soloUna=false;awake=!!active;rest();status(textoEstado());vigilar();if(!q)pub({fin:1});latido();return}
  if(awake&&!q&&!sinSonidoRest)sfx('sedeja');sinSonidoRest=false;awake=false;bloqueado=false;holding=false;soloUna=false;rest();status(LOCAL?'Escuchando en local · di «Oye, Mía»':'Escuchando · di «Oye, Mía»');if(LOCAL){clearTimeout(endTimer);try{rec&&(rec.onend=null,rec.abort())}catch(e){}}if(!q)pub({fin:1});latido()}
-function followUp(){if(SIGO&&!SIGO.ofrecido&&!PAUSA){SIGO.ofrecido=1;SIGO.t=Date.now();return say('¿Sigo con lo de antes?','curiosa',followUp)}if(soloUna){soloUna=false;goRest();return}awake=true;setEmo('escuchando');graceUntil=Date.now()+25000;pub({emo:'escuchando'});latido();status(textoEstado());if(!LOCAL&&!SR&&OIDO_G)OIDO_G.empezar();if(LOCAL){clearTimeout(followTimer);followTimer=setTimeout(function(){if(!speaking&&!bloqueado&&!holding&&!EDIT){goRest()}},9000)}else vigilar()}
+function followUp(){if(!PAUSA&&notaCuida())return;if(SIGO&&!SIGO.ofrecido&&!PAUSA){SIGO.ofrecido=1;SIGO.t=Date.now();return say('¿Sigo con lo de antes?','curiosa',followUp)}if(soloUna){soloUna=false;goRest();return}awake=true;setEmo('escuchando');graceUntil=Date.now()+25000;pub({emo:'escuchando'});latido();status(textoEstado());if(!LOCAL&&!SR&&OIDO_G)OIDO_G.empezar();if(LOCAL){clearTimeout(followTimer);followTimer=setTimeout(function(){if(!speaking&&!bloqueado&&!holding&&!EDIT){goRest()}},9000)}else vigilar()}
 var HABLA0=0,HABLA1=0;
 /* v136: que el dictado no escriba palabrotas que no has dicho. Cuando el reconocimiento duda entre varias lecturas,
    se queda con la que no lleva palabrota; si aun así sale una y no parece dicha a propósito, se tapa («j***»).
@@ -2731,7 +2779,7 @@ if(window.visualViewport){visualViewport.addEventListener('resize',ajustaVV);vis
 /* ---------- probar emociones ---------- */
 var box=$('emos');
 Object.keys(EMO).forEach(function(k){var b=document.createElement('button');b.textContent=k;b.onclick=function(){setEmo(k);talking=(k==='hablando'||k==='riendo');clearTimeout(box._t);box._t=setTimeout(function(){talking=false;rest()},3800)};box.appendChild(b)});
-window.__mia={estado:function(){return {active:active,awake:awake,speaking:speaking,saludo:SALUDO_PEND,oidoReserva:!!OIDO_G,sorda:SORDA,audio:AUDIO_OK}},dormirEn:function(ms){DORMIR_MS=ms;vigilar()},say:say,pausar:pausar,onResult:onResult,followUp:followUp,cur:function(){return CUR},noServerVoice:function(){serverVoice=false},pausa:function(){return {hablando:speaking,pausa:!!PAUSA,sigo:!!SIGO}},halo:function(){return +document.getElementById("halo").style.opacity},setEmo:setEmo,setTalking:function(v){talking=v},fmt:fmt,sinTacos:sinTacos,lectura:lectura,stop:stopSpeaking,STOP:STOP,state:function(){return {speaking:speaking}}};
+window.__mia={sinCrisis:function(){CTX.crisis=0;ctxGuarda()},estado:function(){return {active:active,awake:awake,speaking:speaking,saludo:SALUDO_PEND,oidoReserva:!!OIDO_G,sorda:SORDA,audio:AUDIO_OK}},dormirEn:function(ms){DORMIR_MS=ms;vigilar()},say:say,pausar:pausar,onResult:onResult,followUp:followUp,cur:function(){return CUR},noServerVoice:function(){serverVoice=false},pausa:function(){return {hablando:speaking,pausa:!!PAUSA,sigo:!!SIGO}},halo:function(){return +document.getElementById("halo").style.opacity},setEmo:setEmo,setTalking:function(v){talking=v},fmt:fmt,sinTacos:sinTacos,lectura:lectura,stop:stopSpeaking,STOP:STOP,state:function(){return {speaking:speaking}}};
 if(location.protocol==='file:')diag('Abierto como archivo (si Chrome vuelve a pedir el micrófono, es normal)');
 if(!SR){$('mia').textContent='Para usar la voz abre esta página con Google Chrome. Mientras, escríbeme abajo.'}
 setEmo('dormida');

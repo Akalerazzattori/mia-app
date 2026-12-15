@@ -791,11 +791,13 @@ async function adminApi(env, req, url) {
       env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM visitas WHERE dia >= ? AND tipo = 'total'").bind(hace7).first(),
       ajustes(env),
       env.DB.prepare('SELECT t, accion FROM adm_registro ORDER BY t DESC LIMIT 15').all()]);
-    const [neu, den, plus] = await Promise.all([env.DB.prepare("SELECT n FROM uso WHERE uid = 'neu:*' AND dia = ?").bind(dia).first(),
+    const [neu, den, plus, cui] = await Promise.all([env.DB.prepare("SELECT n FROM uso WHERE uid = 'neu:*' AND dia = ?").bind(dia).first(),
       env.DB.prepare("SELECT COUNT(*) AS n FROM denuncias WHERE estado = 'nueva'").first(),
-      env.DB.prepare("SELECT COUNT(*) AS n FROM kv WHERE k = 'plus_aviso' AND v <> 'null'").first()]);
+      env.DB.prepare("SELECT COUNT(*) AS n FROM kv WHERE k = 'plus_aviso' AND v <> 'null'").first(),
+      env.DB.prepare("SELECT dia, clave, n FROM visitas WHERE tipo = 'cuidado' AND dia >= ?").bind(hace7).all()]);   // v148
+    const cuidado = { hoy: {}, siete: {} }; (cui.results || []).forEach((x) => { cuidado.siete[x.clave] = (cuidado.siete[x.clave] || 0) + x.n; if (x.dia === dia) cuidado.hoy[x.clave] = x.n; });
     return json({ usuarios: us.n, activos_hoy: act.n, activos_7: act7.n, nuevos_hoy: nue.n, nuevos_7: nue7.n, conversaciones: cv.n, mensajes: cv.m,
-      cerebro_hoy: uso?.n || 0, neuronas_hoy: neu?.n || 0, denuncias_nuevas: den?.n || 0, plus_avisar: plus?.n || 0, oido_hoy: oido?.n || 0, visitas_hoy: vis?.n || 0, visitas_7: vis7?.n || 0, ajustes: aj, registro: reg.results });
+      cerebro_hoy: uso?.n || 0, neuronas_hoy: neu?.n || 0, denuncias_nuevas: den?.n || 0, plus_avisar: plus?.n || 0, oido_hoy: oido?.n || 0, visitas_hoy: vis?.n || 0, visitas_7: vis7?.n || 0, cuidado, ajustes: aj, registro: reg.results });
   }
   if (req.method === 'GET' && p === 'visitas') {
     const dias = Math.min(90, Math.max(1, parseInt(q.get('dias') || '14', 10))), desde = new Date(Date.now() - (dias - 1) * 864e5).toISOString().slice(0, 10);
@@ -959,6 +961,23 @@ async function contarVisita(env, req) {
   return json({ ok: 1 });
 }
 
+/* ---------- v148: cuántas veces Mía dio un teléfono de ayuda (024, 016, 112) ----------
+   Solo un número por día y tipo de respuesta, en la tabla de visitas (tipo 'cuidado'). Sin texto, sin cuenta, sin IP guardada.
+   Sirve para saber si la red de crisis funciona y por si algún día se exige (California SB 243 pide un informe anual).
+   Topes como las visitas: la misma IP y tipo, una vez por minuto; y como mucho CUIDADO_TOPE_DIA al día. */
+const CUIDADO_TIPOS = ['grave', 'duda', 'agobio', 'violencia', 'salud', 'peligro', 'ayuda', 'nube'], CUIDADO_TOPE_DIA = 2000, CUIDADO_IP = new Map();
+async function contarCuidado(env, req) {
+  const d = await leerJSON(req, 200).catch(() => ({})), tipo = CUIDADO_TIPOS.includes(d.t) ? d.t : '';
+  if (!tipo) return json({ ok: 1 });
+  const k = ipDe(req) + '|' + tipo, t = Date.now();
+  if (t - (CUIDADO_IP.get(k) || 0) < 60000) return json({ ok: 1 });
+  CUIDADO_IP.set(k, t); if (CUIDADO_IP.size > 5000) CUIDADO_IP.clear();
+  const dia = hoy(), tot = await env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM visitas WHERE dia = ? AND tipo = 'cuidado'").bind(dia).first();
+  if ((tot?.n || 0) >= CUIDADO_TOPE_DIA) return json({ ok: 1 });
+  await env.DB.prepare("INSERT INTO visitas(dia, tipo, clave, n) VALUES(?, 'cuidado', ?, 1) ON CONFLICT(dia, tipo, clave) DO UPDATE SET n = n + 1").bind(dia, tipo).run();
+  return json({ ok: 1 });
+}
+
 /* ---------- entrada ---------- */
 export default {
   async fetch(req, env) {
@@ -997,6 +1016,7 @@ export default {
         return json({ registro: aj.registro === '1', google: env.GOOGLE_CLIENT_ID || '', robot: robotActivo(env) ? env.TURNSTILE_SITE : '', invitado: parseInt(aj.invitado_dia, 10) || 0, web: webPublica(env) }); }
       if (p === '/api/google' && m === 'POST') return await conGoogle(env, req);
       if (p === '/api/visita' && m === 'POST') return await contarVisita(env, req);
+      if (p === '/api/cuidado' && m === 'POST') return await contarCuidado(env, req);   // v148
       if (p === '/api/prueba/limpiar' && env.PRUEBAS === '1') { await env.DB.prepare('DELETE FROM intentos').run(); return json({ ok: 1 }); }   // solo pruebas locales
       if (p === '/api/registro' && m === 'POST') return await registro(env, req);
       if (p === '/api/entrar' && m === 'POST') return await entrar(env, req);

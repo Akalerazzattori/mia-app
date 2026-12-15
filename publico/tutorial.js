@@ -15,7 +15,8 @@
 
   // Cada paso: dónde (ids por orden de preferencia; vacío = en el centro), pose de Maui y lo que dice.
   var PASOS = [   // habla Mía; Maui es el robot con el que enseña la app (decisión de Marc, 15/12/2026). v145: más corto
-    { sel: [], pose: 1, es: '¡Hola! Soy Mía 👋 Este robot es Maui. Con él te enseño cómo va todo en un momento.', ca: 'Hola! Soc la Mia 👋 Aquest robot és en Maui. Amb ell t\'ensenyo com funciona tot en un moment.', en: 'Hi! I\'m Mía 👋 This robot is Maui. With him I\'ll show you around, it\'s quick.' },
+    { sel: [], pose: 1, es: '¡Hola! Soy Mía, tu IA.', ca: 'Hola! Soc la Mia, la teva IA.', en: 'Hi! I\'m Mía, your AI.' },   // v151: decisión de Marc: sola en su globo y sin 👋
+    { sel: [], pose: 1, es: 'Este robot es Maui. Con él te enseño cómo va todo en un momento.', ca: 'Aquest robot és en Maui. Amb ell t\'ensenyo com funciona tot en un moment.', en: 'This robot is Maui. With him I\'ll show you around, it\'s quick.' },
     { sel: ['#habla'], junto: ['#masb'], es: 'Toca el micrófono y háblame, o escríbeme con el teclado.', ca: 'Toca el micròfon i parla\'m, o escriu-me amb el teclat.', en: 'Tap the microphone and talk to me, or type to me with the keyboard.' },
     { sel: ['#privb'], es: 'Con el candado entro en modo privado: te contesto solo desde tu móvil.', ca: 'Amb el cadenat entro en mode privat: et contesto només des del mòbil.', en: 'The padlock puts me in private mode: I answer only from your phone.' },
     { sel: ['#ene', '#rayo', '#energia'], es: 'Esta es la barra de energía de mi cerebro. Cuando se agote, iré en modo Pony.', ca: 'Aquesta és la barra d\'energia del meu cervell. Quan s\'esgoti, aniré en mode Pony.', en: 'This is my brain\'s energy bar. When it runs out, I switch to Pony mode.' },
@@ -177,6 +178,7 @@
   function empezar(op) {
     if (raiz) return;
     op = op || {}; alSalir = op.alSalir || null;
+    try { if (window.iaDichaYa) window.iaDichaYa(); } catch (e) {}   // v151: su primer paso ya dice «Soy Mía, tu IA»
     pasos = PASOS.filter(function (p) { if (!p.sel.length) return true; p.el = busca(p); return !!p.el; });
     pasos.forEach(function (p, k) { p.fin = k === pasos.length - 1 ? 1 : 0; });
     i = 0; modo = 'tuto'; monta(); muestra();

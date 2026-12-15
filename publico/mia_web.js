@@ -44,7 +44,7 @@
       c.appendChild(e);
     });
     if (o.legal) { var sm = S(document.createElement('small'), { display: 'block', color: '#9aa3b5', fontSize: '11.5px', marginTop: '10px' });
-      sm.innerHTML = 'Mía es una IA; su voz es sintética (mínimo 14 años). Al usarla aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a>, la <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> y las <a href="cookies.html" target="_blank" rel="noopener">Cookies</a>.';
+      sm.innerHTML = '<b role="note" style="display:block;color:#eef1f7;font-size:15px;font-weight:600;margin-bottom:4px">Mía es una IA, no una persona, y su voz es sintética.</b>Mínimo 14 años. Al usarla aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a>, la <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> y las <a href="cookies.html" target="_blank" rel="noopener">Cookies</a>.';
       Array.prototype.forEach.call(sm.querySelectorAll('a'), function (a) { a.style.color = '#9db4ff'; }); c.appendChild(sm); }
     v.addEventListener('click', function (e) { if (e.target === v) cerrar(); }); x.onclick = cerrar;
     document.body.appendChild(v);

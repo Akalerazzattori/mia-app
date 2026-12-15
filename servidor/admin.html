@@ -57,6 +57,10 @@ function barras(cont,dias,valores){var mx=Math.max.apply(null,[1].concat(valores
 function ultimos(n){var out=[];for(var i=n-1;i>=0;i--)out.push(new Date(Date.now()-i*864e5).toISOString().slice(0,10));return out}
 function lista(t,pares){return '<div class="caja"><h3 class="arriba">'+esc(t)+'</h3><table>'+(pares.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td>'+x[1]+'</td></tr>'}).join('')||'<tr><td class="peq">Nada todavía.</td></tr>')+'</table></div>'}
 
+// v148: cuántas veces Mía dio un teléfono de ayuda. Solo números: ni texto ni quién
+function cajaCuidado(c){c=c||{hoy:{},siete:{}};function g(o,ks){return ks.reduce(function(a,k){return a+(o[k]||0)},0)}
+ var T024=['grave','duda','agobio','nube'],T016=['violencia'],T112=['salud','peligro','ayuda'],s=c.siete,h=c.hoy;
+ return caja('Teléfonos de ayuda dados (7 días)',g(s,T024)+g(s,T016)+g(s,T112),'024: '+g(s,T024)+' · 016: '+g(s,T016)+' · 112: '+g(s,T112)+' · hoy: '+(g(h,T024)+g(h,T016)+g(h,T112))+'. Solo el número, sin texto ni quién. En 🔒 no se cuenta')}
 function resumen(){api('resumen').then(function(d){var a=d.ajustes,pc=Math.min(100,Math.round(100*(d.neuronas_hoy||0)/Math.max(1,+a.neuronas_dia)));
  var avi=pc>=100?'<div class="caja avisog"><b>⛔ Hoy se ha gastado todo lo gratis del cerebro.</b> Mía contesta con Mini Pony hasta la 01:00 (hora de España). No cuesta dinero.</div>':pc>=80?'<div class="caja avisog"><b>⚠ Hoy ya va por el '+pc+' % de lo gratis del cerebro.</b> Al llegar al 100 % Mía pasa sola a Mini Pony hasta la 01:00. No cuesta dinero.</div>':'';
  $('v-resumen').innerHTML=avi+'<div class="cajas">'+
@@ -64,7 +68,7 @@ function resumen(){api('resumen').then(function(d){var a=d.ajustes,pc=Math.min(1
   caja('Conversaciones',d.conversaciones)+caja('Mensajes',d.mensajes)+
   '<div class="caja">Cerebro de M.I.A. hoy<b>'+d.cerebro_hoy+' respuestas</b><div class="barra"><i id="bar"></i></div><span class="peq">'+pc+' % de lo gratis del día ('+(d.neuronas_hoy||0)+' de '+esc(a.neuronas_dia)+' neuronas). Se reinicia a la 01:00 (hora de España)</span></div>'+
   caja('Denuncias sin revisar',d.denuncias_nuevas||0,'en la pestaña Denuncias')+caja('Quieren Mía Plus',d.plus_avisar||0,'pulsaron «Avisarme cuando salga»')+
-  caja('Oído de reserva hoy',(d.oido_hoy||0)+' / 4000','frases pasadas a texto (gasta de las mismas neuronas)')+'</div>'+
+  cajaCuidado(d.cuidado)+caja('Oído de reserva hoy',(d.oido_hoy||0)+' / 4000','frases pasadas a texto (gasta de las mismas neuronas)')+'</div>'+
   '<p class="peq">Gasto en dinero: 0 €. Todo va en el plan gratis de Cloudflare, sin tarjeta: si se acaba el cupo del día, se para y contesta Mini Pony.</p>';
  var b=$('bar');b.style.width=pc+'%';b.style.background=pc>80?'var(--m)':pc>50?'var(--w)':'var(--ok)';
 })}
