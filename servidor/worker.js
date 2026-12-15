@@ -24,7 +24,7 @@ const AJUSTES_DEF = { prueba_dia: '10', plus_dia: '150', tope_global: '1500', ne
 // Precio de Gemma 4 26B en Workers AI (developers.cloudflare.com/workers-ai/platform/pricing, 13/12/2026): neuronas por millón de palabras-trozo (tokens)
 const NEU_ENTRADA = 9091, NEU_SALIDA = 27273;
 const CONVS_MAX = 3000, BYTES_MAX = 200 * 1024 * 1024;   // por cuenta: conversaciones guardadas y tamaño total (S7)
-const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad|conectores|conex_nombres|plus_aviso)$/;
+const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad|conectores|conex_nombres|plus_aviso|permiso_nube|permiso_salud)$/;   // v150: permisos (constancia del consentimiento)
 
 const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS usuarios(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, hash TEXT NOT NULL, sal TEXT NOT NULL,

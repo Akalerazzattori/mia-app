@@ -12,7 +12,7 @@
 var CUENTA = (function () {
   'use strict';
   var VUELTAS = 300000, YO = null, CEREBRO = null, INVITADO = false;
-  var SINCRO_KV = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conectores|conex_nombres|plus_aviso)$/;
+  var SINCRO_KV = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conectores|conex_nombres|plus_aviso|permiso_nube|permiso_salud)$/;   // v150: los permisos van con la cuenta (y queda constancia de cuándo se dieron, RGPD art. 7.1)
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
   function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }

@@ -31,6 +31,7 @@
     c.appendChild(S(document.createElement('div'), { fontSize: '22px', fontWeight: '700', letterSpacing: '.12em', textIndent: '.12em', marginBottom: '10px' })).textContent = 'M.I.A';
     var h = S(document.createElement('b'), { display: 'block', fontSize: '17px', marginBottom: '6px' }); h.className = 't'; h.textContent = o.titulo; c.appendChild(h);
     var p = S(document.createElement('p'), { margin: '0 0 14px', color: '#c9cfdc' }); p.textContent = o.texto; c.appendChild(p);
+    if (o.extra) c.appendChild(o.extra);   // v150: contenido propio (la casilla de salud de los permisos)
     // v130: «Continuar con Google» directamente en el aviso (si Google está activado); al volver, la página de entrar termina el trabajo
     var g = null;
     if (o.google && window.ACCESO) { g = S(document.createElement('div'), { display: 'flex', justifyContent: 'center', minHeight: '44px', margin: '0 0 4px' }); g.className = 'gbtn'; c.appendChild(g); }
@@ -51,6 +52,32 @@
     if (g) ACCESO.botonGoogle(g, 'entrar', 'continue_with', '').then(function (si) { if (!si) g.remove(); });
     return v;
   }
+  /* ---------- v150: permisos (Apple 5.1.2(i) y RGPD art. 9) ----------
+     Antes de mandar nada a un cerebro de otra empresa, Mía lo pide una vez: «Sí, usa la nube» o «Solo en mi móvil» (= candado).
+     Aparte, sin marcar, la casilla de salud: sin ella, lo que cuentes de tu salud se queda en el aparato (no va a la nube ni se sube a tu cuenta).
+     Si se cierra con ✕ sin contestar, sigue Mini Pony y se vuelve a preguntar en la próxima sesión. Se cambia en Ajustes ▸ Memoria y datos. */
+  var PN = window.PONY;   // la cara define luego otra variable PONY: se guarda aquí la capa
+  window.MIA_PERM = function () { return { nube: PN.permisoNube(), salud: PN.permisoSalud() }; };
+  window.MIA_PERMISOS = function (forzar) {
+    if (!forzar) { try { if (sessionStorage.getItem('mia_perm_visto')) return; } catch (e) {} }
+    var caja = S(document.createElement('label'), { display: 'flex', gap: '9px', alignItems: 'flex-start', textAlign: 'left', fontSize: '14px', color: '#c9cfdc', margin: '0 0 6px', lineHeight: '1.4' });
+    var ck = S(document.createElement('input'), { marginTop: '3px', width: '18px', height: '18px', flex: '0 0 auto' }); ck.type = 'checkbox'; ck.id = 'permSaludCk'; ck.checked = MEM.get('permiso_salud', null) === true;
+    var tx = document.createElement('span'); tx.textContent = 'También acepto que Mía guarde en mi cuenta lo que le cuente sobre mi salud y lo use (también con la nube) para acompañarme. Si no lo marco, eso se queda solo en mi móvil.';
+    caja.appendChild(ck); caja.appendChild(tx);
+    var mas = S(document.createElement('a'), { display: 'block', fontSize: '13px', color: '#9db4ff', margin: '2px 0 4px' }); mas.href = 'privacidad.html#nube'; mas.target = '_blank'; mas.rel = 'noopener'; mas.textContent = 'Más detalles en Privacidad';
+    var extra = document.createElement('div'); extra.appendChild(caja); extra.appendChild(mas);
+    function poner(nube) {
+      MEM.set('permiso_nube', nube); MEM.set('permiso_salud', !!ck.checked);
+      if (!nube) { var p = MEM.get('privado', { local: false, sin_memoria: false }) || {}; MEM.set('privado', { local: true, sin_memoria: !!p.sin_memoria }); }
+      if (window.privMirar) window.privMirar();
+    }
+    var v = tarjeta({ id: 'mia-permisos', titulo: '¿Puedo usar la nube para contestarte?',
+      texto: 'Para lo que no sé contestar sola, pregunto a cerebros de IA de otras empresas: el mío en Cloudflare y, si los conectas, Google Gemini, Groq, OpenRouter o Pollinations. Les envío tu mensaje, tu nombre y lo que sé de ti (en algunos iPhone, también tu voz para pasarla a texto). Si prefieres que no, contesto solo yo aquí, en tu móvil: sé menos cosas, pero nada sale de aquí. Lo cambias cuando quieras con el candado 🔒 o en Ajustes ▸ Memoria y datos.',
+      extra: extra,
+      botones: [{ t: 'Sí, usa la nube', pri: 1, fn: function () { poner(true); } }, { t: 'Solo en mi móvil', sec: 1, fn: function () { poner(false); } }] });
+    if (v) { try { sessionStorage.setItem('mia_perm_visto', '1'); } catch (e) {} }
+    return v;
+  };
   function bienvenida() {
     try { if (sessionStorage.getItem('mia_inv_visto')) return; sessionStorage.setItem('mia_inv_visto', '1'); } catch (e) {}
     var c = window.CUENTA && CUENTA.cerebro(), n = (c && c.tope) || 10;
@@ -108,7 +135,9 @@
     'GET /perfil': function () { return { nombre: PONY.nombre() }; },
     'GET /energia': function () { return PONY.energia(); },
     'GET /privado': function () { return Object.assign({}, priv(), { piper: vozLocalHay(), oido: 'aparato' }); },
-    'POST /privado': function (d) { var p = { local: !!d.local, sin_memoria: !!(d.local && d.sin_memoria) }; MEM.set('privado', p); return Object.assign({}, p, { piper: vozLocalHay() }); },
+    'GET /permisos': function () { return window.MIA_PERM(); },
+    'POST /privado': function (d) { var p = { local: !!d.local, sin_memoria: !!(d.local && d.sin_memoria) }; MEM.set('privado', p); if (!p.local && MEM.get('permiso_nube', null) === false) MEM.set('permiso_nube', true);   // v150: quitar el candado tras haber dicho «solo en mi móvil» es dar permiso
+ return Object.assign({}, p, { piper: vozLocalHay() }); },
     'GET /oido': function () { return { estado: 'no', detalle: 'en la app se usa el oído de este aparato' }; },
     'POST /oido/frase': function () { return { n: 0 }; },
     'POST /cuerpo': function () { return { lider: null }; },

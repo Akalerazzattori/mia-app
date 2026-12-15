@@ -77,7 +77,7 @@ mirarRocio();
 
 /* ---------- v95: modo privado (antes era el botón 🔒 de la pantalla de Mía) ---------- */
 function pintarPrivado() { var p = MEM.get('privado', { local: false, sin_memoria: false }) || {}; $('privado').checked = !!p.local; $('sinMem').checked = !!p.sin_memoria; $('sinMemW').hidden = !p.local; }
-function ponerPrivado() { var on = $('privado').checked; MEM.set('privado', { local: on, sin_memoria: !!(on && $('sinMem').checked) }); pintarPrivado(); }
+function ponerPrivado() { var on = $('privado').checked; MEM.set('privado', { local: on, sin_memoria: !!(on && $('sinMem').checked) }); if (!on && MEM.get('permiso_nube', null) === false) MEM.set('permiso_nube', true); pintarPrivado(); if (window.pintarPermisos) pintarPermisos(); }
 $('privado').onchange = ponerPrivado; $('sinMem').onchange = ponerPrivado;
 MEM.listo.then(pintarPrivado);
 
@@ -214,6 +214,11 @@ function pintarMem() {
   $('nube').checked = MEM.get('recuerdos_nube', true) !== false;
 }
 $('nube').onchange = function () { MEM.set('recuerdos_nube', this.checked); };
+// v150: permisos de nube y de salud (los pide la cara la primera vez; aquí se cambian)
+function pintarPermisos() { $('permNube').checked = MEM.get('permiso_nube', null) === true && !(MEM.get('privado', {}) || {}).local; $('permSalud').checked = MEM.get('permiso_salud', null) === true; }
+MEM.listo.then(pintarPermisos);
+$('permNube').onchange = function () { var on = this.checked, p = MEM.get('privado', { local: false, sin_memoria: false }) || {}; MEM.set('permiso_nube', on); MEM.set('privado', { local: !on, sin_memoria: !on && !!p.sin_memoria }); pintarPrivado(); pintarPermisos(); };
+$('permSalud').onchange = function () { MEM.set('permiso_salud', this.checked); };
 $('zip').onchange = function () {
   var f = this.files[0]; if (!f) return; var t0 = Date.now();
   $('zipRes').textContent = 'Leyendo ' + f.name + ' (' + Math.round(f.size / 1048576) + ' MB)… no cierres esta página.';

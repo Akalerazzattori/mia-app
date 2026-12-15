@@ -103,6 +103,23 @@ var PONY = (function () {
 
   /* ---------- lo personal (solo en este aparato) ---------- */
   function PRIV() { return MEM.get('privado', { local: false, sin_memoria: false }); }
+  // v150: permisos (Apple 5.1.2(i) y RGPD art. 9). null = aún no ha contestado. En las pruebas automáticas, sí por defecto
+  // (salvo localStorage «mia_permiso_prueba»), igual que el tutorial no sale solo.
+  function enPrueba() { try { return !!navigator.webdriver && !localStorage.getItem('mia_permiso_prueba'); } catch (e) { return false; } }
+  function permisoNube() { var p = MEM.get('permiso_nube', null); return p === null && enPrueba() ? true : p; }
+  function permisoSalud() { var p = MEM.get('permiso_salud', null); return p === null && enPrueba() ? true : p === true; }
+  // Lo que cuenta de SU salud (física o mental). Sin el permiso de salud, eso se queda en el aparato: no va a la nube, no se sube a la cuenta
+  // y no se apunta en la memoria que se sincroniza. Solo frases en primera persona o muy claras: «el médico de cabecera» suelto no cuenta.
+  var SALUD_RE = /\b(?:me (?:han )?diagnosticad[oa]|mi diagnostico|tengo (?:cancer|diabetes|depresion|ansiedad|asma|epilepsia|migranas?|fibromialgia|vih|covid|tdah|autismo|bipolar|esquizofrenia|anorexia|bulimia|tension alta|hipertension|colesterol|artrosis|artritis|una enfermedad|un tumor|un bulto|fiebre|gripe|ataques de (?:panico|ansiedad)|tendencias suicidas|ideas suicidas)|estoy (?:embarazada|en tratamiento|de baja (?:medica|por)|ingresad[oa]|con depresion|con ansiedad|deprimid[oa])|(?:tomo|me tomo|me han recetado|me recetaron|estoy tomando) (?:pastillas|medicacion|medicamentos|antidepresivos|ansioliticos|insulina|lexatin|orfidal|trankimazin|sertralina|fluoxetina|paroxetina|escitalopram|diazepam|lorazepam|alprazolam|ibuprofeno|paracetamol|nolotil)|voy al (?:psicologo|psiquiatra|oncologo|cardiologo)|mi (?:psicologo|psicologa|psiquiatra|terapeuta|enfermedad|medicacion|tratamiento|operacion|quimio)|me (?:operan|han operado|duele (?:mucho )?(?:el pecho|la cabeza|el corazon|la barriga|el estomago))|me autolesiono|me corto\b|me hago dano|he intentado suicidarme|quiero (?:suicidarme|matarme|morirme)|me quiero (?:morir|matar)|salud mental|aborto|regla no me baja|ets\b|infeccion de orina)\b/;
+  // Las mismas palabras que el aviso del candado de la cara (v148, cuidaNota en mia.html): algo delicado + dicho de uno mismo, y que no sea una pregunta general
+  var SALUD_DELICADA = /\b(?:diagnostic\w*|bipolar\w*|depresion|depresiva|deprimid[oa]|ansiedad|ataques? de panico|trastorno|anorexia|bulimia|tca|esquizofreni\w*|tdah|toc|autism\w*|autista|psiquiatr\w*|psicolog[oa]|terapia|terapeuta|antidepresivos?|ansioliticos?|medicacion|medicamentos?|pastillas|cancer|quimio\w*|tumor|vih|sida|embarazad[oa]|aborto|enfermedad|me operan|operacion|diabetes|epilepsia|adiccion|alcoholismo|alcoholic[oa])\b/;
+  var SALUD_YO = /\b(?:me|mi|mis|tengo|estoy|tomo|soy|padezco|sufro|llevo|voy al|voy a la)\b/;
+  function esSalud(t) {
+    var x = st(String(t || '').toLowerCase()).replace(/[¿?¡!.,;:]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (SALUD_RE.test(' ' + x + ' ')) return true;
+    return SALUD_DELICADA.test(x) && SALUD_YO.test(x) && !/^(?:que|como|cual|cuales|donde|cuando|por que|eres|tienes|sabes)\b/.test(x);
+  }
+  function saludSinPermiso(t) { return !permisoSalud() && esSalud(t); }
   function nombre() { return String((MEM.get('perfil', {}) || {}).nombre || '').trim().slice(0, 40); }
   function ponerNombre(n) { n = String(n || '').replace(/[^\w áéíóúñüÁÉÍÓÚÑÜ'-]/g, '').trim().slice(0, 40); if (n.length < 2) return false; var p = MEM.get('perfil', {}); p.nombre = cap1(n); MEM.set('perfil', p); return true; }
   function hechos() { return (MEM.get('hechos', []) || []).filter(function (h) { return typeof h === 'string' && h.trim(); }); }
@@ -112,6 +129,7 @@ var PONY = (function () {
   function vetado(t, vs) { var tn = st(t); return (vs || vetos()).some(function (v) { return v.palabras.some(function (w) { return new RegExp('\\b' + esc(w)).test(tn); }); }); }
   function palabras(t) { var out = []; (st(t).match(/[a-z0-9]{4,}/g) || []).forEach(function (w) { var r = U.raiz(w); if (!U.STOPW[w] && out.indexOf(r) < 0 && ['esto', 'eso', 'aquello', 'todo', 'nada'].indexOf(w) < 0) out.push(r); }); return out.slice(0, 6); }
   function apuntarHecho(t) {
+    if (!permisoSalud() && (esSalud(t) || SALUD_DELICADA.test(st(String(t).toLowerCase())))) return false;   // v150: sin permiso de salud, no se apunta (los datos van en 3.ª persona: «toma antidepresivos»)
     t = String(t || '').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 200); if (t.length < 6) return false;
     var hs = hechos(), tn = st(t);
     if (hs.some(function (h) { return st(h) === tn || (tn.length > 20 && st(h).indexOf(tn) >= 0); })) return false;
@@ -253,7 +271,7 @@ var PONY = (function () {
     'No inventes recuerdos: si no tienes el dato en tu memoria, dilo con naturalidad. ' +
     'ICONOS: puedes poner como mucho UN emoji cuando aporte (🌦️ tiempo, 🎉 celebración, 🤗 cariño, 😄 broma), no en cada frase; nunca en temas graves, de salud o de tristeza profunda. ' +
     'EMPIEZA siempre con una etiqueta de emoción entre corchetes, una de: ' + EMOS.join(', ') + '. Ejemplo: [contenta] Hola, {N}. ' +
-    'Si {N} te cuenta un dato duradero e importante de su vida (nombres de personas o mascotas, gustos, familia, trabajo, salud, planes), ' +
+    'Si {N} te cuenta un dato duradero e importante de su vida (nombres de personas o mascotas, gustos, familia, trabajo, planes), ' +
     'añade AL FINAL de tu respuesta una línea [[apunta: el dato, corto y en tercera persona]]. Como mucho una por respuesta; nada pasajero ni repetido.';
   var WEB = /noticias|\bhoy\b|ahora mismo|actual|[uú]ltim|precio|tiempo|clima|qui[eé]n es|qui[eé]n gan|cu[aá]ndo|busca|google|internet|resultado|cotizaci|horario|temperatura|partido/i;
   var MEM_TRIG = /record|recuerd|acuerd|memoria|hablab|hablam|dijiste|dije\b|conversaci|charla|la otra vez|ayer|antes|ya te|te cont|busca en|el otro d[ií]a|anterior|segu[ií]amos|sigamos|retoma/i;
@@ -262,7 +280,12 @@ var PONY = (function () {
     if (t.length > 650) t = t.slice(0, 650).replace(/\s\S*$/, '') + '…';
     return t;
   }
-  function guardarCharla(conv, rol, texto) { if (!PRIV().sin_memoria) return MEM.guardar('mia', conv, rol, texto); return Promise.resolve(0); }
+  var TURNO_SALUD = false;
+  function guardarCharla(conv, rol, texto) {
+    if (rol === 'user') TURNO_SALUD = saludSinPermiso(texto);   // la respuesta de Mía va con la frase de la persona
+    if (TURNO_SALUD) conv = String(conv).replace(/^mia-/, 'priv-');   // v150: lo de salud sin permiso no se sube a la cuenta
+    if (!PRIV().sin_memoria) return MEM.guardar('mia', conv, rol, texto); return Promise.resolve(0);
+  }
   function recuerdosNube() { return MEM.get('recuerdos_nube', true) !== false; }   // por defecto sí: la memoria es parte de M.I.A. (se puede apagar en Ajustes)
   function orden(solo, texto, web) {
     if (solo) return CONEX.activo(solo) ? [solo] : [];
@@ -317,6 +340,9 @@ var PONY = (function () {
       if (fija) { guardarCharla(conv, 'user', texto); guardarCharla(conv, 'assistant', fija); return { reply: fija, emotion: 'contenta', modelo: 'minipony', recuerdos: 0, energia: energia() }; }
       var ot = otraPersona(texto), esOtra = ot[0], quien = ot[1];
       if (pv.local && !solo) return { local: 1, privado: pv, energia: energia() };
+      // v150: sin permiso para la nube (o aún sin contestar) contesta Mini Pony; lo de salud sin permiso, también
+      if (!solo && permisoNube() !== true) return { local: 1, privado: pv, permiso: permisoNube() === null ? 'pedir' : 'no', energia: energia() };
+      if (!solo && saludSinPermiso(texto)) return { local: 1, privado: pv, salud: 1, energia: energia() };
       var ords = orden(solo, texto, WEB.test(texto));
       if (!ords.length) return { error: 'sin_claves', energia: energia() };
       var N = nombre(), NN = N || 'la persona con la que hablas', d = new Date();
@@ -367,7 +393,7 @@ var PONY = (function () {
           var llamada = p === 'gemini' ? llamarGemini(sistema + extra, hist, web, fin) : CONEX.llamar(p, sistema + extra, hist, { ms: Math.min(20000, fin - Date.now() - 500) });
           return llamada.then(function (r) {
             var ap = r.match(/\[\[\s*apunta:\s*([\s\S]{4,220}?)\]\]/i);
-            if (ap) { r = r.replace(ap[0], ''); if (!esOtra && !pv.sin_memoria && !vetado(ap[1], vs)) apuntarCorrigiendo(ap[1]); }
+            if (ap) { r = r.replace(ap[0], ''); if (!esOtra && !pv.sin_memoria && !vetado(ap[1], vs) && !saludSinPermiso(ap[1])) apuntarCorrigiendo(ap[1]); }
             // v112: el cerebro mueve el cuerpo de Maui con [[haz: baila]] o [[haz: salta 3]] (solo si lleva a Maui; nunca se dice en voz alta)
             var hz = r.match(/\[\[\s*haz\s*:\s*([a-z]+)(?:\s+(\d))?\s*\]\]/i);
             if (hz && window.MIA_CUERPO) { var hzN = hz[1].toLowerCase(), hzV = +(hz[2] || 1); setTimeout(function () { try { if (MIA_CUERPO.tiene() && MIA_CUERPO.haz(hzN, hzV)) window.CUERPO_ULT = { acc: hzN, v: hzV, ts: Date.now() }; } catch (e) {} }, 400); }
@@ -459,7 +485,7 @@ var PONY = (function () {
 
   function olvidarEsperas() { var e = EST(); e.cool = {}; e.motivo = {}; e.sondeo = {}; guardarEst(); }
 
-  return { preguntar: preguntar, energia: energia, estado: estado, olvidarEsperas: olvidarEsperas, reflexionar: reflexionar,
+  return { permisoNube: permisoNube, permisoSalud: permisoSalud, esSalud: esSalud, saludSinPermiso: saludSinPermiso, preguntar: preguntar, energia: energia, estado: estado, olvidarEsperas: olvidarEsperas, reflexionar: reflexionar,
     nombre: nombre, ponerNombre: ponerNombre, ponerPreferencia: ponerPreferencia, hechos: hechos, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, hoyConv: hoyConv,
     _t: { persona: persona, P2: P2, P3: P3, esPreferencia: esPreferencia, esCorreccion: esCorreccion, analizar429: analizar429, apuntarCorrigiendo: apuntarCorrigiendo, otraPersona: otraPersona, confirmarNombre: confirmarNombre, ordenesMemoria: ordenesMemoria } };
 })();

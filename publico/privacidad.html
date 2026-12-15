@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Política de privacidad · M.I.A.</title><link rel="icon" href="icono.png">
 <style>body{margin:0;background:#0b0d12;color:#e8ecf5;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.6}
 main{max-width:760px;margin:0 auto;padding:24px 18px 60px}h1{font-size:26px}h2{font-size:19px;margin-top:28px}a{color:#9db4ff}
@@ -8,7 +8,7 @@ td,th{border-bottom:1px solid #283044;padding:8px 6px;text-align:left;vertical-a
 <body><main>
 <p><a href="./">← Volver a M.I.A.</a></p>
 <h1>Política de privacidad de M.I.A.</h1>
-<p class="peq">Última actualización: 15 de diciembre de 2026</p>
+<p class="peq">Última actualización: 15 de diciembre de 2026 (permisos de nube y de salud)</p>
 
 <p>En M.I.A. nos tomamos en serio tu privacidad. Esta política explica qué datos tratamos cuando usas M.I.A. (la app y la web), para qué, con quién los compartimos y qué derechos tienes. Está escrita para que se entienda: si algo no queda claro, escríbenos.</p>
 
@@ -31,7 +31,7 @@ td,th{border-bottom:1px solid #283044;padding:8px 6px;text-align:left;vertical-a
 <tr><td><b>Estadísticas de visitas:</b> contadores anónimos por día (país, tipo de aparato y web de procedencia), sin cookies y sin guardar la IP. Más en <a href="cookies.html">Cookies</a>.</td><td>Tu conexión.</td></tr>
 <tr><td><b>Recuento de ayuda:</b> cuando Mía da un teléfono de ayuda (024, 016, 112), sumamos 1 a un contador del día con el tipo de respuesta (por ejemplo, «crisis» o «violencia»). Sin lo que dijiste, sin tu cuenta y sin guardar la IP. Sirve para saber si Mía ayuda cuando hace falta. Con el candado 🔒 no se cuenta nada. Más en <a href="cuida.html">Cómo cuida Mía</a>.</td><td>Tu aparato, al darte el teléfono.</td></tr>
 </table>
-<p>Tu <b>voz</b> normalmente no llega a nuestros servidores: la convierte en texto tu propio teléfono o navegador (Apple en iPhone, Google en Chrome), según sus propias condiciones. Solo si tu aparato no puede hacerlo (por ejemplo, la app instalada en algunos iPhone), M.I.A. graba cada frase que le dices mientras está despierta y la envía a su servidor, que la pasa a texto con un modelo de reconocimiento de voz de Cloudflare (Workers AI). Ese audio no se guarda: se convierte en texto y se descarta.</p>
+<p>Tu <b>voz</b> normalmente no llega a nuestros servidores: la convierte en texto tu propio teléfono o navegador (Apple en iPhone, Google en Chrome), según sus propias condiciones. Solo si tu aparato no puede hacerlo (por ejemplo, la app instalada en algunos iPhone), M.I.A. graba cada frase que le dices mientras está despierta y la envía a su servidor, que la pasa a texto con un modelo de reconocimiento de voz de Cloudflare (Workers AI). Ese audio no se guarda: se convierte en texto y se descarta. Esto también necesita tu permiso para usar la nube.</p>
 
 <h2>3. Para qué los usamos y con qué base legal</h2>
 <ul>
@@ -40,6 +40,7 @@ td,th{border-bottom:1px solid #283044;padding:8px 6px;text-align:left;vertical-a
 <li><b>Seguridad</b> (evitar accesos indebidos, abusos y fraudes): nuestro interés legítimo en proteger el servicio y a sus usuarios.</li>
 <li><b>Soporte y mejora de M.I.A.</b> (resolver problemas, ver cómo funciona y mejorar sus respuestas): nuestro interés legítimo. Para ello, el personal autorizado de M.I.A. puede revisar conversaciones de forma puntual y con acceso limitado y registrado.</li>
 <li><b>Cumplir la ley</b> cuando una autoridad nos lo exija.</li>
+<li><b>Lo que cuentes de tu salud</b> (física o mental): solo con tu <b>consentimiento explícito</b> (art. 9.2.a del RGPD), que das marcando la casilla de salud la primera vez o en Ajustes ▸ Memoria y datos. Sin ese permiso, lo que M.I.A. reconoce como un tema de tu salud se queda en tu aparato: no se envía a ningún cerebro de fuera, no se sube a tu cuenta y no se apunta en tu memoria. Puedes retirar el permiso cuando quieras, en el mismo sitio, sin que afecte a lo anterior. Aunque lo des, ese contenido no se usa para nada más que acompañarte, atender una denuncia tuya o resolver un problema de seguridad. M.I.A. reconoce estos temas con reglas automáticas que pueden fallar: si algo te parece muy delicado, usa el 🔒 modo privado.</li>
 </ul>
 <p>No vendemos tus datos ni los usamos para publicidad.</p>
 
@@ -47,7 +48,7 @@ td,th{border-bottom:1px solid #283044;padding:8px 6px;text-align:left;vertical-a
 <ul>
 <li><b>Cloudflare, Inc.</b>, que aloja M.I.A., su base de datos y el cerebro incluido con tu cuenta (Workers AI). Actúa como encargado del tratamiento.</li>
 <li><b>Render Services, Inc.</b>, que hace de «portero» en Frankfurt (Alemania): la app te llega a través de él para que siga funcionando aunque tu compañía corte el acceso a Cloudflare (por ejemplo, durante los partidos de fútbol). Solo deja pasar la información; no guarda conversaciones ni registros de lo que pasa por él. Actúa como encargado del tratamiento.</li>
-<li><b>Los cerebros de inteligencia artificial que contestan.</b> Para responderte, tu pregunta (junto con tu nombre, lo que M.I.A. sabe de ti y, si lo tienes activado, algunos trozos de conversaciones pasadas, con claves y contraseñas tapadas) se envía al cerebro que conteste: el cerebro de M.I.A. (Cloudflare) o los que tú conectes con tu propia cuenta (Google Gemini, Groq, OpenRouter, Pollinations). Cada uno lo trata según su política; algunos planes gratuitos pueden usarlo para mejorar sus productos.</li>
+<li id="nube"><b>Los cerebros de inteligencia artificial que contestan, solo si das permiso.</b> La primera vez que M.I.A. necesita la nube te pregunta: «Sí, usa la nube» o «Solo en mi móvil». Si eliges lo segundo (o mientras no contestes), contesta solo Mini Pony en tu aparato. Lo cambias con el 🔒 candado o en Ajustes ▸ Memoria y datos. Con tu permiso, para responderte, tu pregunta (junto con tu nombre, lo que M.I.A. sabe de ti y, si lo tienes activado, algunos trozos de conversaciones pasadas, con claves y contraseñas tapadas) se envía al cerebro que conteste: el cerebro de M.I.A. (Cloudflare) o los que tú conectes con tu propia cuenta (Google Gemini, Groq, OpenRouter, Pollinations). Cada uno lo trata según su política; algunos planes gratuitos pueden usarlo para mejorar sus productos.</li>
 <li><b>Servicios públicos de información (conectores)</b> que usa Mini Pony, cada uno solo con lo imprescindible: Open-Meteo (el nombre o la posición de la ciudad), Wikipedia (el tema que preguntas o la fecha), Frankfurter (las monedas), Nager.Date (el país y el año), MyMemory (la frase que pides traducir) y Wikidata (el nombre del país). Las búsquedas en internet («busca en internet…») las hace nuestro servidor en DuckDuckGo con solo lo que buscas, y si pides leer una página, nuestro servidor la abre por ti: ni DuckDuckGo ni esa página reciben tu dirección IP ni tus datos. Los botones de 🎵 música (YouTube, Spotify) y 🗺️ mapas (Google Maps) no envían nada hasta que los tocas; al tocarlos, se abre ese servicio con lo que pediste y se aplican sus propias normas. Los titulares de noticias los lee nuestro servidor de las portadas públicas de los medios, sin enviarles nada tuyo. Puedes apagar cada conector en Ajustes.</li>
 <li><b>Google</b>, solo si tú lo eliges: para entrar con tu cuenta de Google y, si activas el conector de Google Calendar, para que tu aparato lea tu calendario (solo lectura). Ese permiso lo das tú en una ventana de Google, dura una hora y lo puedes quitar cuando quieras.</li>
 <li><b>Apple, Google o Mozilla</b>, solo si activas los avisos de recordatorios: el servicio de avisos de tu móvil o navegador recibe, cifrado, el número del recordatorio a su hora para hacértelo llegar. No recibe el texto.</li>

@@ -1688,7 +1688,7 @@ var SALUD_DELICADA=/\b(?:diagnostic\w*|bipolar\w*|depresion|depresiva|deprimid[o
 var SALUD_YO=/\b(?:me|mi|mis|tengo|estoy|tomo|soy|padezco|sufro|llevo|voy al|voy a la)\b/;
 function cuidaNota(t){NOTA_CUIDA=null;if(CTX.crisis&&Date.now()-CTX.crisis<CUIDA_HUECO)return;
  var toca=cuidaRato();if(toca){NOTA_CUIDA={k:'rato',r:textoPausa()};return}
- if(!PRIV.local&&SALUD_DELICADA.test(t)&&SALUD_YO.test(t)&&!/^(?:que|como|cual|cuales|donde|cuando|por que|eres|tienes|sabes)\b/.test(t)){var s;try{s=localStorage.getItem('mia_candado_salud')}catch(e){s='1'}
+ if(!PRIV.local&&(!window.MIA_PERM||MIA_PERM().salud)&&SALUD_DELICADA.test(t)&&SALUD_YO.test(t)&&!/^(?:que|como|cual|cuales|donde|cuando|por que|eres|tienes|sabes)\b/.test(t)){var s;try{s=localStorage.getItem('mia_candado_salud')}catch(e){s='1'}
   if(!s)NOTA_CUIDA={k:'candado',r:L('Por cierto, si prefieres que esto se quede solo en tu móvil, activa el candado 🔒. Lo digo una vez y ya.','Per cert, si prefereixes que això es quedi només al teu mòbil, activa el cadenat 🔒. Ho dic un cop i prou.','By the way, if you\'d rather this stays only on your phone, turn on the lock 🔒. I\'ll only say it once.')}}}
 function notaCuida(){var n=NOTA_CUIDA;NOTA_CUIDA=null;if(!n)return false;
  if(n.k==='rato')ratoReinicia();if(n.k==='candado')try{localStorage.setItem('mia_candado_salud','1')}catch(e){}
@@ -1757,6 +1757,10 @@ function reply(raw,reint){
  fetch('/ask',{method:'POST',body:JSON.stringify({text:raw.trim(),lang:$('lang').value.slice(0,2),tono:(ULTONO&&ULTONO.resumen)||''}),signal:ctl.signal})
  .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){clearTimeout(to);if(!reint&&raw!==ULT_RAW){traza(raw,'descartada');return}
   if(d.energia)ene(d.energia);
+  if(d.local&&(d.permiso||d.salud)){/* v150: sin permiso para la nube, o algo de salud sin su permiso: contesta Mini Pony aquí mismo */
+   info(d.salud?'🔒 Lo de tu salud se queda en tu móvil · Ajustes ▸ Memoria y datos':'🐴 Mini Pony, aquí mismo · la nube espera tu permiso'+tonoTxt());
+   if(d.permiso==='pedir'&&window.MIA_PERMISOS)setTimeout(function(){MIA_PERMISOS()},1500);
+   return privado(raw)}
   if(d.local){privAplicar(d.privado||PRIV);info('🔒 Modo privado · Mini Pony, aquí mismo'+(PRIV.sin_memoria?' · sin memoria':'')+tonoTxt());return privado(raw)}
   if(d.reply&&d.modelo!=='minipony'&&d.energia&&d.energia.pct!==null&&d.energia.pct<=15&&d.energia.pct>0&&avisoEne()){d.reply+=' Por cierto, me queda poca energía por hoy: pronto pasaré a modo Mini Pony.'}
   if(d.reply&&/\b024\b/.test(d.reply))cuidaCuenta('nube');   // v151
@@ -2534,7 +2538,8 @@ var OIDO_G=(!SR&&window.MIA_WEB&&navigator.mediaDevices&&navigator.mediaDevices.
   if(lv>0.09){if(!oye){oye=true;ini=t;OIDO_DUR=0;trozos=[];try{mr.start()}catch(e){}$('me').style.opacity=1;$('me').textContent='…';clearTimeout(followTimer)}silDesde=0}
   else if(oye){if(!silDesde)silDesde=t;if(t-silDesde>1300||t-ini>15000){OIDO_DUR=(silDesde||t)-ini;oye=false;vivo=false;try{mr.stop()}catch(e){}return}}
   tm=setTimeout(bucle,60)}
- function enviar(b){if(b.size<1500){O.empezar();return}status(L('Pensando…','Pensant…','Thinking…'));setEmo('pensando');
+ function enviar(b){if(b.size<1500){O.empezar();return}
+  if(PRIV.local||(window.MIA_PERM&&MIA_PERM().nube!==true)){diag(L('Para oírte en este aparato tengo que pasar tu voz a texto en la nube, y no tengo permiso: escríbeme con ⌨ o dámelo en Ajustes ▸ Memoria y datos.','Per sentir-te en aquest aparell he de passar la veu a text al núvol i no tinc permís: escriu-me amb ⌨.','To hear you on this device I need the cloud, and I don\'t have permission: type to me with ⌨.'),1);if(!PRIV.local&&window.MIA_PERMISOS)MIA_PERMISOS();rest();status(textoEstado());return}   // v150: sin permiso no sale la vozstatus(L('Pensando…','Pensant…','Thinking…'));setEmo('pensando');
   fetch('/api/oir?lg=auto',{method:'POST',body:b,headers:{'Content-Type':b.type||'audio/mp4'},credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){
    if(d.texto){d.texto=sinTacos(d.texto,0);$('me').textContent=d.texto;ULTONO=tonoLeer(d.texto,OIDO_DUR);reply(fmt(d.texto));return}
    if(d.error)diag(d.error==='cupo_usuario'||d.error==='cupo_global'?L('Hoy ya no puedo oírte más por aquí: escríbeme con ⌨','Avui ja no et puc sentir més: escriu-me amb ⌨','I can\'t listen any more today: type to me'):L('No te he entendido bien','No t\'he entès bé','I didn\'t catch that'),1);
