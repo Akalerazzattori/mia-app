@@ -2368,6 +2368,15 @@ $('stopb').onclick=stopSpeaking;
 })();
 // el primer toque en cualquier sitio desbloquea el sonido y el micro, y Mía dice su saludo
 document.addEventListener('click',function(){setTimeout(function(){PRIMER_TOQUE=0},0)},true);
+/* v145: en el iPhone, un toque con el dedo no cuenta como gesto para el sonido hasta que se levanta (click), así que lo de arriba
+   puede «desbloquear» sin que valga. El primer click de verdad (por ejemplo, en el tutorial o al cerrar una tarjeta) desbloquea
+   otra vez, sin cortar a Mía si ya está hablando. Antes, tras el tutorial, Mía contestaba sin sonido hasta pausar y seguir. */
+var AUDIO_GESTO=false;
+document.addEventListener('click',function(){if(AUDIO_GESTO)return;AUDIO_GESTO=true;AUDIO_OK=true;
+ try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
+ if(!speaking){try{au.src=SILENCIO;var p=au.play();if(p&&p.catch)p.catch(function(){AUDIO_GESTO=false})}catch(e){}
+  try{if('speechSynthesis' in window)speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}}
+ else if(au.paused)AUDIO_GESTO=false},true);
 document.addEventListener('pointerdown',function(){if(!AUDIO_OK){desbloquearAudio();PRIMER_TOQUE=Date.now();setTimeout(function(){if(SALUDO_PEND){saludarYa()}else if(active&&!speaking)startSR()},0)}},true);
 function micUI(){var s=!active?'off':(SALUDO_PEND&&!speaking)?'toca':speaking?'habla':(awake&&!SORDA)?'escucha':(!soyLider())?'otro':'';$('habla').setAttribute('data-st',s)}
 setInterval(micUI,120);

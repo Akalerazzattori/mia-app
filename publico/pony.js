@@ -459,6 +459,6 @@ var PONY = (function () {
   function olvidarEsperas() { var e = EST(); e.cool = {}; e.motivo = {}; e.sondeo = {}; guardarEst(); }
 
   return { preguntar: preguntar, energia: energia, estado: estado, olvidarEsperas: olvidarEsperas, reflexionar: reflexionar,
-    nombre: nombre, ponerNombre: ponerNombre, hechos: hechos, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, hoyConv: hoyConv,
+    nombre: nombre, ponerNombre: ponerNombre, ponerPreferencia: ponerPreferencia, hechos: hechos, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, hoyConv: hoyConv,
     _t: { persona: persona, P2: P2, P3: P3, esPreferencia: esPreferencia, esCorreccion: esCorreccion, analizar429: analizar429, apuntarCorrigiendo: apuntarCorrigiendo, otraPersona: otraPersona, confirmarNombre: confirmarNombre, ordenesMemoria: ordenesMemoria } };
 })();
