@@ -1,4 +1,4 @@
-/* v137: mini tutorial de bienvenida con Maui.
+/* v137 (frases de v139): mini tutorial de bienvenida con Maui.
    La primera vez que alguien abre M.I.A. (y cuando ya no hay ninguna tarjeta delante), un Maui pequeñito va saltando
    al lado de cada cosa de la pantalla y la explica en una frase, mientras esa cosa se ilumina y el resto se oscurece.
    Se pasa tocando en cualquier sitio o con «Siguiente», y se puede saltar. Se vuelve a ver desde Ajustes ▸ Ayuda
@@ -14,17 +14,15 @@
   function T(o) { var l = LG(); return (l === 'ca' && o.ca) || (l === 'en' && o.en) || o.es; }
 
   // Cada paso: dónde (ids por orden de preferencia; vacío = en el centro), pose de Maui y lo que dice.
-  var PASOS = [   // habla Maui, la mascota de Mía y guía de la app (decisión de Marc, 14/12/2026)
-    { sel: [], pose: 1, es: '¡Hola! Soy Maui, la mascota de Mía y tu guía 👋 Te enseño cómo va todo en un momento.', ca: 'Hola! Soc en Maui, la mascota de la Mia i el teu guia 👋 T\'ensenyo com funciona tot en un moment.', en: 'Hi! I\'m Maui, Mía\'s mascot and your guide 👋 Let me show you around, it\'s quick.' },
-    { sel: ['#habla'], es: 'Toca el micrófono y habla con Mía. Cuando te calles, ella te contesta.', ca: 'Toca el micròfon i parla amb la Mia. Quan callis, ella et contesta.', en: 'Tap the microphone and talk to Mía. When you stop, she answers.' },
-    { sel: ['#masb'], es: '¿Prefieres escribir? Toca aquí y escríbele a Mía.', ca: 'Prefereixes escriure? Toca aquí i escriu-li a la Mia.', en: 'Rather type? Tap here and write to Mía.' },
-    { sel: ['#privb'], es: 'Con el candado, Mía entra en modo privado: te contesta solo desde tu móvil.', ca: 'Amb el cadenat, la Mia entra en mode privat: et contesta només des del mòbil.', en: 'The padlock puts Mía in private mode: she answers only from your phone.' },
-    { sel: ['#estado', '#status'], es: 'Aquí ves qué está haciendo Mía: dormida, escuchando, pensando… Si dudas, tócalo.', ca: 'Aquí veus què està fent la Mia: adormida, escoltant, pensant… Si dubtes, toca-ho.', en: 'Here you see what Mía is doing: asleep, listening, thinking… Tap it if unsure.' },
-    { sel: ['#ene', '#rayo', '#energia'], es: 'Esta es la barra de energía del cerebro de Mía. Cuando se agote, irá en modo Pony.', ca: 'Aquesta és la barra d\'energia del cervell de la Mia. Quan s\'esgoti, anirà en mode Pony.', en: 'This is the energy bar of Mía\'s brain. When it runs out, she switches to Pony mode.' },
-    { sel: ['#aj', '#ajustes'], es: 'En Ajustes cambias la voz de Mía, su aspecto, tu cuenta y tu privacidad.', ca: 'A Ajustos canvies la veu de la Mia, el seu aspecte, el teu compte i la privacitat.', en: 'In Settings you change Mía\'s voice, her look, your account and privacy.' },
-    { sel: ['#maui', '#face'], pose: 3, es: 'Y aquí estoy yo, en grande. Tócame y salto; arrástrame y me giro.', ca: 'I aquí soc jo, en gran. Toca\'m i salto; arrossega\'m i giro.', en: 'And here I am, big. Tap me and I jump; drag me and I spin.',
-      cara: { es: 'Y aquí está Mía. Cuando habla, sus ojos te dicen cómo se siente.', ca: 'I aquí hi ha la Mia. Quan parla, els seus ulls et diuen com se sent.', en: 'And here\'s Mía. When she talks, her eyes show how she feels.' } },
-    { sel: [], pose: 3, fin: 1, es: '¡Listo! Ya sabes lo básico. Si me necesitas otra vez, estoy en Ajustes ▸ Ayuda.', ca: 'Fet! Ja saps el més bàsic. Si em necessites un altre cop, soc a Ajustos ▸ Ajuda.', en: 'Done! That\'s the basics. If you need me again, I\'m in Settings ▸ Help.' }
+  var PASOS = [   // habla Mía; Maui es el robot con el que enseña la app (decisión de Marc, 15/12/2026)
+    { sel: [], pose: 1, es: '¡Hola! Soy Mía 👋 Este robot es Maui. Con él te enseño cómo va todo en un momento.', ca: 'Hola! Soc la Mia 👋 Aquest robot és en Maui. Amb ell t\'ensenyo com funciona tot en un moment.', en: 'Hi! I\'m Mía 👋 This robot is Maui. With him I\'ll show you around, it\'s quick.' },
+    { sel: ['#habla'], es: 'Toca el micrófono y háblame.', ca: 'Toca el micròfon i parla\'m.', en: 'Tap the microphone and talk to me.' },
+    { sel: ['#masb'], es: '¿Prefieres escribir? Toca aquí y escríbeme.', ca: 'Prefereixes escriure? Toca aquí i escriu-me.', en: 'Rather type? Tap here and write to me.' },
+    { sel: ['#privb'], es: 'Con el candado entro en modo privado: te contesto solo desde tu móvil.', ca: 'Amb el cadenat entro en mode privat: et contesto només des del mòbil.', en: 'The padlock puts me in private mode: I answer only from your phone.' },
+    { sel: ['#estado', '#status'], es: 'Aquí ves qué estoy haciendo: dormida, escuchando, pensando…', ca: 'Aquí veus què estic fent: adormida, escoltant, pensant…', en: 'Here you see what I\'m doing: asleep, listening, thinking…' },
+    { sel: ['#ene', '#rayo', '#energia'], es: 'Esta es la barra de energía de mi cerebro. Cuando se agote, iré en modo Pony.', ca: 'Aquesta és la barra d\'energia del meu cervell. Quan s\'esgoti, aniré en mode Pony.', en: 'This is my brain\'s energy bar. When it runs out, I switch to Pony mode.' },
+    { sel: ['#aj', '#ajustes'], es: 'Aquí cambias mi voz, mi aspecto, tu cuenta, tu privacidad…', ca: 'Aquí canvies la meva veu, el meu aspecte, el teu compte, la privacitat…', en: 'Here you change my voice, my look, your account, your privacy…' },
+    { sel: ['#maui', '#face'], pose: 3, fin: 1, es: 'Y aquí estoy yo. Dime cómo puedo ayudarte.', ca: 'I aquí soc jo. Digues-me com et puc ajudar.', en: 'And here I am. Tell me how I can help you.' }
   ];
 
   var CSS = '' +
@@ -132,7 +130,7 @@
   function muestra() {
     var p = pasos[i];
     boc.classList.remove('ve');
-    txt.textContent = T(p.cara && p.el && p.el.id === 'face' ? p.cara : p);
+    txt.textContent = T(p);
     sig.textContent = p.fin ? T({ es: '¡A hablar!', ca: 'A parlar!', en: 'Let\'s talk!' }) : i === 0 ? T({ es: 'Vamos', ca: 'Som-hi', en: 'Let\'s go' }) : T({ es: 'Siguiente', ca: 'Següent', en: 'Next' });
     boc.querySelector('.saltar').style.visibility = p.fin ? 'hidden' : 'visible';
     puntos.innerHTML = ''; for (var k = 0; k < pasos.length; k++) { var b = document.createElement('b'); if (k === i) b.className = 'on'; puntos.appendChild(b); }
@@ -154,6 +152,7 @@
     if (raiz) return;
     op = op || {}; alSalir = op.alSalir || null;
     pasos = PASOS.filter(function (p) { if (!p.sel.length) return true; p.el = busca(p); return !!p.el; });
+    pasos.forEach(function (p, k) { p.fin = k === pasos.length - 1 ? 1 : 0; });
     i = 0; monta(); muestra();
   }
 
