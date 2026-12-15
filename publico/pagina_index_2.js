@@ -85,6 +85,7 @@ function puenteMaui(){
 window.MIA_CUERPO={apariencia:function(){return apariencia()},tiene:function(){return !!MAUI},
  haz:function(n,v){return MAUI?!!MAUI.accion(n,v):false},acciones:function(){return MAUI_C?MAUI_C.acciones():{}}};
 window.addEventListener('storage',function(e){if(e.key==='mia_apariencia')aplicaApariencia()});
+window.aplicaApariencia=aplicaApariencia;   // v146: la usa Ajustes (marco encima de la cara) al cerrarse
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')aplicaApariencia()});
 /* ---------- ondas de voz alrededor de la cara (sustituye al círculo de antes) ----------
    Solo cuando habla Mía: un aura sin bordes que late con su voz y ondas muy difuminadas que salen en cada sílaba fuerte.
@@ -1866,6 +1867,7 @@ function privPoner(local,sm,avisar){fetch('/privado',{method:'POST',body:JSON.st
  if(!avisar)return;if(d.local)say(L('Vale. Modo privado: contesto solo yo, aquí mismo, sin preguntar a ningún cerebro de fuera y sin subir nada a tu cuenta. Sé menos cosas, pero queda entre nosotros.','D\'acord. Mode privat: contesto només jo, aquí mateix, sense preguntar a cap cervell de fora i sense pujar res al teu compte. Sé menys coses, però queda entre nosaltres.','Okay. Private mode: only I answer, right here, without asking any outside brain or saving anything to your account. I know less, but it stays between us.')+(d.piper||window.MIA_WEB?'':' Ojo: no tengo voz local instalada, así que te contestaré solo por escrito.'),'contenta',followUp,LG());
  else say(L('Vuelvo a usar mis cerebros.','Torno a fer servir els meus cervells.','I\'m using my brains again.'),'contenta',followUp,LG())}).catch(function(){diag('No he podido cambiar el modo privado',1)})}
 function privMirar(){fetch('/privado').then(function(r){return r.json()}).then(privAplicar).catch(function(){})}
+window.privMirar=privMirar;   // v146: al cerrar Ajustes (marco encima de la cara) se aplica el modo privado sin recargar
 function escucharLocal(){if(ESC_L||!active)return;ESC_L=true;var n0=null,t0=Date.now();
  if(!LOCAL){ESC_L=false;diag('🤫 El oído local no está listo todavía: escríbeme con ⌨',1);return}
  function poll(){if(!active||!awake||!PRIV.local){ESC_L=false;return}

@@ -42,6 +42,11 @@ var ACCESO = (function () {
   function botonGoogle(div, accion, texto, pag) {   // «pag»: página que abre el carné al volver ('' = la de entrar)
     return estado().then(function (e) {
       if (!e.google) return false;
+      var marco = false; try { marco = window.top !== window; } catch (x) { marco = true; }
+      if (marco) {   // v146: dentro del marco de Ajustes, Google no carga: este botón abre la página entera y allí sale el de Google
+        div.innerHTML = ''; var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Continuar con Google';
+        b.onclick = function () { window.top.location.href = location.pathname + location.hash; }; div.appendChild(b); return true;
+      }
       return iniciarGoogle(e.google).then(function () {
         div.innerHTML = '';
         google.accounts.id.renderButton(div, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill', text: texto || 'continue_with',

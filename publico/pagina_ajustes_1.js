@@ -18,6 +18,9 @@ function mostrar() {
 }
 function ir(h) { if (location.hash !== '#' + h) location.hash = h; else mostrar(); }
 window.addEventListener('hashchange', mostrar); mostrar();
+// v146: dentro del marco (abierto encima de la cara), «Volver a M.I.A.» cierra el marco en vez de cambiar de página
+var EN_MARCO = false; try { EN_MARCO = window.parent !== window && window.parent.location.origin === location.origin; } catch (e) {}
+$('volver').addEventListener('click', function (e) { if (EN_MARCO && $('volver').getAttribute('href') === './') { e.preventDefault(); parent.postMessage({ mia: 'cerrar-ajustes' }, location.origin); } });
 
 
 /* ---------- v95: voz e idioma (antes en la pantalla de Mía) ---------- */

@@ -127,10 +127,38 @@
     }
     return real(u, op);
   };
+  /* v146: Ajustes se abre ENCIMA de la cara (un marco a pantalla completa), sin salir de la página.
+     Antes se cambiaba de página y, al volver, el iPhone (y a veces Chrome) volvía a pedir el permiso del micrófono. */
+  var AJF = null, AJ_LS = '';
+  // lo que la cara solo lee al abrir: voz, pausa al hablar, perfil, modo Creador y cerebros conectados
+  function fotoLS() { var o = {}; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^mia_(voz_|pausa$|perfil$|creador$|con_)/.test(k)) o[k] = localStorage.getItem(k); } } catch (e) {} return JSON.stringify(o, Object.keys(o).sort()); }
+  function abrirAjustes(h) {
+    if (AJF) return;
+    AJ_LS = fotoLS();
+    AJF = document.createElement('iframe'); AJF.id = 'ajustesMarco'; AJF.title = 'Ajustes';
+    AJF.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#050305';
+    AJF.src = 'ajustes.html' + (h || '');
+    AJF.onload = function () {   // si dentro del marco se va a otra página (entrar, términos…), se abre en la ventana entera
+      try { var w = AJF.contentWindow.location; if (!/\/ajustes(\.html)?$/.test(w.pathname)) location.href = w.pathname + w.search + w.hash; } catch (e) {}
+    };
+    document.body.appendChild(AJF);
+  }
+  function cerrarAjustes() {
+    if (!AJF) return; AJF.remove(); AJF = null;
+    if (fotoLS() !== AJ_LS) { location.reload(); return; }   // cambió algo que la cara solo lee al abrir (voz, idioma…): se recarga
+    try { window.privMirar && privMirar(); } catch (e) {}   // modo privado: se aplica sin recargar
+    try { window.aplicaApariencia && aplicaApariencia(); } catch (e) {}
+  }
+  window.abrirAjustes = abrirAjustes;
+  window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.mia === 'cerrar-ajustes') cerrarAjustes(); });
+  document.addEventListener('click', function (e) {   // los botones «Ver Mía Plus» de las tarjetas también abren el marco
+    var a = e.target && e.target.closest && e.target.closest('a[href^="ajustes.html"]'); if (!a || AJF) return;
+    e.preventDefault(); abrirAjustes(a.getAttribute('href').slice('ajustes.html'.length));
+  }, true);
   window.addEventListener('load', function () {
     try { window.__mia && window.__mia.noServerVoice(); } catch (e) {}
     var aj = document.getElementById('aj');
-    if (aj) { aj.style.display = ''; aj.onclick = function () { location.href = 'ajustes.html'; }; }
+    if (aj) { aj.style.display = ''; aj.onclick = function () { abrirAjustes(''); }; }
     // v95: la voz y el idioma se eligen en Ajustes ▸ Personalización
     var ver = document.getElementById('ver'); if (ver) ver.title = 'M.I.A.: tu memoria está en tu cuenta y en este aparato';
     setTimeout(function () {
