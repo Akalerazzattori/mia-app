@@ -56,6 +56,34 @@ var CONECTORES = (function () {
   }
   function sinCiudad(c) { return { r: L(c, 'Dime primero tu ciudad: «mi ciudad es…».', 'Digues-me primer la teva ciutat: «la meva ciutat és…».', 'Tell me your city first: «my city is…».'), e: 'curiosa' }; }
 
+  /* ---------- v153: números romanos y Wikcionario (diccionario) ---------- */
+  var ROM = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  function aRomano(n) { var r = ''; ROM.forEach(function (p) { while (n >= p[0]) { r += p[1]; n -= p[0]; } }); return r; }
+  function aArabe(s) { s = String(s || '').toUpperCase(); var V = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 }, n = 0;
+    for (var i = 0; i < s.length; i++) { var a = V[s[i]], b = V[s[i + 1]] || 0; if (!a) return 0; n += a < b ? -a : a; }
+    return n > 0 && n < 4000 && aRomano(n) === s ? n : 0; }   // solo romanos bien escritos (así «mil» o «dic» no cuentan)
+  function wkEs(t) {   // la parte en castellano de una página del Wikcionario
+    var i = t.search(/==\s*\{\{lengua\|es\}\}\s*==/); if (i < 0) return '';
+    var r = t.slice(i + 5), j = r.search(/\n==\s*\{\{lengua\|/); return j < 0 ? r : r.slice(0, j);
+  }
+  function wkLimpio(s) {
+    s = s.replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>|<!--[\s\S]*?-->/g, '');
+    for (var k = 0; k < 4; k++) s = s.replace(/\{\{(?:plm|l\+?\|es|l\|es)\|([^{}|]+)[^{}]*\}\}/g, '$1').replace(/\{\{[^{}]*\}\}/g, '');
+    return s.replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, '$1').replace(/'{2,}/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').replace(/\s+([.,;:])/g, '$1').trim();
+  }
+  function wkDefs(es) {
+    var out = []; es.split('\n').forEach(function (l) {
+      var m = l.match(/^;\s*\d+[^:]*:\s*(.+)$/); if (!m) return; var d = wkLimpio(m[1]); if (d.length > 3) out.push(d.replace(/[.\s]*$/, '.'));
+    }); return out;
+  }
+  function wkLista(es, nom) {   // {{sinónimo|a|b}}, {{sinónimos|a|b}} y la forma antigua «* Sinónimos: [[a]], [[b]]»
+    var out = [], re = new RegExp('\\{\\{' + nom + '\\|([^{}]+)\\}\\}', 'gi'), m;
+    while ((m = re.exec(es))) m[1].split('|').forEach(function (a) { a = wkLimpio(a); if (a && a.indexOf('=') < 0 && out.indexOf(a) < 0) out.push(a); });
+    var re2 = new RegExp('^[*:;]+\\s*\\[?\\[?' + nom + '\\]?\\]?\\s*:?(.+)$', 'gim');
+    while ((m = re2.exec(es))) wkLimpio(m[1]).split(/[,;]/).forEach(function (a) { a = a.trim(); if (a && a.length < 30 && out.indexOf(a) < 0) out.push(a); });
+    return out;
+  }
+
   /* ---------- botón temporal (para lo que necesita un toque, como dar permiso a Google) ---------- */
   function boton(texto, fn) {
     var v = document.getElementById('mia-conector-boton'); if (v) v.remove();
@@ -398,6 +426,65 @@ var CONECTORES = (function () {
         });
       } },
 
+    /* v153: conectores nuevos (herramientas públicas, ronda 2) */
+    { id: 'edad', icono: '🎂', nombre: 'Edades', que: '«¿Cuántos años tengo si nací en 1991?», «¿en qué año nació alguien de 40 años?»', salen: 'Nada: se calcula en tu aparato.', red: false, defecto: true,
+      mira: function (t) {
+        var m = t.match(/\bnac(?:i|io|iste|imos|ieron|ido)\s+(?:el\s+(\d{1,2})\s+de\s+(\w+)\s+de(?:l)?\s+|en(?:\s+el)?(?:\s+ano)?\s+)(\d{4})\b/);
+        if (m && /\bcuantos anos\b|\bque edad\b/.test(t)) {
+          var y = parseInt(m[3], 10), mes = m[2] ? MESES[m[2]] : 0, d = m[1] ? parseInt(m[1], 10) : 0, otros = (t.match(/\b\d{4}\b/g) || []).map(Number).filter(function (z) { return z !== y; }), en = /\b(cumplo|cumplire|cumplira|cumple|tendre|tendra)\b/.test(t) && otros.length ? [0, otros[0]] : null;
+          if (y < 1880 || y > new Date().getFullYear()) return null;
+          return { tipo: 'edad', y: y, mes: mes || 0, d: mes ? d : 0, en: en && parseInt(en[1], 10) !== y ? parseInt(en[1], 10) : 0 };
+        }
+        m = t.match(/\b(?:en )?que ano (?:naci|nacio|naciste|nacimos)\b.*?\b(?:tengo|tiene|tienes|tenemos|cumplo|cumple|cumples)\s+(\d{1,3})\s+anos\b/) || t.match(/\b(?:si )?(?:tengo|tiene|tienes)\s+(\d{1,3})\s+anos,?\s+(?:en )?que ano (?:naci|nacio|naciste)\b/);
+        if (m && parseInt(m[1], 10) < 125) return { tipo: 'ano', n: parseInt(m[1], 10) };
+        return null;
+      },
+      hace: function (x, c) {
+        var h = new Date(), Y = h.getFullYear();
+        if (x.tipo === 'ano') return Promise.resolve({ r: 'Si tienes ' + x.n + ' años, naciste en ' + (Y - x.n) + ' o, si aún no has cumplido este año, en ' + (Y - x.n - 1) + '.', e: 'hablando', src: '🎂 edades, en tu aparato' });
+        if (x.en) return Promise.resolve({ r: 'En ' + x.en + ' cumplirás ' + (x.en - x.y) + ' años.', e: 'hablando', src: '🎂 edades, en tu aparato' });
+        var n = Y - x.y, r;
+        if (x.mes) { var ya = h.getMonth() + 1 > x.mes || (h.getMonth() + 1 === x.mes && h.getDate() >= x.d); if (!ya) n--;
+          r = 'Tienes ' + n + ' años' + (h.getMonth() + 1 === x.mes && h.getDate() === x.d ? '. ¡Y hoy es tu cumpleaños! 🎂' : '.'); }
+        else r = 'Este año cumples ' + n + ': si ya ha sido tu cumpleaños, tienes ' + n + ' años; si no, ' + (n - 1) + '.';
+        return Promise.resolve({ r: r, e: 'hablando', src: '🎂 edades, en tu aparato' });
+      } },
+    { id: 'romanos', icono: '🏛️', nombre: 'Números romanos', que: '«¿Cómo se escribe 1991 en números romanos?», «¿qué número es MCMXCI?»', salen: 'Nada: se calcula en tu aparato.', red: false, defecto: true,
+      mira: function (t) {
+        var m = t.match(/\b(\d{1,4})\b.*\b(?:en )?(?:numeros? )?romanos?\b/);
+        if (m && /romano/.test(t) && +m[1] > 0 && +m[1] < 4000) return { a: 'r', n: +m[1] };
+        m = t.match(/\b(?:que numero es|cuanto es|que significa|como se lee|traduce)\s+(?:el\s+)?([mdclxvi]{2,15})\b(?:\s+en (?:numeros? )?(?:romanos?|arabes?|normales?))?\s*$/) || t.match(/\b([mdclxvi]{2,15}) en numeros? (?:arabes|normales)\b/);
+        if (m && aArabe(m[1])) return { a: 'n', s: m[1].toUpperCase(), n: aArabe(m[1]) };
+        return null;
+      },
+      hace: function (x) {
+        return Promise.resolve({ r: x.a === 'r' ? x.n + ' en números romanos es ' + aRomano(x.n) + '.' : x.s + ' es el ' + x.n + '.', e: 'hablando', src: '🏛️ números romanos, en tu aparato' });
+      } },
+    { id: 'diccionario', icono: '📖', nombre: 'Diccionario', que: '«¿Qué significa efímero?», «sinónimos de feliz», «lo contrario de alegre» (Wikcionario).', salen: 'La palabra que preguntas, al Wikcionario (de la familia de Wikipedia).', red: true, defecto: true,
+      mira: function (t, raw) {
+        var m = t.match(/^(?:(?:y |pues |oye )?(?:que (?:significa|quiere decir)|significado de|definicion de|define|que es eso de)\s+(?:la palabra\s+)?)([a-zñ]{3,24})$/), q = 'def';
+        if (!m) { m = t.match(/^(?:(?:dime|dame|me dices|sabes)\s+)?(?:un |algun |unos |algunos |otro |otra )?(sinonimos?|antonimos?|lo contrario|otra palabra|otra forma de decir)\s+(?:de|para)\s+([a-zñ]{3,24})$/); if (m) { q = /antonimo|contrario/.test(m[1]) ? 'ant' : 'sin'; m = [m[0], m[2]]; } }
+        if (!m || /^(mia|maui|pony)$/.test(m[1])) return null;
+        return { w: original(raw, m[1]).toLowerCase(), q: q };
+      },
+      hace: function (x) {
+        var A = 'https://es.wiktionary.org/w/api.php?format=json&formatversion=2&origin=*&';
+        function leer(w) { return traer(A + 'action=parse&prop=wikitext&redirects=1&page=' + encodeURIComponent(w), 8000).then(function (d) { return d && d.parse && d.parse.wikitext ? { w: d.parse.title || w, t: d.parse.wikitext } : null; }, function (e) { if (e && e.http) return null; throw e; }); }
+        return leer(x.w).then(function (p) {
+          if (p && wkEs(p.t)) return p;
+          return traer(A + 'action=opensearch&limit=1&search=' + encodeURIComponent(x.w), 8000).then(function (s) { var w = s && s[1] && s[1][0]; return w && w !== x.w ? leer(w) : null; });
+        }).then(function (p) {
+          var es = p && wkEs(p.t), W = p ? p.w : x.w;
+          if (!es) return { r: 'No encuentro «' + x.w + '» en el diccionario. ¿Seguro que se escribe así?', e: 'curiosa', src: '📖 Wikcionario' };
+          if (x.q === 'def') {
+            var D = wkDefs(es); if (!D.length) return { r: 'Sé que «' + W + '» existe, pero no tengo su definición a mano.', e: 'curiosa', src: '📖 Wikcionario' };
+            return { r: '«' + cap(W) + '»: ' + D[0] + (D[1] ? ' También: ' + D[1].charAt(0).toLowerCase() + D[1].slice(1) : ''), e: 'hablando', src: '📖 Wikcionario' };
+          }
+          var S = wkLista(es, x.q === 'ant' ? 'ant[oó]nimos?' : 'sin[oó]nimos?').filter(function (s) { return plano(s) !== plano(W); }).slice(0, 5);
+          if (!S.length) return { r: 'No tengo ' + (x.q === 'ant' ? 'contrarios' : 'sinónimos') + ' de «' + W + '» a mano.', e: 'curiosa', src: '📖 Wikcionario' };
+          return { r: (x.q === 'ant' ? 'Lo contrario de «' + W + '»: ' : 'Otras formas de decir «' + W + '»: ') + S.join(', ') + '.', e: 'hablando', src: '📖 Wikcionario' };
+        });
+      } },
     { id: 'calendario', icono: '📆', nombre: 'Google Calendar', que: '«¿Qué tengo hoy?», «¿tengo algo mañana?», «mi agenda de esta semana». Solo lee, nunca cambia nada.', salen: 'Nada: tu aparato lee tu calendario directamente de Google con tu permiso (dura 1 hora y se renueva con un toque).', red: true, defecto: false, google: 'https://www.googleapis.com/auth/calendar.events.readonly',
       mira: function (t) {
         if (!/\b(que tengo|tengo algo|tengo alguna (?:cita|reunion)|mi agenda|mis citas|mis reuniones|mi calendario|proxima cita|siguiente cita|que tinc|tinc alguna cosa|la meva agenda|el meu calendari|my agenda|my calendar|what do i have|do i have anything|my meetings|next meeting)\b/.test(t)) return null;

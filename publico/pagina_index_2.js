@@ -1653,7 +1653,7 @@ function otraForma(raw){var r=String(raw||''),n=norm(r).replace(/[¿?¡!.,]/g,' 
  if((m=n.match(/^(?:no me dejes olvidar|que no se me olvide|no se me puede olvidar|apuntame que|apuntame|apunta que|acuerdame de|acuerdame que|avisame para) (.{3,})$/)))return 'recuérdame '+m[1];
  var mins=null;if(/\b(?:cuenta|temporizador|cronometro|avisame|me avisas|avisas|aviso)\b/.test(n)){if(/\bun cuarto de hora\b/.test(n))mins=15;else if(/\bmedia hora\b/.test(n))mins=30;else if(/\bhora y media\b/.test(n))mins=90;else if(/\buna hora\b/.test(n))mins=60;else if((m=n.match(/\b(\d{1,3}) (?:minutos?|min)\b/)))mins=+m[1];else if((m=n.match(/\b(un|dos|tres|cuatro|cinco|diez|quince|veinte|treinta) minutos?\b/)))mins={un:1,dos:2,tres:3,cuatro:4,cinco:5,diez:10,quince:15,veinte:20,treinta:30}[m[1]]}
  if(mins&&!/\b(?:a las|manana|recuerdame)\b/.test(n))return 'pon un temporizador de '+mins+' minutos';
- var n2=sencilla(n);if(/^recuerdame \S/.test(n2))return n2.replace(/^recuerdame/,'recuérdame');
+ var n2=sencilla(n);if(/^recuerdame \S/.test(n2))return n2===n&&/^\s*recu[eé]rdame\s/i.test(r)?r:n2.replace(/^recuerdame/,'recuérdame');   // v153: si no cambia nada, se queda la frase original (con tildes: «mamá», no «mama»)
  if((m=n2.match(/^(?:me apetece|quiero|me gustaria|me encantaria) (?:escuchar|oir|poner) (?:algo de |musica de |a |la cancion |canciones de )?(.{2,40}?)(?: mientras .*| ahora| un rato)?$/)))return 'pon '+(/^musica$/.test(m[1])?'música':m[1]);
 if((m=n2.match(/^(?:ponme|pon|ponerme|me pones|recuerdame|ponme) (?:un )?(?:recordatorio|aviso|alarma) (?:para|de|que) (.{3,})$/)))return 'recuérdame '+m[1];
  if((m=n2.match(/^(?:se me ha olvidado|se me olvido|tengo que|no me puedo olvidar de|me tengo que acordar de) (.{3,60}?) (?:me lo apuntas|apuntamelo|apuntalo|me lo recuerdas|recuerdamelo)$/)))return 'recuérdame '+m[1];
@@ -1722,6 +1722,7 @@ function reply(raw,reint){
  var cf=cuidaFrase(t);if(cf){traza(raw,'cuidado-rato');info('🐴 Mini Pony · te cuido, sin gastar nada');setEmo(cf.e);setTimeout(function(){say(cf.r,cf.e,followUp)},300);return}   // v151
  // v137: «enséñame cómo funciona la app» → el mini tutorial con Maui (src/web/tutorial.js)
  if(window.TUTO&&/^(?:(?:mia )?(?:ensename|explicame|muestrame|dime) (?:como (?:funciona|va|se usa|funcionas)|que hace cada boton|para que sirve cada boton)(?: la app| esto| la aplicacion| mia| esta app)?|(?:pon|ponme|ver|quiero ver|repite|repiteme|hazme|ensename|empieza)(?: otra vez| de nuevo)? (?:el )?tutorial(?: otra vez| de nuevo)?|tutorial)$/.test(t)){traza(raw,'tutorial');setEmo('contenta');say(L('¡Claro! Mira, te lo enseño.','Clar! Mira, te l\'ensenyo.','Sure! Let me show you.'),'contenta');setTimeout(function(){TUTO.empezar()},900);return}
+ if(window.REC_PEND&&Date.now()-REC_PEND.ts<300000&&t.split(' ').length<=7&&cuando(limpia(raw))){var hp=herramienta(raw);if(hp){traza(raw,'recordatorio-cuando');setEmo('pensando');hp.then(function(x){usarHerr(raw,x)});return}}   // v153: «¿cuándo te aviso?» → «el viernes por la mañana» va al recordatorio, no a «qué momento del día es»
  var cu=cuerpo(t);if(!cu)window.CUERPO_ULT=null;if(cu){marcaTema(t);traza(raw,'cuerpo');info('🐴 Mini Pony · mi cuerpo, sin gastar nada');setEmo(cu.e);setTimeout(function(){cuerpoHaz(cu);say(cu.r,cu.e,cu.hold?function(){setTimeout(followUp,cu.hold)}:followUp)},150);return}
  var rf=refran(t);if(rf){marcaTema(t);traza(raw,'refran');info('🐴 Mini Pony · refranero, sin gastar nada');setEmo(rf.e||'contenta');setTimeout(function(){say(rf.r,rf.e||'contenta',followUp)},250);return}
  var xp=expresion1(t);if(xp){marcaTema(t);traza(raw,'expresion');info('🐴 Mini Pony · expresiones, sin gastar nada');setEmo(xp.e);setTimeout(function(){say(xp.r,xp.e,followUp)},250);return}   // v150: «¿qué significa echar leña al fuego?», «¿cómo hace el gato?»
@@ -1801,6 +1802,10 @@ function fetchT(u,ms,op){var c=new AbortController(),t=setTimeout(function(){c.a
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function hhmm(d){return d.getHours()+':'+('0'+d.getMinutes()).slice(-2)}
+function diaTxt(d){var h=new Date(),m=new Date(h.getTime()+86400000),p=new Date(h.getTime()+172800000);   // v153: «mañana», «pasado mañana», «el viernes 18», «el lunes 4 de enero» (Intl del navegador)
+ if(d.toDateString()===h.toDateString())return '';if(d.toDateString()===m.toDateString())return 'mañana ';if(d.toDateString()===p.toDateString())return 'pasado mañana ';
+ var o=d-h<6*86400000?{weekday:'long',day:'numeric'}:{weekday:'long',day:'numeric',month:'long'};
+ try{return 'el '+new Intl.DateTimeFormat('es-ES',o).format(d).replace(',','')+' '}catch(e){return 'el '+d.getDate()+' '}}
 function aMi(t){return t.replace(/\bmis\b/gi,'tus').replace(/\bmi\b/gi,'tu').replace(/\bme\b/gi,'te').replace(/\bconmigo\b/gi,'contigo')}
 // --- el tiempo (Open-Meteo: gratis, sin clave; solo se envía el nombre de la ciudad) ---
 var TIEMPO_RE=/\b((?:necesito|hace falta|llevo|cojo|me llevo) (?:llevar |coger )?(?:el |un )?(?:paraguas|abrigo|chaqueta)|(dime|dame|mira|mirame|consulta|ponme|quiero saber) el tiempo|el tiempo (hoy|manana|ahora|por favor|que hace|que hara)|tiempo por favor|como (va|esta|estara) el tiempo|que tiempo (hace|hara|va a hacer|tenemos|hay)|como (esta|estara) el tiempo|el tiempo (de |para |en )|tiempo (hace|hara) (hoy|manana|en)|(va|vaya) a (llover|nevar|hacer (frio|calor|sol|bueno|malo))|llovera|nevara|hara (frio|calor|sol|bueno|buen tiempo|mal tiempo)|cuantos grados|que temperatura|a cuantos grados|pronostico|prevision (del tiempo|para)|quin temps (fa|fara)|el temps (a|de|per) |ploura|quants graus|what'?s the weather|weather (in|for|today|tomorrow|like)|will it rain|how (hot|cold) is it|temperature in|forecast)\b/;
@@ -1849,9 +1854,14 @@ function cuando(t){var ahora=new Date(),m,ms;
  else if((m=t.match(/\b(?:en|dentro de|de) (?:una |la )?hora y media\b/)))ms=5400000;
  if(ms)return {t:Date.now()+ms,quita:m[0]};
  m=t.match(new RegExp('\\b(manana |pasado manana )?(?:a las|a la) '+NUMRE+'(?:(?::| y | )(\\d{1,2}))?( y media| y cuarto| menos cuarto)?(?: (?:de la|por la) (manana|tarde|noche))?( manana)?\\b'));
- if(!m)return null;var h=num(m[2]),mi=m[3]?parseInt(m[3],10):0;if(h===undefined||h>23||mi>59)return null;
+ var D=window.FECHAS&&!(m&&(m[1]||m[6]))?FECHAS.dia(t,ahora):null,qd='';   // v153: «el viernes», «el 20 de diciembre», «el próximo martes», «dentro de 3 días» (chrono-node, en el aparato)
+ if(D){var qm=t.match(new RegExp('(?:(?:para|hasta) )?(?:el |este |del )?'+D.texto.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));qd=qm?qm[0]:D.texto}
+ if(!m&&!D)return null;
+ if(D&&!m){var fr=(t.match(/\b(?:por|de) la (manana|tarde|noche)\b|\bal mediodia\b/)||[])[1],hd=fr==='tarde'?17:fr==='noche'?21:/mediodia/.test(t)?13:9;var dd=new Date(D.y,D.m,D.d,D.hora!==null?Math.floor(D.hora/60):hd,D.hora!==null?D.hora%60:0,0,0);if(dd<=ahora)return null;return {t:dd.getTime(),quita:qd,quita2:(t.match(/ ?\b(?:por|de) la (?:manana|tarde|noche)\b| ?\bal mediodia\b/)||[''])[0]||null,dia:1}}   // sin hora: a las 9 (mañana), 13 (mediodía), 17 (tarde) o 21 (noche) de ese día
+ var h=num(m[2]),mi=m[3]?parseInt(m[3],10):0;if(h===undefined||h>23||mi>59)return null;
  if(m[4]===' y media')mi=30;else if(m[4]===' y cuarto')mi=15;else if(m[4]===' menos cuarto'){h=h-1;mi=45}
  if((m[5]==='tarde'||m[5]==='noche')&&h<12)h+=12;
+ if(D){var d2=new Date(D.y,D.m,D.d,h,mi,0,0);if(d2<=ahora)return null;return {t:d2.getTime(),quita:m[0],quita2:qd}}
  var d=new Date(ahora);d.setHours(h,mi,0,0);var dia=(m[1]||'')+(m[6]||'');
  if(/pasado/.test(dia))d.setDate(d.getDate()+2);else if(/manana/.test(dia))d.setDate(d.getDate()+1);
  else if(d<=ahora){if(!m[5]&&h<12&&h+12>ahora.getHours()){d.setHours(h+12)}else d.setDate(d.getDate()+1)}
@@ -1861,14 +1871,14 @@ function recordatorio(raw){var t=limpia(raw),R=lsGet('mia_recs',[]);
  if(/\b(borra|quita|cancela|anula|elimina) (los |el |la |las |todos los |todas las |mis )?(recordatorios?|alarmas?|temporizador(es)?|avisos?)\b/.test(t)){lsSet('mia_recs',[]);return {r:R.length?'Hecho: he borrado '+(R.length===1?'el recordatorio':'los '+R.length+' recordatorios')+'.':'No tenías ningún recordatorio.',e:'contenta'}}
  if(/\b(que|cuales|cuantos) (recordatorios|alarmas|avisos)\b|\bmis (recordatorios|alarmas)\b|\btengo (algun|algo|alguna) (recordatorio|pendiente|alarma)\b/.test(t)){
   if(!R.length)return {r:'No tienes ningún recordatorio puesto.',e:'hablando'};
-  return {r:'Tienes '+R.length+': '+R.map(function(x){var d=new Date(x.t);return (d.toDateString()===new Date().toDateString()?'a las ':'el '+d.getDate()+' a las ')+hhmm(d)+', '+x.txt}).join('; ')+'.',e:'hablando'}}
+  return {r:'Tienes '+R.length+': '+R.map(function(x){var d=new Date(x.t);return diaTxt(d)+'a las '+hhmm(d)+', '+x.txt}).join('; ')+'.',e:'hablando'}}
  var m=t.match(REC_RE);if(!m)return null;var c=cuando(m[1]);
  if(!c){var tx=m[1].replace(/^\s*(que|de|para|a)\s+/,'').trim();if(tx.length<3||/^(?:un|una) (?:alarma|temporizador)/.test(t))return null;window.REC_PEND={txt:tx,ts:Date.now()};return {r:'¿Cuándo te aviso para «'+corta(aMi(tx),60)+'»? Dime, por ejemplo, «a las 6» o «en una hora».',e:'curiosa',src:'⏰ recordatorio, en este aparato'}}   // v116: sin hora, se pregunta
- var txt=m[1].replace(c.quita,' ').replace(/^\s*(que|de|para|a)\s+/,'').replace(/\s+(que|de|para)\s*$/,'').replace(/\s+/g,' ').trim();
+ var txt=m[1].replace(c.quita,' ').replace(c.quita2||'\u0000',' ').replace(/^\s*(que|de|para|a)\s+/,'').replace(/\s+(que|de|para)\s*$/,'').replace(/\s+/g,' ').trim();
  var orig=(raw||'').trim(),i=norm(orig).indexOf(txt);if(txt&&i>=0)txt=orig.substr(i,txt.length);
  var aviso=txt?aMi(txt):(/temporizador|alarma/.test(t)?'se acabó el tiempo':'me pediste que te avisara');
  R.push({t:c.t,txt:aviso,id:Date.now()});R.sort(function(a,b){return a.t-b.t});lsSet('mia_recs',R);
- var d=new Date(c.t),falta=c.t-Date.now(),cu=falta<3600000?'en '+Math.max(1,Math.round(falta/60000))+' minuto'+(Math.round(falta/60000)>1?'s':''):(d.toDateString()===new Date().toDateString()?'a las ':'mañana a las ')+hhmm(d);
+ var d=new Date(c.t),falta=c.t-Date.now(),cu=falta<3600000?'en '+Math.max(1,Math.round(falta/60000))+' minuto'+(Math.round(falta/60000)>1?'s':''):diaTxt(d)+'a las '+hhmm(d);
  if(falta<60000)cu='en '+Math.round(falta/1000)+' segundos';
  return {r:'Vale, te aviso '+cu+(txt?': '+aviso:'')+'.'+(REMOTO?' Si cierras la app, te aviso al volver a abrirla.':''),e:'contenta',src:'⏰ recordatorio, en este aparato'}}
 function mirarRecs(){var R=lsGet('mia_recs',[]),ahora=Date.now(),toca=R.filter(function(x){return x.t<=ahora});if(!toca.length||speaking)return;
@@ -2017,7 +2027,7 @@ var INTENC=[
  {id:'susto',re:/^(?:bu+|uh+|buh|que susto|vaya susto|que miedo|susto)$/,ej:['bu']},
  {id:'sorpresa',re:/\b(sorprendeme|cuentame algo|dime algo curioso|un dato curioso|algo interesante|una curiosidad|curiosidad|dato interesante|aburro|me aburro|estoy aburrido)\b/,ej:['cuentame algo','sorprendeme']},
  {id:'repite',re:/\b(repite|repitelo|que has dicho|no te he (oido|entendido)|como dices|perdona que)\b|^(?:(?:dilo|dimelo|di|eso|venga|a ver|perdon|perdona) )?otra vez$/,ej:['repite','que has dicho']},
- {id:'calculo',re:/\b(cuanto (es|son|da)|calcula|suma|resta|multiplica|divide)\b.*\d|\d+ (mas|menos|por|entre|dividido entre|x) \d+/,ej:[]},
+ {id:'calculo',re:/\b(cuanto (es|son|da)|calcula|suma|resta|multiplica|divide)\b.*\d|\d+ (mas|menos|por|entre|dividido entre|x) \d+|\d+ elevado a \d+|^\d+ al (cuadrado|cubo)$/,ej:[]},
  {id:'saludo',re:/^(hola|buenas|buenos dias|buenas tardes|buen dia|hey|ey|hello|ola|holi|holaa+|que pasa|que hay|saludos)\b|\b(hola|buenos dias|buenas tardes)\b/,ej:['hola','buenos dias','buenas']}
 ];
 // lo mismo en catalán y en inglés (el texto llega sin tildes ni mayúsculas)
@@ -2047,7 +2057,23 @@ function entender(raw){ // → {id, t (texto limpio), q (es pregunta)}
  for(var i=0;i<INTENC.length;i++){var X=INTENC_X[INTENC[i].id];if(INTENC[i].re.test(t)||INTENC[i].re.test(t0)||(X&&X.test(t0)))return {id:INTENC[i].id,t:t,t0:t0,q:q}}
  var mejor=null,pm=0;INTENC.forEach(function(it){it.ej.forEach(function(e){var p=pareci(t,e);if(p>pm){pm=p;mejor=it.id}})});
  return pm>=0.62&&t.length<60?{id:mejor,t:t,t0:t0,q:q,fuzzy:pm}:{id:null,t:t,t0:t0,q:q}}
-function calcular(t){var s=t.replace(/dividido entre|dividit per|divided by|entre/g,'/').replace(/\bpor\b|\bper\b|\btimes\b|\bx\b/g,'*').replace(/\bmas\b|\bmes\b|\bplus\b/g,'+').replace(/\bmenos\b|\bmenys\b|\bminus\b/g,'-'),m=s.match(/(\d+(?:[.,]\d+)?)\s*([-+*\/])\s*(\d+(?:[.,]\d+)?)/);if(!m)return null;
+function cuentaLarga(raw){   // v153: cuentas de verdad desde la frase original: decimales con coma, paréntesis, varias operaciones y potencias. Sin eval.
+ var s=norm(String(raw||'')).replace(/(\d)\.(\d{3})(?!\d)/g,'$1$2').replace(/(\d),(\d)/g,'$1.$2')
+  .replace(/\b(?:dividido|partido) (?:entre|por)\b|\bentre\b/g,' / ').replace(/\bmultiplicado por\b|\bpor\b|(\d)\s*x\s*(?=\d|\()/g,function(m,a){return (a||'')+' * '})
+  .replace(/\bmas\b/g,' + ').replace(/\bmenos\b/g,' - ').replace(/\belevado a\b|\ba la potencia de\b/g,' ^ ').replace(/\bal cuadrado\b/g,' ^ 2').replace(/\bal cubo\b/g,' ^ 3').replace(/[×·]/g,' * ').replace(/÷/g,' / ');
+ var m=s.match(/[-(\d][\d.\s+\-*\/^()]*[\d)]/g);if(!m)return null;m=m.sort(function(a,b){return b.length-a.length})[0].trim();
+ if(!/\d\s*\)?\s*[-+*\/^]\s*\(?\s*-?\d/.test(m))return null;
+ var tk=m.match(/\d+(?:\.\d+)?|[-+*\/^()]/g),i=0;if(!tk||tk.join('').length<m.replace(/\s/g,'').length)return null;
+ function pri(){var x=tk[i];if(x==='('){i++;var v=suma();if(tk[i]!==')')throw 0;i++;return v}if(x==='-'){i++;return -pot()}if(/^\d/.test(x||'')){i++;return parseFloat(x)}throw 0}
+ function pot(){var b=pri();if(tk[i]==='^'){i++;var e=pot();if(Math.abs(e)>100)throw 0;return Math.pow(b,e)}return b}
+ function mul(){var v=pot();while(tk[i]==='*'||tk[i]==='/'){var o=tk[i++],w=pot();if(o==='/'&&w===0)throw 'cero';v=o==='*'?v*w:v/w}return v}
+ function suma(){var v=mul();while(tk[i]==='+'||tk[i]==='-'){var o=tk[i++],w=mul();v=o==='+'?v+w:v-w}return v}
+ var r;try{r=suma();if(i<tk.length)return null}catch(e){if(e==='cero')return {cero:1};return null}
+ if(!isFinite(r))return null;
+ var w={'+':'más','-':'menos','*':'por','/':'entre','^':'elevado a'},dice=tk.map(function(x){return w[x]||(/^\d/.test(x)?x.replace('.',','):x)}).join(' ').replace(/\( /g,'(').replace(/ \)/g,')');
+ var res=Math.abs(r)>=1e15?r.toExponential(3):(Math.round(r*100)/100).toLocaleString('es-ES',{maximumFractionDigits:2});
+ return {r:dice+' son '+res+'.'}}
+function calcular(t,raw){if(raw&&LG()==='es'){var c=cuentaLarga(raw);if(c)return c.cero?'Entre cero no se puede dividir, ni siquiera yo.':c.r}var s=t.replace(/dividido entre|dividit per|divided by|entre/g,'/').replace(/\bpor\b|\bper\b|\btimes\b|\bx\b/g,'*').replace(/\bmas\b|\bmes\b|\bplus\b/g,'+').replace(/\bmenos\b|\bmenys\b|\bminus\b/g,'-'),m=s.match(/(\d+(?:[.,]\d+)?)\s*([-+*\/])\s*(\d+(?:[.,]\d+)?)/);if(!m)return null;
  var a=parseFloat(m[1].replace(',','.')),b=parseFloat(m[3].replace(',','.')),r=m[2]==='+'?a+b:m[2]==='-'?a-b:m[2]==='*'?a*b:b?a/b:null;if(r===null)return L('Entre cero no se puede dividir, ni siquiera yo.','Entre zero no es pot dividir, ni tan sols jo.','You can\'t divide by zero, not even me.');
  var pal={es:{'+':'más','-':'menos','*':'por','/':'entre'},ca:{'+':'més','-':'menys','*':'per','/':'entre'},en:{'+':'plus','-':'minus','*':'times','/':'divided by'}}[LG()],res=(Math.round(r*100)/100).toString();
  return m[1]+' '+pal[m[2]]+' '+m[3]+L(' son ',' fan ',' is ')+(LG()==='en'?res:res.replace('.',','))+'.'}
@@ -2089,7 +2115,7 @@ function pony(raw,tono){
   case 'susto':r=L('Ay. Me has asustado. Qué malo eres.','Ai. M\'has espantat. Que dolent que ets.','Oh! You scared me. That\'s mean.');e='asustada';break;
   case 'sorpresa':SORP_I=(SORP_I+1+h%2)%3;r=L(['¿Sabías que los pulpos tienen tres corazones? Pues ya lo sabes.','Las nutrias duermen de la mano para no separarse. Monísimas.','La miel no caduca nunca. Han encontrado miel de miles de años y se podía comer.'][SORP_I],['Sabies que els pops tenen tres cors? Doncs ara ja ho saps.','Les llúdrigues dormen agafades de la mà per no separar-se.','La mel no caduca mai: n\'han trobat de fa milers d\'anys i encara es podia menjar.'][SORP_I],['Did you know octopuses have three hearts? Well, now you do.','Sea otters hold hands while they sleep so they don\'t drift apart.','Honey never goes off. They\'ve found honey thousands of years old that was still edible.'][SORP_I]);e='sorprendida';break;
   case 'repite':r=ultimaContenido||ultimaFrase?(ultimaContenido||ultimaFrase):L('No he dicho nada todavía.','Encara no he dit res.','I haven\'t said anything yet.');break;
-  case 'calculo':r=calcular(t);break;
+  case 'calculo':r=calcular(t,raw);break;
   case 'saludo':var ss=/\bbuenas tardes\b/.test(t)?'t':/\bbuenos dias\b|\bbuen dia\b/.test(t)?'d':/\bbuenas noches\b/.test(t)?'n':'';
    if(ss)r=(ss==='t'?L('Buenas tardes','Bona tarda','Good afternoon'):ss==='d'?L('Buenos días','Bon dia','Good morning'):L('Buenas noches','Bona nit','Good evening'))+C()+'.'+((ss==='d'&&h>=14)?L(' Bueno, días, días… ya son las '+ht+' 😏',' Bé, ja són les '+ht+' 😏',' Well, it\'s '+ht+' already 😏'):L(' ¿Qué tal?',' Què tal?',' How are you?'));
    else r=(h<6?L('¿Despierto a estas horas? Hola','Despert a aquestes hores? Hola','Awake at this hour? Hi'):h<13?L('Buenos días','Bon dia','Good morning'):h<21?L('Buenas tardes','Bona tarda','Good afternoon'):L('Buenas noches','Bona nit','Good evening'))+C()+'.'+(tl.indexOf('apagado')>=0?L(' Te noto flojito. ¿Todo bien?',' Et noto fluixet. Tot bé?',' You sound a bit low. Everything okay?'):L(' ¿Qué tal?',' Què tal?',' How are you?'));e='contenta';pend('tu');break;
