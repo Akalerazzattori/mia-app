@@ -1805,6 +1805,7 @@ var CAIDO=0; // hasta cuándo creemos que el ordenador de casa no contesta (solo
 function fetchT(u,ms,op){var c=new AbortController(),t=setTimeout(function(){c.abort()},ms||8000);op=op||{};op.signal=c.signal;return fetch(u,op).then(function(r){clearTimeout(t);if(!r.ok)throw new Error('HTTP '+r.status);return r}).catch(function(e){clearTimeout(t);throw e})}
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function guardaRecs(R){lsSet('mia_recs',R);if(window.AVISOS)AVISOS.guardar(R)}   // v155: también para los avisos con la app cerrada (avisos.js)
 function hhmm(d){return d.getHours()+':'+('0'+d.getMinutes()).slice(-2)}
 function diaTxt(d){var h=new Date(),m=new Date(h.getTime()+86400000),p=new Date(h.getTime()+172800000);   // v153: «mañana», «pasado mañana», «el viernes 18», «el lunes 4 de enero» (Intl del navegador)
  if(d.toDateString()===h.toDateString())return '';if(d.toDateString()===m.toDateString())return 'mañana ';if(d.toDateString()===p.toDateString())return 'pasado mañana ';
@@ -1872,7 +1873,7 @@ function cuando(t){var ahora=new Date(),m,ms;
  return {t:d.getTime(),quita:m[0]}}
 function recordatorio(raw){var t=limpia(raw),R=lsGet('mia_recs',[]);
  if(window.REC_PEND&&Date.now()-REC_PEND.ts<300000&&t.split(' ').length<=7&&cuando(t)){var pd=REC_PEND;REC_PEND=null;t='recuerdame '+pd.txt+' '+t;raw=t}   // v116: «¿cuándo te aviso?» → «a las 6»
- if(/\b(borra|quita|cancela|anula|elimina) (los |el |la |las |todos los |todas las |mis )?(recordatorios?|alarmas?|temporizador(es)?|avisos?)\b/.test(t)){lsSet('mia_recs',[]);return {r:R.length?'Hecho: he borrado '+(R.length===1?'el recordatorio':'los '+R.length+' recordatorios')+'.':'No tenías ningún recordatorio.',e:'contenta'}}
+ if(/\b(borra|quita|cancela|anula|elimina) (los |el |la |las |todos los |todas las |mis )?(recordatorios?|alarmas?|temporizador(es)?|avisos?)\b/.test(t)){guardaRecs([]);return {r:R.length?'Hecho: he borrado '+(R.length===1?'el recordatorio':'los '+R.length+' recordatorios')+'.':'No tenías ningún recordatorio.',e:'contenta'}}
  if(/\b(que|cuales|cuantos) (recordatorios|alarmas|avisos)\b|\bmis (recordatorios|alarmas)\b|\btengo (algun|algo|alguna) (recordatorio|pendiente|alarma)\b/.test(t)){
   if(!R.length)return {r:'No tienes ningún recordatorio puesto.',e:'hablando'};
   return {r:'Tienes '+R.length+': '+R.map(function(x){var d=new Date(x.t);return diaTxt(d)+'a las '+hhmm(d)+', '+x.txt}).join('; ')+'.',e:'hablando'}}
@@ -1881,12 +1882,13 @@ function recordatorio(raw){var t=limpia(raw),R=lsGet('mia_recs',[]);
  var txt=m[1].replace(c.quita,' ').replace(c.quita2||'\u0000',' ').replace(/^\s*(que|de|para|a)\s+/,'').replace(/\s+(que|de|para)\s*$/,'').replace(/\s+/g,' ').trim();
  var orig=(raw||'').trim(),i=norm(orig).indexOf(txt);if(txt&&i>=0)txt=orig.substr(i,txt.length);
  var aviso=txt?aMi(txt):(/temporizador|alarma/.test(t)?'se acabó el tiempo':'me pediste que te avisara');
- R.push({t:c.t,txt:aviso,id:Date.now()});R.sort(function(a,b){return a.t-b.t});lsSet('mia_recs',R);
+ R.push({t:c.t,txt:aviso,id:Date.now()});R.sort(function(a,b){return a.t-b.t});guardaRecs(R);
  var d=new Date(c.t),falta=c.t-Date.now(),cu=falta<3600000?'en '+Math.max(1,Math.round(falta/60000))+' minuto'+(Math.round(falta/60000)>1?'s':''):diaTxt(d)+'a las '+hhmm(d);
  if(falta<60000)cu='en '+Math.round(falta/1000)+' segundos';
- return {r:'Vale, te aviso '+cu+(txt?': '+aviso:'')+'.'+(REMOTO?' Si cierras la app, te aviso al volver a abrirla.':''),e:'contenta',src:'⏰ recordatorio, en este aparato'}}
-function mirarRecs(){var R=lsGet('mia_recs',[]),ahora=Date.now(),toca=R.filter(function(x){return x.t<=ahora});if(!toca.length||speaking)return;
- lsSet('mia_recs',R.filter(function(x){return x.t>ahora}));
+ if(REMOTO&&window.AVISOS)AVISOS.trasRecordatorio();   // v155: «¿te aviso aunque cierres la app?» (solo si se puede y no lo ha rechazado)
+ return {r:'Vale, te aviso '+cu+(txt?': '+aviso:'')+'.'+(REMOTO?(window.AVISOS?AVISOS.frase():' Si cierras la app, te aviso al volver a abrirla.'):''),e:'contenta',src:'⏰ recordatorio, en este aparato'}}
+function mirarRecs(){if(window.AVISOS_LEYENDO)return;var R=lsGet('mia_recs',[]),ahora=Date.now(),toca=R.filter(function(x){return x.t<=ahora});if(!toca.length||speaking)return;
+ guardaRecs(R.filter(function(x){return x.t>ahora}));
  var tarde=toca.filter(function(x){return ahora-x.t>120000}),txt=toca.map(function(x){return x.txt}).join('. Y también: ');
  sfx('sorprendida');info('⏰ Recordatorio');
  say((tarde.length?'Se me pasó avisarte a las '+hhmm(new Date(tarde[0].t))+': ':'¡Ey! Recordatorio: ')+txt+'.','sorprendida',function(){if(active&&awake)followUp()},'es')}

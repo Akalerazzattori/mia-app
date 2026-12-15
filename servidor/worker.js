@@ -47,6 +47,10 @@ const ESQUEMA = [
   `CREATE INDEX IF NOT EXISTS descargas_voz_uid ON descargas_voz(uid, id, t)`,
   `CREATE TABLE IF NOT EXISTS voz_acceso(id TEXT NOT NULL, email TEXT NOT NULL, PRIMARY KEY(id, email))`,
   // v106: denuncias de respuestas de Mía (lo pide Google Play a las apps de IA). Se borran solas a los 180 días
+  `CREATE TABLE IF NOT EXISTS push_llaves(k TEXT PRIMARY KEY, v TEXT)`,   // v155: llaves de los avisos (se crean solas)
+  `CREATE TABLE IF NOT EXISTS push_subs(id TEXT PRIMARY KEY, endpoint TEXT UNIQUE NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, t INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS push_avisos(sid TEXT NOT NULL, rid TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY(sid, rid))`,
+  `CREATE INDEX IF NOT EXISTS push_avisos_t ON push_avisos(t)`,
   `CREATE TABLE IF NOT EXISTS denuncias(id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, uid TEXT NOT NULL, motivo TEXT, nota TEXT, respuesta TEXT, pregunta TEXT, cerebro TEXT, estado TEXT DEFAULT 'nueva')`
 ];
 // columnas añadidas después (una base ya creada no las tiene): se añaden una vez; si ya existen, falla y se ignora
@@ -961,6 +965,109 @@ async function contarVisita(env, req) {
   return json({ ok: 1 });
 }
 
+/* ---------- v155: avisos con la app cerrada (Web Push estándar, gratis) ----------
+   - Solo si la persona lo permite en su aparato y solo para los recordatorios que ella le pidió a Mía. Nada de publicidad.
+   - Aquí NO llega el texto del recordatorio: solo la dirección de avisos del aparato (la da Apple, Google o Mozilla), la hora y un número.
+     El texto se queda en el aparato y lo pone allí el propio service worker al llegar el aviso.
+   - Las llaves VAPID (las que firman los avisos) se crean solas la primera vez y se guardan en D1 (push_llaves). No hace falta poner nada en Cloudflare.
+   - Cada minuto un Cron Trigger (gratis) mira qué avisos tocan y los manda (avisosPendientes). */
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com|wns2-[a-z0-9-]+\.notify\.windows\.com)$/;
+const PUSH_MAX = 50, PUSH_DIAS = 60;
+const b64uBytes = (s) => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4)), (c) => c.charCodeAt(0));
+const bytesB64u = (b) => { let s = ''; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const juntar = (...ps) => { const n = ps.reduce((a, p) => a + p.length, 0), o = new Uint8Array(n); let i = 0; for (const p of ps) { o.set(p, i); i += p.length; } return o; };
+const txt8 = (s) => new TextEncoder().encode(s);
+let LLAVES_PUSH = null;
+async function llavesPush(env) {
+  if (LLAVES_PUSH) return LLAVES_PUSH;
+  let f = await env.DB.prepare("SELECT v FROM push_llaves WHERE k = 'vapid'").first();
+  if (!f) {
+    const par = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const priv = await crypto.subtle.exportKey('jwk', par.privateKey), pub = bytesB64u(await crypto.subtle.exportKey('raw', par.publicKey));
+    await env.DB.prepare("INSERT OR IGNORE INTO push_llaves(k, v) VALUES('vapid', ?)").bind(JSON.stringify({ priv, pub })).run();
+    f = await env.DB.prepare("SELECT v FROM push_llaves WHERE k = 'vapid'").first();   // si dos lo crearon a la vez, gana el primero
+  }
+  const d = JSON.parse(f.v);
+  LLAVES_PUSH = { pub: d.pub, firma: await crypto.subtle.importKey('jwk', d.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']) };
+  return LLAVES_PUSH;
+}
+function direccionPush(env, ep) {
+  let u; try { u = new URL(String(ep || '')); } catch (e) { return null; }
+  if (env.PRUEBAS === '1' && u.protocol === 'http:' && u.hostname === '127.0.0.1') return u;   // pruebas locales: un «Apple» falso
+  return u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname) && String(ep).length < 1000 ? u : null;
+}
+// cifrado del contenido (RFC 8291, «aes128gcm») con WebCrypto
+async function hkdf(sal, ikm, info, n) {
+  const k = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: sal, info }, k, n * 8));
+}
+async function cifrarPush(sub, datos) {
+  const uaPub = b64uBytes(sub.p256dh), auth = b64uBytes(sub.auth);
+  const mio = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', mio.publicKey));
+  const suya = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const comun = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: suya }, mio.privateKey, 256));
+  const ikm = await hkdf(auth, comun, juntar(txt8('WebPush: info\0'), uaPub, asPub), 32);
+  const sal = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(sal, ikm, txt8('Content-Encoding: aes128gcm\0'), 16), nonce = await hkdf(sal, ikm, txt8('Content-Encoding: nonce\0'), 12);
+  const k = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const cif = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, k, juntar(txt8(datos), new Uint8Array([2]))));
+  return juntar(sal, new Uint8Array([0, 0, 16, 0]), new Uint8Array([asPub.length]), asPub, cif);
+}
+async function firmaVapid(env, aud) {
+  const ll = await llavesPush(env), cab = bytesB64u(txt8(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const dat = bytesB64u(txt8(JSON.stringify({ aud, exp: ahora() + 12 * 3600, sub: 'https://mia-lab.app' })));
+  const f = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, ll.firma, txt8(cab + '.' + dat));
+  return 'vapid t=' + cab + '.' + dat + '.' + bytesB64u(f) + ', k=' + ll.pub;
+}
+async function mandarPush(env, sub, datos, firmas) {
+  const u = direccionPush(env, sub.endpoint); if (!u) return 410;
+  if (!firmas[u.origin]) firmas[u.origin] = await firmaVapid(env, u.origin);
+  const r = await fetch(u.href, { method: 'POST', body: await cifrarPush(sub, datos),
+    headers: { Authorization: firmas[u.origin], 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '21600', Urgency: 'high' } });
+  return r.status;
+}
+async function pushApi(env, req, p) {
+  if (p === '/api/push/llave') return json({ llave: (await llavesPush(env)).pub });
+  const d = await leerJSON(req, 8000);
+  if (p === '/api/push/alta') {
+    const s = d.sub || {}, k = s.keys || {};
+    if (!direccionPush(env, s.endpoint) || !/^[A-Za-z0-9_-]{80,100}$/.test(String(k.p256dh || '')) || !/^[A-Za-z0-9_-]{16,30}$/.test(String(k.auth || ''))) return json({ error: 'dirección de avisos no válida' }, 400);
+    const viejo = await env.DB.prepare('SELECT id FROM push_subs WHERE endpoint = ?').bind(s.endpoint).first(), id = viejo ? viejo.id : azar(18);
+    await env.DB.prepare('INSERT INTO push_subs(id, endpoint, p256dh, auth, t) VALUES(?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, t = excluded.t')
+      .bind(id, s.endpoint, k.p256dh, k.auth, ahora()).run();
+    return json({ ok: 1, sid: id });
+  }
+  const sid = String(d.sid || '');
+  if (!/^[A-Za-z0-9_-]{10,40}$/.test(sid) || !(await env.DB.prepare('SELECT id FROM push_subs WHERE id = ?').bind(sid).first())) return json({ error: 'sin alta' }, 404);
+  if (p === '/api/push/baja') { await env.DB.batch([env.DB.prepare('DELETE FROM push_avisos WHERE sid = ?').bind(sid), env.DB.prepare('DELETE FROM push_subs WHERE id = ?').bind(sid)]); return json({ ok: 1 }); }
+  if (p === '/api/push/avisos') {   // la lista entera de este aparato (solo número y hora): sustituye a la anterior
+    const ya = Date.now(), lista = (Array.isArray(d.avisos) ? d.avisos : []).map((a) => ({ id: String(a && a.id || '').slice(0, 20), t: Math.round(+(a && a.t)) }))
+      .filter((a) => /^[0-9a-z]{1,20}$/i.test(a.id) && a.t > ya - 60000 && a.t < ya + PUSH_DIAS * DIA_SEG * 1000).slice(0, PUSH_MAX);
+    await env.DB.batch([env.DB.prepare('DELETE FROM push_avisos WHERE sid = ?').bind(sid),
+      ...lista.map((a) => env.DB.prepare('INSERT OR REPLACE INTO push_avisos(sid, rid, t) VALUES(?, ?, ?)').bind(sid, a.id, a.t))]);
+    return json({ ok: 1, n: lista.length });
+  }
+  return json({ error: 'no existe' }, 404);
+}
+// cada minuto (Cron Trigger): manda los avisos que ya tocan. Como mucho 20 por vuelta (el plan gratis da poco tiempo de CPU); lo demás, al minuto siguiente
+async function avisosPendientes(env) {
+  await preparar(env);
+  const filas = (await env.DB.prepare('SELECT a.sid, a.rid, a.t, s.endpoint, s.p256dh, s.auth FROM push_avisos a JOIN push_subs s ON s.id = a.sid WHERE a.t <= ? ORDER BY a.t LIMIT 20').bind(Date.now()).all()).results || [];
+  const firmas = {}, borrar = [], muertas = new Set();
+  for (const f of filas) {
+    borrar.push(env.DB.prepare('DELETE FROM push_avisos WHERE sid = ? AND rid = ?').bind(f.sid, f.rid));
+    if (muertas.has(f.sid)) continue;
+    let st = 0; try { st = await mandarPush(env, f, JSON.stringify({ id: f.rid, t: f.t }), firmas); } catch (e) { console.error('push', e && e.message); }
+    if (st === 404 || st === 410) muertas.add(f.sid);   // el aparato ya no acepta avisos: se borra
+    else if (st && st >= 400) console.error('push', st);
+  }
+  for (const s of muertas) borrar.push(env.DB.prepare('DELETE FROM push_avisos WHERE sid = ?').bind(s), env.DB.prepare('DELETE FROM push_subs WHERE id = ?').bind(s));
+  borrar.push(env.DB.prepare('DELETE FROM push_avisos WHERE t < ?').bind(Date.now() - DIA_SEG * 1000));   // por si alguno se quedó colgado
+  if (borrar.length) await env.DB.batch(borrar);
+  return filas.length;
+}
+
 /* ---------- v148: cuántas veces Mía dio un teléfono de ayuda (024, 016, 112) ----------
    Solo un número por día y tipo de respuesta, en la tabla de visitas (tipo 'cuidado'). Sin texto, sin cuenta, sin IP guardada.
    Sirve para saber si la red de crisis funciona y por si algún día se exige (California SB 243 pide un informe anual).
@@ -1008,7 +1115,7 @@ export default {
       if (p === '/api/admin/google' && m === 'POST') { await preparar(env); if (!(await paseAccess(env, req))) return new Response('Sin permiso', { status: 403 }); return await adminGoogle(env, req); }   // vuelta de Google al panel (v103)
       if (m !== 'GET' && m !== 'HEAD') { const o = req.headers.get('Origin'); if (!o || o !== url.origin) return json({ error: 'origen' }, 403); }
       // freno por IP (gratis, de Cloudflare, si está «LIMITE_PUBLICO») para lo que se puede llamar sin cuenta y escribe en la base de datos
-      if (env.LIMITE_PUBLICO && m === 'POST' && /^\/api\/(registro|entrar|google|admin\/entrar)$/.test(p)) {
+      if (env.LIMITE_PUBLICO && m === 'POST' && /^\/api\/(registro|entrar|google|admin\/entrar|push\/alta)$/.test(p)) {
         try { if (!(await env.LIMITE_PUBLICO.limit({ key: ipDe(req) })).success) return json({ error: 'Demasiados intentos. Espera un minuto.' }, 429); } catch (e) {}
       }
       await preparar(env);
@@ -1016,6 +1123,7 @@ export default {
         return json({ registro: aj.registro === '1', google: env.GOOGLE_CLIENT_ID || '', robot: robotActivo(env) ? env.TURNSTILE_SITE : '', invitado: parseInt(aj.invitado_dia, 10) || 0, web: webPublica(env) }); }
       if (p === '/api/google' && m === 'POST') return await conGoogle(env, req);
       if (p === '/api/visita' && m === 'POST') return await contarVisita(env, req);
+      if (p.startsWith('/api/push/') && (m === 'POST' || p === '/api/push/llave')) return await pushApi(env, req, p);   // v155: avisos con la app cerrada (sin cuenta)
       if (p === '/api/cuidado' && m === 'POST') return await contarCuidado(env, req);   // v148
       if (p === '/api/prueba/limpiar' && env.PRUEBAS === '1') { await env.DB.prepare('DELETE FROM intentos').run(); return json({ ok: 1 }); }   // solo pruebas locales
       if (p === '/api/registro' && m === 'POST') return await registro(env, req);
@@ -1050,5 +1158,7 @@ export default {
       console.error('error', p, e && e.stack || e);
       return json({ error: 'Error del servidor. Inténtalo otra vez.' }, 500);
     }
-  }
+  },
+  // v155: Cron Trigger de cada minuto (wrangler.jsonc «triggers»): los recordatorios que ya tocan
+  async scheduled(ev, env, ctx) { ctx.waitUntil(avisosPendientes(env).catch((e) => console.error('avisos', e && e.stack || e))); }
 };
