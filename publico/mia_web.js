@@ -14,6 +14,9 @@
      4. «Mía está muy solicitada»: se gastó lo gratis de todos antes que lo tuyo. Una vez al día.
      Todas se cierran con ✕, con su botón o tocando fuera, y no mueven nada. Sin estilos en el HTML (la política de seguridad
      no los deja): se ponen desde aquí. Las «respuestas avanzadas» son las del cerebro de M.I.A.; lo básico (Mini Pony) no gasta. */
+  // v159: avisos en català y English según el idioma elegido
+  function LGW() { var e = document.getElementById('lang'), v = e && e.value; if (!v) { try { v = localStorage.getItem('mia_perfil') || ''; } catch (x) { v = ''; } } v = String(v || 'es').slice(0, 2); return v === 'ca' || v === 'en' ? v : 'es'; }
+  function TX(es, ca, en) { var l = LGW(); return l === 'ca' ? ca : l === 'en' ? en : es; }
   function S(el, o) { for (var k in o) el.style[k] = o[k]; return el; }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} }
   function hoyL() { return new Date().toISOString().slice(0, 10); }
@@ -45,7 +48,12 @@
       c.appendChild(e);
     });
     if (o.legal) { var sm = S(document.createElement('small'), { display: 'block', color: '#9aa3b5', fontSize: '11.5px', marginTop: '10px' });
-      sm.innerHTML = '<b role="note" style="display:block;color:#eef1f7;font-size:15px;font-weight:600;margin-bottom:4px">Mía es una IA, no una persona, y su voz es sintética.</b>Mínimo 14 años. Al usarla aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a>, la <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a> y las <a href="cookies.html" target="_blank" rel="noopener">Cookies</a>.';
+      var aT = '<a href="terminos.html" target="_blank" rel="noopener">', aP = '<a href="privacidad.html" target="_blank" rel="noopener">', aC = '<a href="cookies.html" target="_blank" rel="noopener">';
+      sm.setAttribute('data-sin-traducir', '1');
+      sm.innerHTML = '<b role="note" style="display:block;color:#eef1f7;font-size:15px;font-weight:600;margin-bottom:4px">' + TX('Mía es una IA, no una persona, y su voz es sintética.', 'La Mia és una IA, no una persona, i la seva veu és sintètica.', 'Mía is an IA, not a person, and her voice is synthetic.') + '</b>' +
+        TX('Mínimo 14 años. Al usarla aceptas los ' + aT + 'Términos</a>, la ' + aP + 'Privacidad</a> y las ' + aC + 'Cookies</a>.',
+           'Mínim 14 anys. En fer-la servir acceptes els ' + aT + 'Termes</a>, la ' + aP + 'Privacitat</a> i les ' + aC + 'Galetes</a>.',
+           'Minimum age 14. By using it you accept the ' + aT + 'Terms</a>, the ' + aP + 'Privacy policy</a> and the ' + aC + 'Cookies</a> policy.');
       Array.prototype.forEach.call(sm.querySelectorAll('a'), function (a) { a.style.color = '#9db4ff'; }); c.appendChild(sm); }
     v.addEventListener('click', function (e) { if (e.target === v) cerrar(); }); x.onclick = cerrar;
     document.body.appendChild(v);
@@ -81,37 +89,39 @@
   function bienvenida() {
     try { if (sessionStorage.getItem('mia_inv_visto')) return; sessionStorage.setItem('mia_inv_visto', '1'); } catch (e) {}
     var c = window.CUENTA && CUENTA.cerebro(), n = (c && c.tope) || 10;
-    tarjeta({ id: 'invbar', titulo: 'Estás probando a Mía sin cuenta', legal: 1,
-      texto: 'Puedes hablar con ella ya: tienes ' + n + ' respuestas avanzadas al día. Tu memoria se guarda solo en este aparato; lo que Mía no sabe contestar sola se pregunta a su cerebro en la nube. Con una cuenta, Mía te recuerda en todos tus aparatos.',
-      google: 1, botones: [{ t: 'Crear cuenta con tu correo', href: 'entrar.html#crear', pri: 1 }, { t: 'Entrar', href: 'entrar.html', sec: 1 }, { t: 'Seguir sin cuenta', clase: 'seguir' }] });
+    tarjeta({ id: 'invbar', titulo: TX('Estás probando a Mía sin cuenta', 'Estàs provant la Mia sense compte', 'You\'re trying Mía without an account'), legal: 1,
+      texto: TX('Puedes hablar con ella ya: tienes ' + n + ' respuestas avanzadas al día. Tu memoria se guarda solo en este aparato; lo que Mía no sabe contestar sola se pregunta a su cerebro en la nube. Con una cuenta, Mía te recuerda en todos tus aparatos.',
+        'Ja hi pots parlar: tens ' + n + ' respostes avançades al dia. La teva memòria es guarda només en aquest aparell; el que la Mia no sap contestar sola ho pregunta al seu cervell al núvol. Amb un compte, la Mia et recorda a tots els teus aparells.',
+        'You can talk to her right away: you get ' + n + ' advanced answers a day. Your memory is kept only on this device; whatever Mía can\'t answer on her own, she asks her cloud brain. With an account, Mía remembers you on all your devices.'),
+      google: 1, botones: [{ t: TX('Crear cuenta con tu correo', 'Crear un compte amb el teu correu', 'Create an account with your email'), href: 'entrar.html#crear', pri: 1 }, { t: TX('Entrar', 'Entrar', 'Sign in'), href: 'entrar.html', sec: 1 }, { t: TX('Seguir sin cuenta', 'Continuar sense compte', 'Continue without an account'), clase: 'seguir' }] });
   }
-  function plusAvisar(b) { try { MEM.set('plus_aviso', new Date().toISOString()); } catch (e) {} if (b) b.textContent = '✓ Te avisaremos'; }
+  function plusAvisar(b) { try { MEM.set('plus_aviso', new Date().toISOString()); } catch (e) {} if (b) b.textContent = TX('✓ Te avisaremos', '✓ T\'avisarem', '✓ We\'ll let you know'); }
   function alCupo(d) {
     if (!d || !d.tope) return;
     if (d.usadas >= d.tope) {
       var ka = 'mia_aviso_agotado_' + (d.invitado ? 'inv' : 'cuenta'); if (ls(ka) === hoyL()) return; ls(ka, hoyL());
-      if (d.invitado) tarjeta({ id: 'aviso-agotado', legal: 1, titulo: 'Has usado tus ' + d.tope + ' respuestas avanzadas de hoy',
-        texto: 'Crea tu cuenta gratis y sigue hoy mismo con 10 más cada día. Mientras, Mía sigue contigo con sus respuestas básicas.',
-        google: 1, botones: [{ t: 'Crear cuenta con tu correo', href: 'entrar.html#crear', pri: 1 }, { t: 'Entrar', href: 'entrar.html', sec: 1 }, { t: 'Seguir hablando', clase: 'seguir' }] });
-      else tarjeta({ id: 'aviso-plus', titulo: 'Más potencia con Mía Plus',
-        texto: 'Has usado tus ' + d.tope + ' respuestas avanzadas de hoy. Mía sigue contigo con sus respuestas básicas y mañana a la 01:00 vuelven. Con Mía Plus tendrás 150 al día. Está a punto de salir.',
-        botones: [{ t: MEM.get('plus_aviso', null) ? '✓ Te avisaremos' : 'Avisarme cuando salga', pri: 1, fn: plusAvisar, queda: 1, clase: 'avisar' }, { t: 'Ver Mía Plus', href: 'ajustes.html#plus', sec: 1 }, { t: 'Seguir hablando', clase: 'seguir' }] });
+      if (d.invitado) tarjeta({ id: 'aviso-agotado', legal: 1, titulo: TX('Has usado tus ' + d.tope + ' respuestas avanzadas de hoy', 'Has fet servir les teves ' + d.tope + ' respostes avançades d\'avui', 'You\'ve used your ' + d.tope + ' advanced answers for today'),
+        texto: TX('Crea tu cuenta gratis y sigue hoy mismo con 10 más cada día. Mientras, Mía sigue contigo con sus respuestas básicas.', 'Crea el teu compte gratis i continua avui mateix amb 10 més cada dia. Mentrestant, la Mia segueix amb tu amb les seves respostes bàsiques.', 'Create your free account and carry on today with 10 more every day. Meanwhile, Mía stays with you with her basic answers.'),
+        google: 1, botones: [{ t: TX('Crear cuenta con tu correo', 'Crear un compte amb el teu correu', 'Create an account with your email'), href: 'entrar.html#crear', pri: 1 }, { t: TX('Entrar', 'Entrar', 'Sign in'), href: 'entrar.html', sec: 1 }, { t: TX('Seguir hablando', 'Continuar parlant', 'Keep talking'), clase: 'seguir' }] });
+      else tarjeta({ id: 'aviso-plus', titulo: TX('Más potencia con Mía Plus', 'Més potència amb Mía Plus', 'More power with Mía Plus'),
+        texto: TX('Has usado tus ' + d.tope + ' respuestas avanzadas de hoy. Mía sigue contigo con sus respuestas básicas y mañana a la 01:00 vuelven. Con Mía Plus tendrás 150 al día. Está a punto de salir.', 'Has fet servir les teves ' + d.tope + ' respostes avançades d\'avui. La Mia segueix amb tu amb les seves respostes bàsiques i demà a la 01:00 tornen. Amb Mía Plus en tindràs 150 al dia. Està a punt de sortir.', 'You\'ve used your ' + d.tope + ' advanced answers for today. Mía stays with you with her basic answers, and they come back tomorrow at 01:00. With Mía Plus you\'ll get 150 a day. It\'s about to come out.'),
+        botones: [{ t: MEM.get('plus_aviso', null) ? TX('✓ Te avisaremos', '✓ T\'avisarem', '✓ We\'ll let you know') : TX('Avisarme cuando salga', 'Avisa\'m quan surti', 'Let me know when it\'s out'), pri: 1, fn: plusAvisar, queda: 1, clase: 'avisar' }, { t: TX('Ver Mía Plus', 'Veure Mía Plus', 'See Mía Plus'), href: 'ajustes.html#plus', sec: 1 }, { t: TX('Seguir hablando', 'Continuar parlant', 'Keep talking'), clase: 'seguir' }] });
       return;
     }
     if (d.invitado && d.usadas >= 5 && !ls('mia_aviso5_no') && ls('mia_aviso5') !== hoyL()) {
       ls('mia_aviso5', hoyL());
-      tarjeta({ id: 'aviso-cuenta', legal: 1, titulo: 'Te quedan ' + (d.tope - d.usadas) + ' respuestas avanzadas hoy',
-        texto: 'Con una cuenta gratis tienes 10 más cada día y Mía te recuerda en todos tus aparatos.',
-        google: 1, botones: [{ t: 'Crear cuenta con tu correo', href: 'entrar.html#crear', pri: 1 }, { t: 'Ahora no', sec: 1, clase: 'ahora' }, { t: 'No volver a mostrar', clase: 'nomas', fn: function () { ls('mia_aviso5_no', '1'); } }] });
+      tarjeta({ id: 'aviso-cuenta', legal: 1, titulo: TX('Te quedan ' + (d.tope - d.usadas) + ' respuestas avanzadas hoy', 'Et queden ' + (d.tope - d.usadas) + ' respostes avançades avui', 'You have ' + (d.tope - d.usadas) + ' advanced answers left today'),
+        texto: TX('Con una cuenta gratis tienes 10 más cada día y Mía te recuerda en todos tus aparatos.', 'Amb un compte gratis en tens 10 més cada dia i la Mia et recorda a tots els teus aparells.', 'With a free account you get 10 more every day and Mía remembers you on all your devices.'),
+        google: 1, botones: [{ t: TX('Crear cuenta con tu correo', 'Crear un compte amb el teu correu', 'Create an account with your email'), href: 'entrar.html#crear', pri: 1 }, { t: TX('Ahora no', 'Ara no', 'Not now'), sec: 1, clase: 'ahora' }, { t: TX('No volver a mostrar', 'No tornar a mostrar', 'Don\'t show again'), clase: 'nomas', fn: function () { ls('mia_aviso5_no', '1'); } }] });
     }
   }
   window.addEventListener('mia-cupo', function (e) { setTimeout(function () { alCupo(e.detail); }, 1200); });   // después de que Mía empiece a contestar
   window.addEventListener('mia-cupo-global', function () {
     if (ls('mia_aviso_global') === hoyL()) return; ls('mia_aviso_global', hoyL());
     var inv = window.CUENTA && CUENTA.invitado();
-    setTimeout(function () { tarjeta({ id: 'aviso-global', titulo: 'Hoy Mía está muy solicitada',
-      texto: 'Las respuestas avanzadas de hoy se han repartido entre mucha gente antes de que gastaras las tuyas. Mía sigue contigo con sus respuestas básicas, y a la 01:00 vuelven.' + (inv ? '' : ' Con Mía Plus no te pasará.'),
-      botones: inv ? [{ t: 'Vale', pri: 1 }] : [{ t: 'Vale', pri: 1 }, { t: 'Ver Mía Plus', href: 'ajustes.html#plus', sec: 1 }] }); }, 1200);
+    setTimeout(function () { tarjeta({ id: 'aviso-global', titulo: TX('Hoy Mía está muy solicitada', 'Avui la Mia està molt sol·licitada', 'Mía is in high demand today'),
+      texto: TX('Las respuestas avanzadas de hoy se han repartido entre mucha gente antes de que gastaras las tuyas. Mía sigue contigo con sus respuestas básicas, y a la 01:00 vuelven.', 'Les respostes avançades d\'avui s\'han repartit entre molta gent abans que gastessis les teves. La Mia segueix amb tu amb les seves respostes bàsiques, i a la 01:00 tornen.', 'Today\'s advanced answers were shared out among lots of people before you used yours. Mía stays with you with her basic answers, and they come back at 01:00.') + (inv ? '' : TX(' Con Mía Plus no te pasará.', ' Amb Mía Plus no et passarà.', ' With Mía Plus this won\'t happen to you.')),
+      botones: inv ? [{ t: TX('Vale', 'D\'acord', 'OK'), pri: 1 }] : [{ t: TX('Vale', 'D\'acord', 'OK'), pri: 1 }, { t: TX('Ver Mía Plus', 'Veure Mía Plus', 'See Mía Plus'), href: 'ajustes.html#plus', sec: 1 }] }); }, 1200);
   });
   window.addEventListener('mia-invitado', function () { if (document.body) bienvenida(); else window.addEventListener('load', bienvenida); });
   var real = window.fetch.bind(window);
@@ -193,7 +203,7 @@
     setTimeout(function () {
       try {
         if (!window.CONEX || !CONEX.activos().length) {
-          var d = document.getElementById('dtxt'); if (d) { d.textContent = 'Sin cerebros disponibles ahora: contesta Mini Pony. En ⚙ puedes conectar los tuyos.'; d.style.color = '#e5c35a'; }
+          var d = document.getElementById('dtxt'); if (d) { d.textContent = TX('Sin cerebros disponibles ahora: contesta Mini Pony. En ⚙ puedes conectar los tuyos.', 'Ara no hi ha cervells disponibles: contesta Mini Pony. A ⚙ pots connectar els teus.', 'No brains available right now: Mini Pony answers. In ⚙ you can connect your own.'); d.style.color = '#e5c35a'; }
         }
       } catch (e) {}
     }, 2500);

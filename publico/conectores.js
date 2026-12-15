@@ -84,6 +84,45 @@ var CONECTORES = (function () {
     return out;
   }
 
+  /* ---------- v154: diccionario en el aparato (src/web/diccionario.json, del Wikcionario, CC BY-SA 4.0) ---------- */
+  var DIC = null, DIC_P = null, DIC_ULT = null, DIC_NO = /^(eso|esto|aquello|esa|ese|esta|este|aquel|lo|algo|todo|nada|mia|maui|pony|tu|mi|su|ella|el|ellos)$/;
+  function dicCarga() {
+    if (DIC) return Promise.resolve(DIC);
+    if (!DIC_P) DIC_P = fetch('diccionario.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+      var P = {}; Object.keys(d).forEach(function (k) { var q = plano(k); if (!(q in P) || k === q) P[q] = k; }); DIC = { d: d, p: P }; return DIC;
+    }, function (e) { DIC_P = null; throw e; });
+    return DIC_P;
+  }
+  function dicBusca(D, w) {   // → {w: palabra, v: [definiciones, sinónimos, antónimos, ejemplo], forma: si es «ejecutan» → «ejecutar»}
+    var k = D.d[w] !== undefined ? w : D.d[w.toLowerCase()] !== undefined ? w.toLowerCase() : D.p[plano(w)];
+    if (k === undefined || k === '_') return null;
+    var v = D.d[k], forma = false;
+    if (typeof v === 'string') { forma = true; k = v.slice(1); v = D.d[k]; if (!v || typeof v === 'string') return null; }
+    return { w: k, v: v, forma: forma };
+  }
+  // se baja sola un rato después de abrir la app (unos 1 MB) y se queda guardada: luego funciona sin internet
+  setTimeout(function () { try { if (activo('diccionario')) dicCarga().catch(function () {}); } catch (e) {} }, 20000);
+  function dicWeb(x, c) {
+    if (c.privado || (x.q !== 'def' && x.q !== 'sin' && x.q !== 'ant')) return Promise.resolve({ r: 'No tengo «' + x.w + '» en mi diccionario.', e: 'curiosa', src: '📖 Wikcionario, en tu aparato' });
+
+        var A = 'https://es.wiktionary.org/w/api.php?format=json&formatversion=2&origin=*&';
+        function leer(w) { return traer(A + 'action=parse&prop=wikitext&redirects=1&page=' + encodeURIComponent(w), 8000).then(function (d) { return d && d.parse && d.parse.wikitext ? { w: d.parse.title || w, t: d.parse.wikitext } : null; }, function (e) { if (e && e.http) return null; throw e; }); }
+        return leer(x.w).then(function (p) {
+          if (p && wkEs(p.t)) return p;
+          return traer(A + 'action=opensearch&limit=1&search=' + encodeURIComponent(x.w), 8000).then(function (s) { var w = s && s[1] && s[1][0]; return w && w !== x.w ? leer(w) : null; });
+        }).then(function (p) {
+          var es = p && wkEs(p.t), W = p ? p.w : x.w;
+          if (!es) return { r: 'No encuentro «' + x.w + '» en el diccionario. ¿Seguro que se escribe así?', e: 'curiosa', src: '📖 Wikcionario' };
+          if (x.q === 'def') {
+            var D = wkDefs(es); if (!D.length) return { r: 'Sé que «' + W + '» existe, pero no tengo su definición a mano.', e: 'curiosa', src: '📖 Wikcionario' };
+            return { r: '«' + cap(W) + '»: ' + D[0] + (D[1] ? ' También: ' + D[1].charAt(0).toLowerCase() + D[1].slice(1) : ''), e: 'hablando', src: '📖 Wikcionario' };
+          }
+          var S = wkLista(es, x.q === 'ant' ? 'ant[oó]nimos?' : 'sin[oó]nimos?').filter(function (s) { return plano(s) !== plano(W); }).slice(0, 5);
+          if (!S.length) return { r: 'No tengo ' + (x.q === 'ant' ? 'contrarios' : 'sinónimos') + ' de «' + W + '» a mano.', e: 'curiosa', src: '📖 Wikcionario' };
+          return { r: (x.q === 'ant' ? 'Lo contrario de «' + W + '»: ' : 'Otras formas de decir «' + W + '»: ') + S.join(', ') + '.', e: 'hablando', src: '📖 Wikcionario' };
+        });
+  }
+
   /* ---------- botón temporal (para lo que necesita un toque, como dar permiso a Google) ---------- */
   function boton(texto, fn) {
     var v = document.getElementById('mia-conector-boton'); if (v) v.remove();
@@ -460,30 +499,61 @@ var CONECTORES = (function () {
       hace: function (x) {
         return Promise.resolve({ r: x.a === 'r' ? x.n + ' en números romanos es ' + aRomano(x.n) + '.' : x.s + ' es el ' + x.n + '.', e: 'hablando', src: '🏛️ números romanos, en tu aparato' });
       } },
-    { id: 'diccionario', icono: '📖', nombre: 'Diccionario', que: '«¿Qué significa efímero?», «sinónimos de feliz», «lo contrario de alegre» (Wikcionario).', salen: 'La palabra que preguntas, al Wikcionario (de la familia de Wikipedia).', red: true, defecto: true,
+    { id: 'diccionario', icono: '📖', nombre: 'Diccionario', que: '«¿Qué significa efímero?», «sinónimos de feliz», «lo contrario de alegre», «¿es lo mismo feliz que contento?», «diferencia entre oír y escuchar», «¿vaca se escribe con b o con v?», «un ejemplo con efímero».', salen: 'Nada: 32.000 palabras del Wikcionario viven en tu aparato. Solo si una palabra no está y no vas en 🔒, se busca en el Wikcionario.', red: false, defecto: true,
       mira: function (t, raw) {
-        var m = t.match(/^(?:(?:y |pues |oye )?(?:que (?:significa|quiere decir)|significado de|definicion de|define|que es eso de)\s+(?:la palabra\s+)?)([a-zñ]{3,24})$/), q = 'def';
-        if (!m) { m = t.match(/^(?:(?:dime|dame|me dices|sabes)\s+)?(?:un |algun |unos |algunos |otro |otra )?(sinonimos?|antonimos?|lo contrario|otra palabra|otra forma de decir)\s+(?:de|para)\s+([a-zñ]{3,24})$/); if (m) { q = /antonimo|contrario/.test(m[1]) ? 'ant' : 'sin'; m = [m[0], m[2]]; } }
-        if (!m || /^(mia|maui|pony)$/.test(m[1])) return null;
-        return { w: original(raw, m[1]).toLowerCase(), q: q };
+        var W = '([a-zñ]{2,24})', m, PAL = '(?:(?:la |esta )?palabra )?', q = null, x = {};
+        var reciente = DIC_ULT && Date.now() - DIC_ULT.ts < 120000;
+        if (reciente && (m = t.match(/^(?:y |vale y |pues )?(?:sus |los |algun |unos )?(sinonimos?|antonimos?|lo contrario|otro significado|otra acepcion|que mas significa|significa algo mas|un ejemplo|una frase|ponme un ejemplo|dime un ejemplo|y en una frase)\??$/))) {
+          q = /sinon/.test(m[1]) ? 'sin' : /anton|contrario/.test(m[1]) ? 'ant' : /ejemplo|frase/.test(m[1]) ? 'ej' : 'def2'; x = { w: DIC_ULT.w, q: q };
+        }
+        else if ((m = t.match(new RegExp('^(?:y |pues |oye )?(?:que (?:significa|quiere decir|singnifica)|cual es el significado de|significado de|definicion de|define|como se define|busca(?:me)? en el diccionario|que es eso de)\\s+' + PAL + W + '(?: en el diccionario)?$'))) || (m = t.match(new RegExp('^' + PAL + W + ' que (?:significa|quiere decir)$'))) || (m = t.match(new RegExp('^existe (?:la palabra )?' + W + '$')))) x = { w: m[1], q: /^existe/.test(t) ? 'existe' : 'def' };
+        else if ((m = t.match(new RegExp('^(?:(?:dime|dame|me dices|sabes|busca(?:me)?)\\s+)?(?:un |algun |unos |algunos |otro |otra |una )?(sinonimos?|antonimos?|lo contrario|otra palabra|palabras? parecidas?|otra forma de decir)\\s+(?:de|para|a)\\s+' + W + '$'))) || (m = t.match(new RegExp('^como se dice ' + W + ' de otra (?:forma|manera)()$')))) x = m[2] !== undefined && m[2] !== '' ? { w: m[2], q: /anton|contrario/.test(m[1]) ? 'ant' : 'sin' } : { w: m[1], q: 'sin' };
+        else if ((m = t.match(new RegExp('^(?:es lo mismo|significa lo mismo|son sinonimos?|es sinonimo)\\s+' + W + '\\s+(?:que|y|de)\\s+' + W + '$'))) || (m = t.match(new RegExp('^' + W + ' y ' + W + ' (?:son sinonimos|significan lo mismo|son lo mismo)$'))) || (m = t.match(new RegExp('^' + W + ' es sinonimo de ' + W + '$')))) x = { w: m[1], w2: m[2], q: 'igual' };
+        else if ((m = t.match(new RegExp('^(?:que |cual es la )?diferencia (?:hay )?entre ' + W + ' y ' + W + '$')))) x = { w: m[1], w2: m[2], q: 'dif' };
+        else if ((m = t.match(new RegExp('^(?:(?:ponme|dime|dame|haz(?:me)?|me dices) )?(?:un ejemplo|una frase) (?:con|de|usando) ' + PAL + W + '$')))) x = { w: m[1], q: 'ej' };
+        else if ((m = t.match(new RegExp('^(?:como se escribe )?' + W + ' (?:se escribe )?(?:con|lleva) (b|v|h|g|j|y|ll|s|c|z|x) o (?:con |sin )?(b|v|h|g|j|y|ll|s|c|z|x)?$'))) || (m = t.match(new RegExp('^(?:como se escribe )?' + W + ' (?:se escribe )?(?:con|lleva) (h) o sin h$'))) || (m = t.match(new RegExp('^como se escribe ' + W + '$')))) x = { w: m[1], q: 'escribe', l1: m[2] || '', l2: m[3] || (m[2] === 'h' ? '-' : '') };
+        else return null;
+        if (!x.w || DIC_NO.test(x.w) || (x.w2 && DIC_NO.test(x.w2))) return null;
+        x.w = original(raw, x.w).toLowerCase(); if (x.w2) x.w2 = original(raw, x.w2).toLowerCase();
+        return x;
       },
-      hace: function (x) {
-        var A = 'https://es.wiktionary.org/w/api.php?format=json&formatversion=2&origin=*&';
-        function leer(w) { return traer(A + 'action=parse&prop=wikitext&redirects=1&page=' + encodeURIComponent(w), 8000).then(function (d) { return d && d.parse && d.parse.wikitext ? { w: d.parse.title || w, t: d.parse.wikitext } : null; }, function (e) { if (e && e.http) return null; throw e; }); }
-        return leer(x.w).then(function (p) {
-          if (p && wkEs(p.t)) return p;
-          return traer(A + 'action=opensearch&limit=1&search=' + encodeURIComponent(x.w), 8000).then(function (s) { var w = s && s[1] && s[1][0]; return w && w !== x.w ? leer(w) : null; });
-        }).then(function (p) {
-          var es = p && wkEs(p.t), W = p ? p.w : x.w;
-          if (!es) return { r: 'No encuentro «' + x.w + '» en el diccionario. ¿Seguro que se escribe así?', e: 'curiosa', src: '📖 Wikcionario' };
-          if (x.q === 'def') {
-            var D = wkDefs(es); if (!D.length) return { r: 'Sé que «' + W + '» existe, pero no tengo su definición a mano.', e: 'curiosa', src: '📖 Wikcionario' };
-            return { r: '«' + cap(W) + '»: ' + D[0] + (D[1] ? ' También: ' + D[1].charAt(0).toLowerCase() + D[1].slice(1) : ''), e: 'hablando', src: '📖 Wikcionario' };
+      hace: function (x, c) {
+        var S = '📖 Wikcionario, en tu aparato';
+        function r(txt, e) { return { r: txt, e: e || 'hablando', src: S }; }
+        function d1(v) { return v[0][0]; }
+        return dicCarga().then(function (D) {
+          var a = dicBusca(D, x.w), b = x.w2 ? dicBusca(D, x.w2) : null;
+          if (!a && !b && x.q !== 'escribe') return dicWeb(x, c);   // no está: el Wikcionario de internet (si se puede)
+          if (a) DIC_ULT = { w: a.w, ts: Date.now() };
+          var W = a ? a.w : x.w, F = a && a.forma ? '«' + cap(x.w) + '» es una forma de «' + a.w + '». ' : '';
+          if (x.q === 'def') return r(F + '«' + cap(W) + '»: ' + d1(a.v) + (a.v[0][1] ? ' También: ' + a.v[0][1].charAt(0).toLowerCase() + a.v[0][1].slice(1) : ''));
+          if (x.q === 'def2') return r(a.v[0][1] ? 'Otro significado de «' + W + '»: ' + a.v[0][1] : 'De «' + W + '» solo tengo ese significado.');
+          if (x.q === 'existe') return r(a ? 'Sí, «' + W + '» existe: ' + d1(a.v).charAt(0).toLowerCase() + d1(a.v).slice(1) : 'No la tengo en mi diccionario.', a ? 'hablando' : 'curiosa');
+          if (x.q === 'sin' || x.q === 'ant') {
+            var L = (a.v[x.q === 'sin' ? 1 : 2] || []).slice(0, 5);
+            return r(L.length ? (x.q === 'ant' ? 'Lo contrario de «' + W + '»: ' : 'Otras formas de decir «' + W + '»: ') + L.join(', ') + '.' : 'No tengo ' + (x.q === 'ant' ? 'contrarios' : 'sinónimos') + ' de «' + W + '» a mano.', L.length ? 'hablando' : 'curiosa');
           }
-          var S = wkLista(es, x.q === 'ant' ? 'ant[oó]nimos?' : 'sin[oó]nimos?').filter(function (s) { return plano(s) !== plano(W); }).slice(0, 5);
-          if (!S.length) return { r: 'No tengo ' + (x.q === 'ant' ? 'contrarios' : 'sinónimos') + ' de «' + W + '» a mano.', e: 'curiosa', src: '📖 Wikcionario' };
-          return { r: (x.q === 'ant' ? 'Lo contrario de «' + W + '»: ' : 'Otras formas de decir «' + W + '»: ') + S.join(', ') + '.', e: 'hablando', src: '📖 Wikcionario' };
-        });
+          if (x.q === 'ej') return r(a.v[3] ? 'Un ejemplo con «' + W + '»: «' + a.v[3].replace(/\.$/, '') + '».' : 'No tengo un ejemplo de «' + W + '», pero significa: ' + d1(a.v).charAt(0).toLowerCase() + d1(a.v).slice(1));
+          if (x.q === 'igual' || x.q === 'dif') {
+            if (!a || !b) return r('Me falta «' + (a ? x.w2 : x.w) + '» en el diccionario.', 'curiosa');
+            var sa = (a.v[1] || []).map(plano), sb = (b.v[1] || []).map(plano), sin = sa.indexOf(plano(b.w)) >= 0 || sb.indexOf(plano(a.w)) >= 0;
+            var dos = '«' + cap(a.w) + '»: ' + d1(a.v) + ' «' + cap(b.w) + '»: ' + d1(b.v);
+            if (x.q === 'igual') return r(sin ? 'Casi: «' + a.w + '» y «' + b.w + '» son sinónimos. ' + dos : 'No del todo. ' + dos);
+            return r((sin ? 'Se parecen mucho, son sinónimos. ' : '') + dos);
+          }
+          if (x.q === 'escribe') {   // ¿con b o con v?, ¿con h o sin h?: se prueban las dos formas
+            var p = plano(x.w), alt = [];
+            function cambia(l1, l2) { var i = p.indexOf(l1); while (i >= 0) { alt.push(p.slice(0, i) + l2 + p.slice(i + l1.length)); i = p.indexOf(l1, i + 1); } }
+            var PAR = x.l1 ? [[x.l1, x.l2 === '-' ? '' : x.l2]] : [['b', 'v'], ['v', 'b'], ['y', 'll'], ['ll', 'y'], ['g', 'j'], ['j', 'g']];
+            PAR.forEach(function (q) { if (q[0] === 'h' && q[1] === '') { if (p.charAt(0) === 'h') alt.push(p.slice(1)); else alt.push('h' + p); } else { cambia(q[0], q[1]); cambia(q[1], q[0]); } });
+            var hay = [p].concat(alt).filter(function (z, i, l) { return l.indexOf(z) === i; }).map(function (z) { return dicBusca(D, z); }).filter(Boolean)
+              .filter(function (z, i, l) { return l.map(function (y) { return y.w; }).indexOf(z.w) === i; });
+            if (!hay.length) return r('No encuentro ni «' + x.w + '» ni sus parecidas en mi diccionario.', 'curiosa');
+            if (hay.length === 1) return r('Se escribe «' + hay[0].w + '»: ' + d1(hay[0].v).charAt(0).toLowerCase() + d1(hay[0].v).slice(1));
+            return r('Existen las dos: ' + hay.slice(0, 2).map(function (z) { return '«' + z.w + '» (' + d1(z.v).replace(/\.$/, '').slice(0, 70) + ')'; }).join(' y ') + '.');
+          }
+          return dicWeb(x, c);
+        }, function () { return dicWeb(x, c); });
       } },
     { id: 'calendario', icono: '📆', nombre: 'Google Calendar', que: '«¿Qué tengo hoy?», «¿tengo algo mañana?», «mi agenda de esta semana». Solo lee, nunca cambia nada.', salen: 'Nada: tu aparato lee tu calendario directamente de Google con tu permiso (dura 1 hora y se renueva con un toque).', red: true, defecto: false, google: 'https://www.googleapis.com/auth/calendar.events.readonly',
       mira: function (t) {
@@ -541,5 +611,11 @@ var CONECTORES = (function () {
     return null;
   }
 
-  return { LISTA: LISTA, INFO: INFO, activo: activo, poner: poner, buscar: buscar, _plano: plano };
+  function diccionario(raw, ctx) {   // v154: el diccionario va antes que la charla («¿es lo mismo feliz que contento?» no es «te repites»)
+    var k = INFO.diccionario; if (!k || !activo('diccionario')) return null;
+    var t = plano(raw).replace(/[¿?¡!.,;:"«»()]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:(?:oye|mia|eh|hey|por favor|porfa|a ver|vale|bueno)\s+)+/, '');
+    var x = null; try { x = k.mira(t, raw, ctx); } catch (e) { x = null; }
+    return x ? Promise.resolve().then(function () { return k.hace(x, ctx); }) : null;
+  }
+  return { LISTA: LISTA, INFO: INFO, activo: activo, poner: poner, buscar: buscar, diccionario: diccionario, _plano: plano };
 })();

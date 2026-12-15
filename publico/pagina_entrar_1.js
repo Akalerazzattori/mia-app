@@ -67,7 +67,7 @@
     if (pass.length < 8) { m.textContent = 'La contraseña tiene que tener al menos 8 caracteres.'; return; }
     if (crear) {
       if (pass !== $('pass2').value) { m.textContent = 'Las dos contraseñas no coinciden.'; return; }
-      if (!$('acepto').checked) { m.textContent = 'Para crear la cuenta tienes que aceptar los Términos y la Política de privacidad.'; return; }
+      if (!$('acepto').checked) { m.textContent = 'Para crear la cuenta tienes que tener 14 años o más y aceptar los Términos y la Política de privacidad.'; return; }
     }
     $('boton').disabled = true; $('boton').textContent = crear ? 'Creando tu cuenta…' : 'Entrando…';
     function intentar(robot) { return crear ? CUENTA.registrar(email, pass, $('nombre').value.trim(), true, robot) : CUENTA.entrar(email, pass, robot); }

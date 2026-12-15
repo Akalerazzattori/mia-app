@@ -15,14 +15,14 @@
 
   // Cada paso: dónde (ids por orden de preferencia; vacío = en el centro), pose de Maui y lo que dice.
   var PASOS = [   // habla Mía; Maui es el robot con el que enseña la app (decisión de Marc, 15/12/2026). v145: más corto
-    { sel: [], pose: 1, es: '¡Hola! Soy Mía, tu IA.', ca: 'Hola! Soc la Mia, la teva IA.', en: 'Hi! I\'m Mía, your AI.' },   // v151: decisión de Marc: sola en su globo y sin 👋
+    { sel: [], pose: 1, es: '¡Hola! Soy Mía, tu IA.', ca: 'Hola! Soc la Mia, la teva IA.', en: 'Hi! I\'m Mía, your IA.' },   // v151: decisión de Marc: sola en su globo y sin 👋
     { sel: [], pose: 1, es: 'Este robot es Maui. Con él te enseño cómo va todo en un momento.', ca: 'Aquest robot és en Maui. Amb ell t\'ensenyo com funciona tot en un moment.', en: 'This robot is Maui. With him I\'ll show you around, it\'s quick.' },
     { sel: ['#habla'], junto: ['#masb'], es: 'Toca el micrófono y háblame, o escríbeme con el teclado.', ca: 'Toca el micròfon i parla\'m, o escriu-me amb el teclat.', en: 'Tap the microphone and talk to me, or type to me with the keyboard.' },
     { sel: ['#privb'], es: 'Con el candado entro en modo privado: te contesto solo desde tu móvil.', ca: 'Amb el cadenat entro en mode privat: et contesto només des del mòbil.', en: 'The padlock puts me in private mode: I answer only from your phone.' },
     { sel: ['#ene', '#rayo', '#energia'], es: 'Esta es la barra de energía de mi cerebro. Cuando se agote, iré en modo Pony.', ca: 'Aquesta és la barra d\'energia del meu cervell. Quan s\'esgoti, aniré en mode Pony.', en: 'This is my brain\'s energy bar. When it runs out, I switch to Pony mode.' },
     { sel: ['#aj', '#ajustes'], es: 'Aquí cambias mi voz, mi aspecto, tu cuenta, tu privacidad…', ca: 'Aquí canvies la meva veu, el meu aspecte, el teu compte, la privacitat…', en: 'Here you change my voice, my look, your account, your privacy…' },
     { sel: ['#maui', '#face'], pose: 3, es: 'Y aquí estoy yo. Dime cómo puedo ayudarte.', ca: 'I aquí soc jo. Digues-me com et puc ajudar.', en: 'And here I am. Tell me how I can help you.',
-      oferta: 'Y aquí estoy yo. ¿Te hago 4 preguntas rápidas para conocerte un poco?' }
+      oferta: { es: 'Y aquí estoy yo. ¿Te hago 4 preguntas rápidas para conocerte un poco?', ca: 'I aquí soc jo. Et faig 4 preguntes ràpides per conèixer-te una mica?', en: 'And here I am. Can I ask you 4 quick questions to get to know you a bit?' } }
   ];
 
   var CSS = '' +
@@ -152,9 +152,9 @@
     var p = pasos[i];
     boc.classList.remove('ve');
     var oferta = p.fin && p.oferta && testPosible();
-    txt.textContent = oferta ? p.oferta : T(p);
-    sig.textContent = oferta ? '¡Vale!' : p.fin ? T({ es: '¡A hablar!', ca: 'A parlar!', en: 'Let\'s talk!' }) : i === 0 ? T({ es: 'Vamos', ca: 'Som-hi', en: 'Let\'s go' }) : T({ es: 'Siguiente', ca: 'Següent', en: 'Next' });
-    sal.textContent = oferta ? 'Ahora no' : T({ es: 'Saltar', ca: 'Saltar', en: 'Skip' });
+    txt.textContent = oferta ? T(p.oferta) : T(p);
+    sig.textContent = oferta ? X('¡Vale!', 'D\'acord!', 'Sure!') : p.fin ? T({ es: '¡A hablar!', ca: 'A parlar!', en: 'Let\'s talk!' }) : i === 0 ? T({ es: 'Vamos', ca: 'Som-hi', en: 'Let\'s go' }) : T({ es: 'Siguiente', ca: 'Següent', en: 'Next' });
+    sal.textContent = oferta ? X('Ahora no', 'Ara no', 'Not now') : T({ es: 'Saltar', ca: 'Saltar', en: 'Skip' });
     sal.style.visibility = p.fin && !oferta ? 'hidden' : 'visible'; salir.style.display = 'none'; resp.innerHTML = '';
     puntos.innerHTML = ''; for (var k = 0; k < pasos.length; k++) { var b = document.createElement('b'); if (k === i) b.className = 'on'; puntos.appendChild(b); }
     coloca(); salta();
@@ -192,7 +192,7 @@
      Se puede saltar cada pregunta o salir con ✕. Se repite desde Ajustes ▸ Personalización («./#conocerte»).
      «Cómo quieres que te hable» se guarda como preferencia de trato; cuando exista el ajuste de personalidad, se pasa allí. */
   function priv() { try { return (window.MEM && MEM.get('privado', {})) || {}; } catch (e) { return {}; } }
-  function testPosible() { return !!(window.MEM && window.PONY && PONY.ponerNombre) && !priv().sin_memoria && LG() === 'es'; }
+  function testPosible() { return !!(window.MEM && window.PONY && PONY.ponerNombre) && !priv().sin_memoria; }   // v159: también en català y English
   function pref(t) { if (t && PONY.ponerPreferencia) PONY.ponerPreferencia(t); }
   function ficha(linea, clave) {   // añade una línea a la ficha; si ya había una con la misma clave, la cambia
     linea = String(linea || '').trim(); if (!linea) return;
@@ -201,22 +201,23 @@
     ls2.push(linea); MEM.set('ficha', ls2.join('\n').slice(-2500));
   }
   function con(pre) { return function (v) { ficha(pre + v, pre); }; }
-  var BASICAS = [
-    { p: '¿Cómo te llamas? O cómo quieres que te llame.', tipo: 'texto', ph: 'Tu nombre o tu mote', guarda: function (v) { PONY.ponerNombre(v); } },
-    { p: '¿Cómo quieres que te hable?', tipo: 'uno', ops: [['Cercana y con humor', 'Háblame de forma cercana y con un poco de humor'], ['Tranquila y seria', 'Háblame con calma y en serio, sin bromas'], ['Directa, sin rodeos', 'Háblame directo y sin rodeos']], guarda: pref },
-    { p: '¿Para qué me vas a usar sobre todo?', nota: 'Puedes elegir varias.', tipo: 'varios', ops: ['Charlar', 'Resolver dudas', 'Aprender cosas', 'Organizarme', 'Compañía', 'Trabajo o estudios'], guarda: function (v) { ficha('Uso a Mía sobre todo para: ' + v.join(', ').toLowerCase(), 'Uso a Mía sobre todo para:'); } },
-    { p: '¿Algo más que quieras que sepa de ti?', tipo: 'largo', ph: 'Ej.: tengo un gato que se llama Lola…', nota: 'Cuando quieras puedes añadir más cosas sobre ti en Ajustes ▸ Personalización.', guarda: function (v) { ficha(v); } }
-  ];
-  var MAS = [
-    { p: '¿Dónde vives?', tipo: 'texto', ph: 'Tu ciudad o tu pueblo', guarda: con('Vivo en ') },
-    { p: '¿A qué te dedicas?', tipo: 'texto', ph: 'Trabajo, estudios…', guarda: con('Me dedico a: ') },
-    { p: '¿Cómo prefieres mis respuestas?', tipo: 'uno', ops: [['Cortas', 'Contéstame corto'], ['Normales', ''], ['Con detalle', 'Contéstame con detalle']], guarda: pref },
-    { p: '¿Me hablas de tú o de usted?', tipo: 'uno', ops: [['De tú', 'Trátame de tú'], ['De usted', 'Trátame de usted']], guarda: pref },
-    { p: '¿Qué te gusta hacer en tu tiempo libre?', tipo: 'texto', ph: 'Deporte, leer, series…', guarda: con('En mi tiempo libre me gusta: ') },
-    { p: '¿Qué música te gusta?', tipo: 'texto', ph: 'Grupos, estilos…', guarda: con('Música que me gusta: ') },
-    { p: '¿Hay alguien importante en tu vida que quieras que conozca?', tipo: 'texto', ph: 'Tu pareja, tus hijos, tu mascota…', guarda: con('Gente importante para mí: ') },
-    { p: '¿Hay algún tema del que prefieras no hablar?', tipo: 'texto', ph: 'Si no hay ninguno, salta', guarda: function (v) { pref('No me saques el tema de ' + v); } }
-  ];
+  function X(es, ca, en) { return T({ es: es, ca: ca, en: en }); }   // v159: las preguntas en el idioma de Mía
+  function basicas() { return [
+    { p: X('¿Cómo te llamas? O cómo quieres que te llame.', 'Com et dius? O com vols que et digui.', 'What\'s your name? Or what would you like me to call you?'), tipo: 'texto', ph: X('Tu nombre o tu mote', 'El teu nom o el teu malnom', 'Your name or nickname'), guarda: function (v) { PONY.ponerNombre(v); } },
+    { p: X('¿Cómo quieres que te hable?', 'Com vols que et parli?', 'How would you like me to talk to you?'), tipo: 'uno', ops: [[X('Cercana y con humor', 'Propera i amb humor', 'Warm, with a bit of humour'), X('Háblame de forma cercana y con un poco de humor', 'Parla\'m de manera propera i amb una mica d\'humor', 'Talk to me in a warm way with a bit of humour')], [X('Tranquila y seria', 'Tranquil·la i seriosa', 'Calm and serious'), X('Háblame con calma y en serio, sin bromas', 'Parla\'m amb calma i seriosament, sense bromes', 'Talk to me calmly and seriously, no jokes')], [X('Directa, sin rodeos', 'Directa, sense embuts', 'Direct, no beating around the bush'), X('Háblame directo y sin rodeos', 'Parla\'m directe i sense embuts', 'Talk to me directly, no beating around the bush')]], guarda: pref },
+    { p: X('¿Para qué me vas a usar sobre todo?', 'Per a què em faràs servir sobretot?', 'What will you mostly use me for?'), nota: X('Puedes elegir varias.', 'En pots triar diverses.', 'You can pick several.'), tipo: 'varios', ops: [X('Charlar', 'Xerrar', 'Chatting'), X('Resolver dudas', 'Resoldre dubtes', 'Answering questions'), X('Aprender cosas', 'Aprendre coses', 'Learning things'), X('Organizarme', 'Organitzar-me', 'Getting organised'), X('Compañía', 'Companyia', 'Company'), X('Trabajo o estudios', 'Feina o estudis', 'Work or studies')], guarda: function (v) { var pre = X('Uso a Mía sobre todo para: ', 'Faig servir la Mia sobretot per a: ', 'I mostly use Mía for: '); ficha(pre + v.join(', ').toLowerCase(), pre); } },
+    { p: X('¿Algo más que quieras que sepa de ti?', 'Alguna cosa més que vulguis que sàpiga de tu?', 'Anything else you\'d like me to know about you?'), tipo: 'largo', ph: X('Ej.: tengo un gato que se llama Lola…', 'Ex.: tinc una gata que es diu Lola…', 'E.g. I have a cat called Lola…'), nota: X('Cuando quieras puedes añadir más cosas sobre ti en Ajustes ▸ Personalización.', 'Quan vulguis pots afegir més coses sobre tu a Ajustos ▸ Personalització.', 'You can add more about yourself any time in Settings ▸ Personalisation.'), guarda: function (v) { ficha(v); } }
+  ]; }
+  function mas() { return [
+    { p: X('¿Dónde vives?', 'On vius?', 'Where do you live?'), tipo: 'texto', ph: X('Tu ciudad o tu pueblo', 'La teva ciutat o el teu poble', 'Your town or city'), guarda: con(X('Vivo en ', 'Visc a ', 'I live in ')) },
+    { p: X('¿A qué te dedicas?', 'A què et dediques?', 'What do you do?'), tipo: 'texto', ph: X('Trabajo, estudios…', 'Feina, estudis…', 'Work, studies…'), guarda: con(X('Me dedico a: ', 'Em dedico a: ', 'What I do: ')) },
+    { p: X('¿Cómo prefieres mis respuestas?', 'Com prefereixes les meves respostes?', 'How do you like my answers?'), tipo: 'uno', ops: [[X('Cortas', 'Curtes', 'Short'), X('Contéstame corto', 'Contesta\'m curt', 'Keep your answers short')], [X('Normales', 'Normals', 'Normal'), ''], [X('Con detalle', 'Amb detall', 'Detailed'), X('Contéstame con detalle', 'Contesta\'m amb detall', 'Give me detailed answers')]], guarda: pref },
+    LG() === 'en' ? null : { p: X('¿Me hablas de tú o de usted?', '', ''), tipo: 'uno', ops: [[X('De tú', 'De tu', ''), X('Trátame de tú', 'Tracta\'m de tu', '')], [X('De usted', 'De vostè', ''), X('Trátame de usted', 'Tracta\'m de vostè', '')]], guarda: pref },
+    { p: X('¿Qué te gusta hacer en tu tiempo libre?', 'Què t\'agrada fer en el teu temps lliure?', 'What do you like doing in your free time?'), tipo: 'texto', ph: X('Deporte, leer, series…', 'Esport, llegir, sèries…', 'Sport, reading, series…'), guarda: con(X('En mi tiempo libre me gusta: ', 'En el meu temps lliure m\'agrada: ', 'In my free time I like: ')) },
+    { p: X('¿Qué música te gusta?', 'Quina música t\'agrada?', 'What music do you like?'), tipo: 'texto', ph: X('Grupos, estilos…', 'Grups, estils…', 'Bands, styles…'), guarda: con(X('Música que me gusta: ', 'Música que m\'agrada: ', 'Music I like: ')) },
+    { p: X('¿Hay alguien importante en tu vida que quieras que conozca?', 'Hi ha algú important a la teva vida que vulguis que conegui?', 'Is there someone important in your life you\'d like me to know about?'), tipo: 'texto', ph: X('Tu pareja, tus hijos, tu mascota…', 'La teva parella, els teus fills, la teva mascota…', 'Your partner, your kids, your pet…'), guarda: con(X('Gente importante para mí: ', 'Gent important per a mi: ', 'Important people for me: ')) },
+    { p: X('¿Hay algún tema del que prefieras no hablar?', 'Hi ha algun tema del qual prefereixis no parlar?', 'Is there any topic you\'d rather not talk about?'), tipo: 'texto', ph: X('Si no hay ninguno, salta', 'Si no n\'hi ha cap, salta', 'If there isn\'t one, skip'), guarda: function (v) { pref(X('No me saques el tema de ', 'No em treguis el tema de ', 'Don\'t bring up the topic of ') + v); } }
+  ].filter(Boolean); }
   function colocaTest() {
     var W = innerWidth, M = 12, bw = Math.min(360, W - 24), top = M + 4;
     luz.className = 'luz nada'; maui.classList.remove('grande');
@@ -226,14 +227,14 @@
   function nombreYa() { var n = window.PONY && PONY.nombre && PONY.nombre(); return n ? ', ' + n : ''; }
   function test(desdeAjustes) {
     modo = 'test'; boc.classList.add('test'); salir.style.display = 'block';
-    var lista = BASICAS.slice(), k = 0, fase = 'basicas', val = null;
+    var lista = basicas(), k = 0, fase = 'basicas', val = null;
     function pinta() {
       boc.classList.remove('ve'); resp.innerHTML = ''; val = null;
       puntos.innerHTML = '';
       if (fase === 'pausa' || fase === 'fin') {
-        txt.textContent = fase === 'pausa' ? '¡Gracias' + nombreYa() + '! ¿Seguimos con 8 preguntas más? Así te conoceré mejor.' : '¡Gracias' + nombreYa() + '! Ya te conozco un poco más. Dime cómo puedo ayudarte.';
-        sal.textContent = 'Ya está'; sal.style.visibility = fase === 'pausa' ? 'visible' : 'hidden';
-        sig.textContent = fase === 'pausa' ? 'Vale, sigamos' : '¡A hablar!'; pose(3);
+        txt.textContent = fase === 'pausa' ? X('¡Gracias' + nombreYa() + '! ¿Seguimos con 8 preguntas más? Así te conoceré mejor.', 'Gràcies' + nombreYa() + '! Seguim amb ' + mas().length + ' preguntes més? Així et coneixeré millor.', 'Thanks' + nombreYa() + '! Shall we carry on with ' + mas().length + ' more questions? That way I\'ll get to know you better.') : X('¡Gracias' + nombreYa() + '! Ya te conozco un poco más. Dime cómo puedo ayudarte.', 'Gràcies' + nombreYa() + '! Ja et conec una mica més. Digues-me com et puc ajudar.', 'Thanks' + nombreYa() + '! Now I know you a little better. Tell me how I can help.');
+        sal.textContent = X('Ya está', 'Ja està', 'That\'s it'); sal.style.visibility = fase === 'pausa' ? 'visible' : 'hidden';
+        sig.textContent = fase === 'pausa' ? X('Vale, sigamos', 'D\'acord, seguim', 'OK, let\'s go on') : X('¡A hablar!', 'A parlar!', 'Let\'s talk!'); pose(3);
       } else {
         var q = lista[k]; txt.textContent = q.p; pose(k % 2 ? 2 : 1);
         for (var j = 0; j < lista.length; j++) { var b = document.createElement('b'); if (j === k) b.className = 'on'; puntos.appendChild(b); }
@@ -255,14 +256,14 @@
           val = function () { return q.tipo === 'uno' ? (elegidas[0] ? elegidas[0][1] : null) : (elegidas.length ? elegidas : null); };
         }
         if (q.nota) { var nt = document.createElement('small'); nt.className = 'nota'; nt.textContent = q.nota; resp.appendChild(nt); }
-        sal.textContent = 'Saltar'; sal.style.visibility = 'visible';
-        sig.textContent = k === lista.length - 1 ? 'Terminar' : 'Siguiente';
+        sal.textContent = X('Saltar', 'Saltar', 'Skip'); sal.style.visibility = 'visible';
+        sig.textContent = k === lista.length - 1 ? X('Terminar', 'Acabar', 'Finish') : X('Siguiente', 'Següent', 'Next');
       }
       colocaTest(); salta();
       setTimeout(function () { if (raiz) boc.classList.add('ve'); }, 300);
     }
     function avanza() {
-      if (fase === 'pausa') { fase = 'mas'; lista = MAS.slice(); k = 0; return pinta(); }
+      if (fase === 'pausa') { fase = 'mas'; lista = mas(); k = 0; return pinta(); }
       if (fase === 'fin') return fin();
       k++;
       if (k >= lista.length) { fase = fase === 'basicas' ? 'pausa' : 'fin'; }
