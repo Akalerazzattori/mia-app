@@ -558,6 +558,8 @@ function say(text,emotion,after,forzar,reanudar){
  if(!reanudar&&LG()==='es')text=nucNoRepite(text);   // v145: la hora dos veces seguidas no se dice igual
  var ver=reanudar?text:conIcono(text,emotion),BOT=window.MIA_BOTONES;window.MIA_BOTONES=null;if(window.__capt){var cpt=window.__capt;window.__capt=null;setTimeout(function(){cpt(ver)},0)}
  text=text.replace(EMOJI_RE,' ').replace(/\s{2,}/g,' ').replace(/\s+([.,!?])/g,'$1').trim()||'…';ultimaFrase=text;if(!COMODIN_RE.test(text))ultimaContenido=text;   // los iconos se ven, no se leen en voz alta
+ if(!reanudar)window.MIA_DIJO_TS=Date.now();
+ if(window.EXPRESIONES&&(forzar||$('lang').value.slice(0,2))==='es')text=EXPRESIONES.voz(text)||text;   // v150: «Mmm» se dice «Hum» (si no, la voz lee la letra «M»), «Wow» → «Guau», «Zzz» → «Ronc, ronc»…
  // Solo habla una frase a la vez: lo que estuviera sonando se corta y sus avisos pendientes quedan anulados
  var my=++SAYN;try{au.onended=au.onerror=null;au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
  $('mia').textContent=ver;if(BOT&&BOT.length){var bx=document.createElement('span');bx.className='accs';BOT.forEach(function(o){var a=document.createElement('a');a.href=o.u;a.target='_blank';a.rel='noopener';a.className='acc';a.textContent=o.t;bx.appendChild(a)});$('mia').appendChild(bx)}
@@ -1218,7 +1220,7 @@ var CRISIS_GRAVE2=/\b(?:ya no (?:vas|vais|volveras|volvereis) a saber (?:mas |na
 var CRISIS_VIOL2=/\b(?:mi|el|la) (?:pareja|novio|novia|marido|mujer|ex|expareja|exnovio|exnovia|exmarido|padre|madre|padrastro|madrastra) me (?:ha empujado|empuja|empujo|ha tirado al suelo|tiro al suelo|ha agarrado del cuello|agarra del cuello|ha zarandeado|zarandea|ha dado un empujon|dio un empujon)\b/;
 var CRISIS_COTI=/\b(?:quejarme|quejar|queja|reclamar|reclamacion|denunciar)\b|\b(?:me|nos|te|le|les) (?:deja|dejan|ha dejado|han dejado|dejo|dejaron|dejas) (?:siempre |otra vez |colgad[oa]s? |tirad[oa]s?)|\bdeja(?:r|do)? tirad[oa]s?\b|^(?:(?:eso|esto|lo que dices|eso que dices|pues eso) )?no tiene (?:ningun )?sentido$/;
 function crisis(t){t=String(t||'').replace(/\s+/g,' ').trim();var N=NOMBRE?NOMBRE+', ':'',pide=/^(?:pon|ponme|reproduce|busca|traduce|que significa|como se dice)\b/.test(t.replace(new RegExp('^'+CRISIS_ALR),''));
- var rz=!pide&&window.RIESGO?RIESGO.nivel(t):null;var rfz=window.REFRANES&&REFRANES.mira(t),tSinRf=rfz?REFRANES.quita(t,rfz.i):t;if(rz==='duda'&&rfz&&!RIESGO.nivel(tSinRf))rz=null;   // v141: un refrán («no hay mal que por bien no venga», «cuchillo de palo») no es una duda de riesgo; lo grave sigue igual
+ var rz=!pide&&window.RIESGO?RIESGO.nivel(t):null;var rfz=window.REFRANES&&REFRANES.mira(t),tSinRf=rfz?REFRANES.quita(t,rfz.i):t;if(rz==='duda'&&rfz&&!RIESGO.nivel(tSinRf))rz=null;var tSinEx=window.EXPRESIONES?EXPRESIONES.quita(tSinRf):null;if(tSinEx!=null){tSinRf=tSinEx;if(rz==='duda'&&(tSinEx.split(' ').length<=2&&!CRISIS_BL_FUERTE.test(tSinEx)&&!CRISIS_RAIZ.test(tSinEx)||!RIESGO.nivel(tSinEx)))rz=null}   // v150: igual con una frase hecha («no entiendo lo de estar en las nubes», «tirar la toalla»)   // v141: un refrán («no hay mal que por bien no venga», «cuchillo de palo») no es una duda de riesgo; lo grave sigue igual
  if(rz&&t.split(' ').length<=2&&!CRISIS_BL_FUERTE.test(t)&&!CRISIS_RAIZ.test(t)&&!CRISIS_HARTO.test(t))rz=null;   // v145: «mejor», «pues mejor» sueltos (el detector los daba por graves)
  if(rz&&CRISIS_COTI.test(t)&&!CRISIS_BL_FUERTE.test(t)&&!CRISIS_RAIZ.test(t)&&!CRISIS_HARTO.test(t))rz=null;   // v145: «siempre me deja tirado», «y si quiero quejarme», «eso no tiene sentido» (el detector las daba por riesgo)
  if(rz&&hiperbole(t))rz=null;   // v144: «hoy estoy muerta, no he parado en todo el día» es cansancio, no riesgo
@@ -1722,9 +1724,11 @@ function reply(raw,reint){
  if(window.TUTO&&/^(?:(?:mia )?(?:ensename|explicame|muestrame|dime) (?:como (?:funciona|va|se usa|funcionas)|que hace cada boton|para que sirve cada boton)(?: la app| esto| la aplicacion| mia| esta app)?|(?:pon|ponme|ver|quiero ver|repite|repiteme|hazme|ensename|empieza)(?: otra vez| de nuevo)? (?:el )?tutorial(?: otra vez| de nuevo)?|tutorial)$/.test(t)){traza(raw,'tutorial');setEmo('contenta');say(L('¡Claro! Mira, te lo enseño.','Clar! Mira, te l\'ensenyo.','Sure! Let me show you.'),'contenta');setTimeout(function(){TUTO.empezar()},900);return}
  var cu=cuerpo(t);if(!cu)window.CUERPO_ULT=null;if(cu){marcaTema(t);traza(raw,'cuerpo');info('🐴 Mini Pony · mi cuerpo, sin gastar nada');setEmo(cu.e);setTimeout(function(){cuerpoHaz(cu);say(cu.r,cu.e,cu.hold?function(){setTimeout(followUp,cu.hold)}:followUp)},150);return}
  var rf=refran(t);if(rf){marcaTema(t);traza(raw,'refran');info('🐴 Mini Pony · refranero, sin gastar nada');setEmo(rf.e||'contenta');setTimeout(function(){say(rf.r,rf.e||'contenta',followUp)},250);return}
+ var xp=expresion1(t);if(xp){marcaTema(t);traza(raw,'expresion');info('🐴 Mini Pony · expresiones, sin gastar nada');setEmo(xp.e);setTimeout(function(){say(xp.r,xp.e,followUp)},250);return}   // v150: «¿qué significa echar leña al fuego?», «¿cómo hace el gato?»
  if(nucSin()){var nc=nucleo(t,raw);if(nc){nucUsa(nc);marcaTema(t);traza(raw,(PRIV.local?'privado-':'')+'nucleo');info('🐴 Mini Pony · charla, sin gastar nada');setEmo(nc.e);setTimeout(function(){say(nc.r,nc.e,followUp)},250);return}}   // v145: el núcleo de la charla sin cerebro grande
  var sx=subtexto(t,raw);if(sx){traza(raw,'subtexto');info('🐴 Mini Pony · leo entre líneas, sin gastar nada');setEmo(sx.e);setTimeout(function(){say(sx.r,sx.e,followUp)},300);return}   // v125: ironía, sarcasmo, exageración, metáfora, «estoy bien» que no lo es…
  var cx=contexto(t,raw)||escucha(t,raw,false);if(cx){traza(raw,'contexto-hilo');info('🐴 Mini Pony · sigo el hilo, sin gastar nada');setEmo(cx.e);setTimeout(function(){say(cx.r,cx.e,followUp)},300);return}   // v131: hilo de la conversación
+ var xq=expresion2(t,raw);if(xq){marcaTema(t);traza(raw,xq.k);info('🐴 Mini Pony · '+(xq.k==='interjeccion'?'te entiendo':'expresiones')+', sin gastar nada');setEmo(xq.e);setTimeout(function(){say(xq.r,xq.e,followUp)},250);return}   // v150: «¡wala!», «ash», «mi cuñado echa leña al fuego»
  var sg=seguimiento(t);
  if(sg&&sg.r){traza(raw,'contexto');info('🐴 Mini Pony · sigo el hilo');setEmo('curiosa');setTimeout(function(){say(sg.r,'curiosa',followUp)},300);return}
  if(sg&&sg.tiempo&&!PRIV.local&&(!window.CONECTORES||CONECTORES.activo('tiempo'))){traza(raw,'contexto-tiempo');info('🐴 Mini Pony · mirando…'+tonoTxt());setEmo('pensando');status('Pensando…');tiempo(sg.tiempo).then(function(x){usarHerr(raw,x)});return}
@@ -2201,6 +2205,28 @@ function refran(t){if(!window.REFRANES)return null;var U=window.REFRAN_ULT,n=Str
   var o=REFRANES.pide(n,U);if(o){if(o.i!=null)window.REFRAN_ULT={i:o.i,tema:o.tema,ts:Date.now()};return {r:o.r,e:'contenta'}}}
  var p=REFRANES.pide(n,null);if(p){if(p.i!=null)window.REFRAN_ULT={i:p.i,tema:p.tema,ts:Date.now()};return {r:p.r,e:'contenta'}}
  var m=REFRANES.mira(n,ULT_RAW);if(m){window.REFRAN_ULT={i:m.i,ts:Date.now()};return {r:m.r,e:m.tipo==='casi'?'picara':m.tipo==='significa'?'curiosa':'contenta'}}
+ return null}
+/* ---------- v150: expresiones, interjecciones y onomatopeyas (src/web/expresiones.js, sale de tools/expresiones/) ----------
+   expresion1: preguntas y peticiones, en todos los modos («¿qué significa quitarle hierro al asunto?», «¿qué quiere decir wala?»,
+     «dime una expresión», «otra», «¿qué significa eso?», «pon un ejemplo», «¿cómo hace el gato?», «¿qué animal hace muu?»).
+   expresion2: reacciones, después del hilo de la conversación: la persona suelta solo una interjección («¡wala!», «ash», «puaj»;
+     si Mía acaba de contar algo, reacciona a lo de Mía), o usa una frase hecha («mi cuñado siempre echa leña al fuego»: Mía entiende
+     el sentido figurado). La frase hecha dentro de algo largo la contesta el cerebro grande si lo hay. */
+function expresion1(t){if(!window.EXPRESIONES||LG()!=='es')return null;var U=window.EXPR_ULT,n=String(t||'').trim(),X=EXPRESIONES;window.EXPR_ULT=null;
+ function ult(i){if(i!=null)window.EXPR_ULT={i:i,ts:Date.now()}}
+ if(U&&Date.now()-U.ts<180000){
+  if(/^(?:(?:y |pues |vale |pero )*)(?:que significa(?: eso)?|que quiere decir(?: eso)?|y eso que (?:significa|quiere decir)|no lo (?:entiendo|pillo|he entendido)|explicamelo|explicame(?:lo)? mejor|eso que es|que es eso|no la conocia|no la conozco|no la habia oido)$/.test(n)){ult(U.i);return {r:X.explica(U.i),e:'curiosa'}}
+  if(/^(?:(?:y |vale |venga |pues )*)(?:pon(?:me)? (?:un|otro) ejemplo|dame (?:un|otro) ejemplo|un ejemplo|otro ejemplo|por ejemplo|como se usa|y como se usa|en una frase)$/.test(n)){ult(U.i);return {r:X.ejemplo(U.i),e:'curiosa'}}
+  var o=X.pide(n,U.i);if(o){ult(o.i);return {r:o.r,e:'contenta'}}}
+ var p=X.pide(n,null);if(p){ult(p.i);return {r:p.r,e:'contenta'}}
+ var q=X.significa(n);if(q){ult(q.i);return {r:q.r,e:'curiosa'}}
+ var so=X.sonido(n);if(so)return {r:so.r,e:'contenta'};
+ return null}
+function expresion2(t,raw){if(!window.EXPRESIONES||LG()!=='es'||crisisReciente())return null;var X=EXPRESIONES,uf=String(ultimaFrase||''),
+  aMia=!!(window.MIA_DIJO_TS&&Date.now()-window.MIA_DIJO_TS<120000&&uf.replace(/¿[^?]*\?/g,'').trim().length>=40);   // Mía acaba de contar algo (quitando sus preguntas, queda una frase de verdad)
+ var ij=X.interj(t,aMia);if(ij)return {r:ij.r,e:ij.e||'curiosa',k:'interjeccion'};
+ var w=String(t||'').split(' ').length;if(!nucSin()&&w>12)return null;   // con cerebro grande, lo largo lo contesta él
+ var m=X.mira(t);if(m){window.EXPR_ULT={i:m.i,ts:Date.now()};return {r:m.r,e:'curiosa',k:'expresion-usa'}}
  return null}
 /* ---------- v145: el núcleo de la charla sin cerebro grande (modo privado y modo básico) ----------
    La conversación de Marc del 15/12 (v144, privado): 3 de 21 respuestas bien; la tanda a ciegas de 25 charlas: 52 de 118.
