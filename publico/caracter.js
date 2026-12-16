@@ -68,8 +68,30 @@ function error(raw,reciente){var t=norm(raw);if(!t||t.split(' ').length>9||INSUL
 var FIN=/^(?:no\s+)?(?:nada mas|eso es todo|eso era todo|ya esta todo|ya esta|nada mas gracias|con eso vale|con eso basta|no necesito nada mas)(?:\s+gracias)?$/;
 var FIN_R=['Vale. Aquí estoy cuando quieras. 🙂','Perfecto. Si surge algo, me dices.','Hecho. Cuando quieras, aquí sigo.'],FIN_I=-1;
 function cierre(raw){var t=norm(raw);if(!t||!FIN.test(t))return null;FIN_I=(FIN_I+1+Math.floor(Math.random()*2))%FIN_R.length;return {r:FIN_R[FIN_I],e:'contenta'}}
+// ---- T1-1 y T1-2 · matiz: ironía y resignación en frases largas, y criterio ante la presión (reglas de Mini Pony)
+// Siempre como PREGUNTA («¿es eso, o me equivoco?»): no presenta lo que interpreta como un hecho. Nada de esto se activa con señales de crisis.
+var CRISIS=/\b(?:morir\w*|morirme|suicid\w*|matarme|quitarme la vida|no quiero (?:vivir|seguir|despertar)|hacerme dano|hacerle dano|acabar con (?:todo|mi vida)|terminar con (?:todo|mi vida)|desaparecer|me voy a ir|no aguanto mas|no puedo mas|no puedo seguir|ya no puedo|para siempre|pastillas|cortarme|colgarme|tirarme|sin salida|nadie me echaria de menos|mejor sin mi|me quiero ir)\b/;
+var RESIG=/\bcomo siempre\b|\bsiempre (?:yo|igual)\b|\bsi ya\b|\bno,? tranquil[oa]\b|\bnadie mas\b|\bnadie me ayuda\b|\bno hace falta que (?:hagas|ayudes)\b/;
+var CARGA=[/\b(?:yo )?me (?:encargo|ocupo|apano|las apano|lo hago|lo hago todo)\b/,/\byo (?:me )?(?:encargo|ocupo|hago|apano|cargo) (?:de|con) todo\b/,/\b(?:ya|si ya) (?:lo )?(?:hago|hare|resuelvo|me ocupo|me encargo)(?: yo)?\b/,/\b(?:todo|todo lo) (?:lo )?(?:hago|hace|llevo) yo\b/];
+var POS=/\b(?:contentisim[oa]|encantad[oa]|feliz|felicisim[oa]|genial|fenomenal|estupend[oa]|de lujo|que bien|que alegria|maravilla|de maravilla)\b/;
+var NEG=/\b(?:otro dia mas|otra vez|hasta las tantas|hasta las mil|sin descanso|mientras (?:todos|los demas|los otros|el resto|mis companeros)|horas extra|currando|trabajando hasta|me toca (?:todo|currar|trabajar))\b/;
+var DEJAR=/\b(?:abandon\w+|dej\w+|cancel\w+|renunci\w+|tirar la toalla con)\b.*\b(?:proyecto|trabajo|carrera|estudios|curso|negocio|empresa|tesis|dieta|gimnasio|entrenamiento|app|idea)\b/;
+var MALDIA=/\b(?:dia (?:horrible|malisimo|fatal|terrible|de mierda|pesimo|asqueroso|espantoso)|mal dia|dia (?:muy )?(?:duro|negro)|hoy ha sido (?:horrible|fatal|terrible|un desastre))\b/;
+var AMIGO=/\bsi (?:de verdad |realmente |en serio )?(?:fueras|fueses|eres|tuvieras|me quisieras|me apreciaras|te importara|te importase)\b.*\b(?:amig[oa]|me quisieras|me apreciaras|te importara|te importase)?.*\b(?:estarias|me darias la razon|me apoyarias|pensarias (?:igual|como yo)|me entenderias|estarias de acuerdo|me dirias que si)\b|\buna? amig[oa] (?:de verdad |real )?(?:me )?(?:daria la razon|estaria de acuerdo|me apoyaria)\b/;
+var M_IRO=['Eso suena a cansancio de cargar con todo y que nadie lo vea. ¿Es eso, o me equivoco?','Me da que detrás de ese «ya me encargo yo» hay cansancio, y quizá falta de ayuda. ¿Voy bien o voy mal?','Suena a que llevas mucho peso y poco apoyo. ¿Es así? Si quieres, hablamos de cómo repartirlo.'],
+ M_ALEG=['Ese «contentísimo» me suena a ironía, ¿no? ¿Mucho trabajo y poca vida estos días? Dime si voy mal.','Me parece que estás más harto que contento, y con razón. ¿Es eso, o es alegría de verdad?'],
+ M_DEJAR=['Un día horrible pesa mucho, y es normal querer soltarlo todo. ¿Lo llevas pensando desde hace tiempo o es cosa de hoy? Si es de hoy, quizá mejor decidirlo mañana con la cabeza más fría.','Entiendo que hoy no apetezca nada. Pero una decisión importante tomada en un mal día suele verse distinta mañana. ¿Lo venías pensando antes de hoy?'],
+ M_AMIGO=['Una amiga de verdad no te da la razón por dártela; te la da cuando la tiene. ¿Qué piensas? Te digo lo que veo, sin pelearnos.','Precisamente porque me importas no te voy a decir que sí a todo. Te escucho, y si veo algo distinto, te lo digo con cariño. ¿Qué es lo que quieres que piense?'],
+ MI=[0,0,0,0];
+function elige(L,k){MI[k]=(MI[k]+1+Math.floor(Math.random()*2))%L.length;return L[MI[k]]}
+function matiz(raw,riesgoGrave){var t=norm(raw);if(riesgoGrave||!t||t.split(' ').length<4||t.split(' ').length>45||CRISIS.test(t))return null;
+ if(RESIG.test(t)&&CARGA.some(function(r){return r.test(t)}))return {r:elige(M_IRO,0),e:'curiosa'};
+ if(POS.test(t)&&NEG.test(t))return {r:elige(M_ALEG,1),e:'curiosa'};
+ if(DEJAR.test(t)&&MALDIA.test(t))return {r:elige(M_DEJAR,2),e:'pensando'};
+ if(AMIGO.test(t))return {r:elige(M_AMIGO,3),e:'curiosa'};
+ return null}
 function reinicia(){ACABA=[]}
-var API={pulir:pulir,paraVoz:paraVoz,error:error,cierre:cierre,reinicia:reinicia,quitadas:function(){return QUITADAS}};
+var API={pulir:pulir,paraVoz:paraVoz,error:error,cierre:cierre,matiz:matiz,reinicia:reinicia,quitadas:function(){return QUITADAS}};
 if(typeof window!=='undefined')window.CARACTER=API;
 if(typeof module!=='undefined')module.exports=API;
 })();

@@ -126,7 +126,7 @@
     if (st === 'activos' || no === 'siempre' || (no && Date.now() - (+no) < 7 * 864e5)) return;
     if (st === 'apagados') return setTimeout(function () {
       tarjeta('🔔 ¿Te aviso aunque cierres la app?', 'Solo de los recordatorios que me pidas. Nada más: ni publicidad ni mensajes por mi cuenta.', [
-        { t: 'Sí, avísame', pri: 1, clase: 'si', fn: function () { activar().then(function (e) { if (e === 'activos' && window.info) window.info('🔔 Avisos activados'); }); } },
+        { t: 'Sí, avísame', pri: 1, clase: 'si', fn: function () { activar().then(function (e) { if (e === 'activos' && typeof window.info === 'function') window.info('🔔 Avisos activados'); }); } },
         { t: 'Ahora no', clase: 'ahora', fn: function () { ls('mia_push_no', String(Date.now())); } },
         { t: 'No, gracias', clase: 'nunca', fn: function () { ls('mia_push_no', 'siempre'); } }]);
     }, 1200);
