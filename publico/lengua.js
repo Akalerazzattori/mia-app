@@ -232,7 +232,7 @@ function partes(raw){
 
 /* ---------- 8. entidades ---------- */
 var PARENT='padre|madre|papa|mama|hermano|hermana|hijo|hija|abuelo|abuela|yayo|yaya|tio|tia|primo|prima|sobrino|sobrina|nieto|nieta|cunado|cunada|suegro|suegra|marido|mujer|esposo|esposa|novio|novia|pareja|amigo|amiga|vecino|vecina|jefe|jefa|companero|companera|medico|medica|doctor|doctora|profesor|profesora|nuera|yerno|ex|perro|perra|gato|gata|mascota';
-function entidades(raw){
+function entidades(raw){carga();
  var r=String(raw||''),t=norm(r),out={personas:[],lugares:[],cosas:[],parentesco:[]},m,re;
  // «la Encarna», «el Paco», «a Juan», nombres con mayúscula en medio de la frase
  re=/(?:^|\s)(?:(?:la|el|a|con|de|para|y|que|al|del)\s+)?([A-ZÁÉÍÓÚÑ][a-záéíóúñü]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+)?)/g;
@@ -455,6 +455,61 @@ function sinRepetir(text){var x=String(text||''),cola=(x.match(/\s*\((?:Hoy voy 
  var libres=ESCUCHA.filter(function(e,i){return dichos.indexOf(ES_N[i])<0});if(!libres.length)return x;
  return libres[Math.floor(Math.random()*libres.length)]+cola}
 
+
+/* ---------- 15. límite ante insultos repetidos ---------- */
+var INSULTO=/\b(?:eres (?:una |un )?(?:tonta|idiota|inutil|estupida|imbecil|gilipollas|subnormal|retrasada|basura|mierda|zorra|puta|payasa|capulla)|(?:tonta|idiota|inutil|estupida|imbecil|gilipollas|subnormal) de mierda|vete a la mierda|que te jodan|callate (?:ya )?(?:tonta|imbecil|idiota|gilipollas|pesada)|no vales para nada|eres una mierda|maquina de mierda|asco de ia)\b/;
+var INS=[];
+function limiteOlvida(){INS=[]}
+function limite(txt){var t=norm(txt);if(!INSULTO.test(t))return null;var ahora=Date.now();INS.push(ahora);INS=INS.filter(function(x){return ahora-x<15*60000});
+ if(INS.length===2)return {r:'Noto mucho enfado conmigo. Si he hecho algo mal, dímelo y lo intento arreglar; pero prefiero que no me hables así.',e:'triste'};
+ if(INS.length>=3)return {r:'Así no quiero seguir. No pasa nada por enfadarse, pero los insultos no. Cuando quieras hablar de otra forma, aquí estoy, de verdad.',e:'triste'};
+ return null}
+
+
+/* ---------- 16. encaminar por intención (cuando las reglas no han entendido y no hay nube) ---------- */
+// Solo con mucha seguridad, y siempre hacia una frase que las reglas de Mía ya saben contestar.
+function encamina(raw){var r=intencion(raw);if(!r.id||r.p<0.97||r.conocidas<2)return null;
+ var t=norm(raw),e=entidades(raw),lug=(e.lugares||[])[0],fe=(t.match(/\b(?:pasado manana|manana|hoy|este fin de semana|el fin de semana|esta tarde|esta noche|el (?:lunes|martes|miercoles|jueves|viernes|sabado|domingo))\b/)||[''])[0].replace(/\bmanana\b/,'mañana').replace(/miercoles/,'miércoles').replace(/sabado/,'sábado');
+ if(!lug){var ml=String(raw).match(/\ben ([A-Za-zÁÉÍÓÚÑáéíóúñ]+(?: de [A-Za-zÁÉÍÓÚÑáéíóúñ]+)?)\s*[?.!]*$/);if(ml&&!/^(?:casa|serio|general|realidad|el|la|los|las)$/i.test(ml[1]))lug=ml[1]}
+ switch(r.id){
+  case 'weather_query':if(!/\b(?:tiempo|llover|llovera|llueve|lluvia|paraguas|frio|calor|sol|nublado|nubes|nieve|nevar|temperatura|grados|abrigo|viento|tormenta)\b/.test(t))return null;
+   return '¿Qué tiempo hace'+(fe?' '+fe:'')+(lug?' en '+lug:'')+'?';
+  case 'datetime_query':if(/\b(?:faltan|quedan|falta|queda|cae|caera|en [a-z]+ (?:es|son))\b/.test(t)||lug)return null;
+   if(/\b(?:dia|fecha|estamos)\b/.test(t))return '¿Qué día es hoy?';if(/\bhora\b/.test(t))return '¿Qué hora es?';return null;
+  case 'news_query':return /\b(?:noticias?|pasando|actualidad|novedades|titulares|ultima hora|periodico|telediario)\b/.test(t)?'Dime las noticias':null;
+  case 'general_joke':return /\b(?:chiste|gracioso|graciosa|reir|risa|broma)\b/.test(t)?'Cuéntame un chiste':null;
+  case 'play_music':var art=(String(raw).match(/\b(?:de|a) ([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?: [A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)/)||[])[1];return /\b(?:pon|ponme|musica|cancion|canciones|escuchar|bailar|reproduce)\b/.test(t)?(art?'Pon música de '+art:'Pon música'):null;
+ }
+ return null}
+
+
+/* ---------- 17. preferencias dichas en la charla, aplicadas también a lo que dice Mini Pony ---------- */
+// PONY.prefs() ya las guarda («a partir de ahora contéstame más corto», «no me gusta que uses emojis») y van a la nube; aquí se aplican en el aparato.
+var EMOJI=/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}\u{200D}]/gu;
+function aplicaPrefs(text,prefs){var x=String(text||''),ps=(prefs||[]).map(norm).join(' | ');if(!ps||/\b024\b|\b112\b/.test(x))return x;
+ var cola=(x.match(/\s*\((?:Hoy voy sin cerebro[^)]*)\)\s*$/)||[''])[0];x=x.slice(0,x.length-cola.length);
+ if(/\b(?:sin|no|nada de|menos) (?:\w+ )?emojis?\b|\bemojis? no\b/.test(ps))x=x.replace(EMOJI,'').replace(/\s{2,}/g,' ').trim();
+ var mv=ps.match(/\bno me (?:llames|digas) (carino|cielo|corazon|guapa|guapo|reina|rey|bonita|bonito|nena|nene|tesoro|mi vida)\b/g);
+ if(mv)mv.forEach(function(z){var w=z.split(' ').pop(),re=new RegExp('[,\\s]*\\b'+w.replace('carino','cari[ñn]o').replace('corazon','coraz[óo]n')+'\\b','gi');x=x.replace(re,'').replace(/\s+([.!?])/g,'$1')});
+ if(/\b(?:mas corto|mas cortas|cortito|breve|resumido|al grano|no te enrolles|sin rollo|menos rollo|menos largo)\b/.test(ps)&&!/\b(?:mas largo|mas detalle|con detalle|explicame bien)\b/.test(ps)){
+  var fr=x.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g)||[x];if(fr.length>2){var q=fr.filter(function(f){return /\?\s*$/.test(f)});x=fr.slice(0,2).join('').trim();if(q.length&&!/\?\s*$/.test(x)&&fr.indexOf(q[q.length-1])>1)x+=' '+q[q.length-1].trim()}}
+ return x+cola}
+
+
+/* ---------- 18. frases distintas que dicen lo mismo (sinónimos del Wikcionario, src/web/lengua_sinonimos.js) ---------- */
+// Cuando Mía no ha entendido: cambia las palabras que sus reglas no conocen por un sinónimo que sí («he hallado las gafas» → «he encontrado las gafas»).
+function parafrasis(raw){var S=(typeof window!=='undefined'&&window.LENGUA_SIN)||null;if(!S)return null;
+ var G=(typeof window!=='undefined'&&window.Gramatica)||null,cambio=false;
+ var out=String(raw||'').split(/(\s+)/).map(function(tk){if(/^\s+$/.test(tk)||!tk)return tk;
+  var mm=tk.match(/^([¿¡"'(«]*)(.*?)([?!.,;:)"'»…]*)$/),w=mm[2],k=norm(w);if(!k||k.length<4)return tk;
+  if(S[k]){cambio=true;return mm[1]+S[k]+mm[3]}
+  var p=k.match(/^(.{3,})(ado|ada|ados|adas|ido|ida|idos|idas)$/);
+  if(p){var lem=[p[1]+'ar',p[1]+'er',p[1]+'ir'].filter(function(x){return S[x]})[0];if(lem){var t=S[lem],suf=/ar$/.test(t)?'ad':'id';cambio=true;return mm[1]+t.slice(0,-2)+suf+p[2].slice(2)+mm[3]}}
+  if(G&&G.verbo){var v=G.verbo(k);if(v&&S[v.lema]&&G.conjuga){var c=G.conjuga(S[v.lema],(v.personas||[])[0],v.tiempo);if(c){cambio=true;return mm[1]+c+mm[3]}}}
+  var g=k.match(/^(.{3,})(ando|iendo)$/);if(g){var lg=[g[1]+'ar',g[1]+'er',g[1]+'ir'].filter(function(x){return S[x]})[0];if(lg){var tg=S[lg];cambio=true;return mm[1]+tg.slice(0,-2)+(/ar$/.test(tg)?'ando':'iendo')+mm[3]}}
+  return tk}).join('');
+ return cambio?out:null}
+
 /* ---------- todo junto ---------- */
 function dictado(raw,opc){
  // Devuelve {txt, cambios:[[antes,después]]}. Respeta mayúsculas de nombres propios y siglas.
@@ -506,7 +561,7 @@ function alegria(txt){var t=norm(txt),m=t.match(BUENA);if(!m||t.split(' ').lengt
  var res=(m[2]||'').trim();if(!res)return null;var gusta=/^(?:me encanta|me encantan|me chifla|me fascina|adoro|como me gusta|lo que mas me gusta)/.test(m[1]);
  if(gusta&&/^(?:que|cuando) /.test(res))gusta=false;   // «me encanta que me hablen…»: depende de otros, puede ser ironía
  return {gusta:gusta,logro:LOGRO.test(t),res:res,duda:!gusta&&!LOGRO.test(t)}}
-var API={sinRepetir:sinRepetir,correccion:correccion,respuestaCorta:respuestaCorta,sentido:sentido,ordenNegada:ordenNegada,yaNo:yaNo,litote:litote,mundano:mundano,alegria:alegria,esLogro:function(t){return LOGRO.test(norm(t))},ironia:ironia,emocion:emocion,rasgos:rasgos,nb:nb,desempaca:desempaca,cargaEmocion:cargaEmocion,cargaIntencion:cargaIntencion,intencion:intencion,norm:norm,existe:existe,rango:rango,corrige1:corrige1,diminutivo:diminutivo,dictado:dictado,numeros:numeros,negacion:negacion,niega:niega,
+var API={parafrasis:parafrasis,aplicaPrefs:aplicaPrefs,encamina:encamina,limiteOlvida:limiteOlvida,limite:limite,sinRepetir:sinRepetir,correccion:correccion,respuestaCorta:respuestaCorta,sentido:sentido,ordenNegada:ordenNegada,yaNo:yaNo,litote:litote,mundano:mundano,alegria:alegria,esLogro:function(t){return LOGRO.test(norm(t))},ironia:ironia,emocion:emocion,rasgos:rasgos,nb:nb,desempaca:desempaca,cargaEmocion:cargaEmocion,cargaIntencion:cargaIntencion,intencion:intencion,norm:norm,existe:existe,rango:rango,corrige1:corrige1,diminutivo:diminutivo,dictado:dictado,numeros:numeros,negacion:negacion,niega:niega,
  modo:modo,partes:partes,entidades:entidades,eliptica:eliptica,referencia:referencia,aclara:aclara,analiza:analiza,entrada:entrada,
  mia:function(txt){apunta('mia',txt)},tu:function(txt){apunta('tu',txt)},turnos:function(){return TURNOS.slice()},olvida:function(){TURNOS.length=0}};
 if(typeof window!=='undefined')window.LENGUA=API;

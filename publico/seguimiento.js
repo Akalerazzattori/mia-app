@@ -62,11 +62,36 @@ function pendiente(ahora){if(!puede())return null;ahora=ahora||new Date();var h=
   if(listo){out={r:'Por cierto, ¿qué tal '+(/^(?:el|la|los|las|tu) /.test(x.ev)?x.ev.replace(/^el /,'el ').replace(/^tu /,'tu '):x.ev)+'?',ev:x.ev};D.ev.splice(i,1);guarda();break}
   if(h-x.cu>3*864e5){D.ev.splice(i,1);i--;guarda()}}
  if(out){out.r=out.r.replace(/\bqué tal el /,'qué tal el ').replace(/\bqué tal a el\b/,'qué tal el');return out}
+ var bw=bienestar(ahora);if(bw)return bw;
  var hoy=ahora.getDate(),mes=ahora.getMonth(),clave=ahora.getFullYear()+'-'+mes+'-'+hoy;
  for(var j=0;j<D.fe.length;j++){var f=D.fe[j];if(f.d===hoy&&f.m===mes&&f.dicho!==clave){f.dicho=clave;guarda();
   return {r:f.que==='cumpleanos'?'¡Hoy es el cumpleaños de '+f.quien+'! 🎂 ¿Le vas a felicitar?':f.que==='santo'?'Hoy es el santo de '+f.quien+' 😊.':'¡Hoy es vuestro aniversario! 💕 ¿Lo celebráis?'}}}
  return null}
-function orden(raw){var t=norm(raw),m;
+
+/* ---------- bienestar, solo si la persona lo pide (a algunos mayores les molestaban las preguntas de ElliQ) ---------- */
+function bienestarOrden(t){
+ if(/^(?:(?:mia )?(?:preguntame|pregunta) (?:cada (?:dia|manana) )?(?:como he dormido|que tal he dormido)(?: cada (?:dia|manana))?|cuidame cada dia|preguntame cada dia como estoy|activa (?:el )?bienestar)$/.test(t)){D.bien=1;guarda();return {r:'¡Hecho! Cada mañana, la primera vez que me hables, te preguntaré qué tal has dormido, y alguna tarde si has hablado con alguien. Para quitarlo, di «no me preguntes cada día».',e:'contenta'}}
+ if(/^(?:no me preguntes (?:cada dia|como he dormido|como estoy cada dia)|quita (?:el )?bienestar|desactiva (?:el )?bienestar)$/.test(t)){D.bien=0;guarda();return {r:'Vale, ya no te pregunto cada día. Si algún día quieres, di «pregúntame cada día cómo he dormido».',e:'curiosa'}}
+ return null}
+function bienestar(ahora){if(!D.bien)return null;var h=ahora.getHours(),k=ahora.getFullYear()+'-'+ahora.getMonth()+'-'+ahora.getDate();
+ if(h>=6&&h<12&&D.bienM!==k){D.bienM=k;guarda();return {r:'Por cierto, ¿qué tal has dormido?'}}
+ if(h>=18&&h<22&&D.bienT!==k&&ahora.getDay()%2===0){D.bienT=k;guarda();return {r:'Por cierto, ¿has hablado hoy con alguien? Si te apetece, podemos llamar a alguien de tu gente.'}}
+ return null}
+
+/* ---------- proponer hablar con su gente (Mía no puede llamar: anima a hacerlo) ---------- */
+// Solo con frases claras de distancia («hace mucho que no hablo con mi hermano», «mi hija no me llama nunca»), nunca con «echo de menos»
+// (a menudo es alguien que ha muerto) ni si en la charla reciente sale una muerte.
+var MUERTE=/\b(?:murio|ha muerto|fallecio|ha fallecido|fallecid[oa]|ya no esta|en el cielo|entierro|funeral|tanatorio|viud[oa]|perdi a|he perdido a|se fue para siempre)\b/;
+function gente(raw,recientes){if(!puede())return null;var t=norm(raw),m,q=null;
+ if(MUERTE.test(t)||(recientes||[]).some(function(x){return MUERTE.test(norm(x))}))return null;
+ if((m=t.match(/\bhace (?:mucho|tiempo|siglos|meses|anos|semanas) que no (?:hablo|he hablado|veo|he visto|se nada) (?:con |a |de )?(mi|mis) ([a-zñ]+)\b/)))q=m[2];
+ else if((m=t.match(/\b(?:mi|mis) ([a-zñ]+) (?:no me (?:llama|llaman|escribe|escriben|visita|visitan|coge el telefono)|ya no me (?:llama|llaman|escribe|visita))\b/)))q=m[1];
+ else if((m=t.match(/\bno (?:se|he sabido) nada de (mi|mis) ([a-zñ]+)\b/)))q=m[2];
+ if(!q||!/^(?:hij[oa]s?|herman[oa]s?|madre|padre|mama|papa|abuel[oa]s?|niet[oa]s?|sobrin[oa]s?|prim[oa]s?|ti[oa]s?|amig[oa]s?|cunad[oa]s?|suegr[oa]s?|novi[oa]|pareja|nuera|yerno|vecin[oa]s?)$/.test(q))return null;
+ var k='g-'+q+'-'+new Date().toDateString();if(D[k])return null;D[k]=1;guarda();
+ var pl=/s$/.test(q),tu=(pl?'tus ':'tu ')+q.replace('mama','mamá').replace('papa','papá').replace(/n(?=[oa]s?$)/,'n').replace('cunad','cuñad');
+ return 'Por cierto, ¿y si '+(pl?'les':'le')+' das tú un toque hoy a '+tu+'? A veces la otra persona también está esperando a que llamen. Si quieres, te ayudo a pensar qué '+(pl?'decirles':'decirle')+'.'}
+function orden(raw){var t=norm(raw),m;var bo=bienestarOrden(t);if(bo)return bo;
  if(/^(?:que tienes apuntado de mi|que cosas me vas a preguntar|que fechas tienes apuntadas|que cumpleanos tienes apuntados)$/.test(t)){
   if(!D.ev.length&&!D.fe.length)return {r:'No tengo nada pendiente. Si me cuentas «mañana tengo médico», luego te pregunto qué tal; y si me dices cumpleaños de tu gente, te los recuerdo.',e:'curiosa'};
   var p=D.ev.map(function(x){return x.ev}).concat(D.fe.map(function(x){return (x.que==='cumpleanos'?'el cumpleaños de ':'el '+x.que+' de ')+x.quien+' ('+x.d+' de '+MESES[x.m]+')'}));
@@ -74,7 +99,7 @@ function orden(raw){var t=norm(raw),m;
  if(/^(?:olvida|borra) (?:todo )?lo que tienes apuntado(?: de mi)?$/.test(t)){D={ev:[],fe:[]};guarda();return {r:'Hecho, lo he borrado todo.',e:'curiosa'}}
  if((m=t.match(/^(?:no me preguntes|no hace falta que me preguntes) (?:por |por el |por la |por lo de )?(.+)$/))){var n0=D.ev.length;D.ev=D.ev.filter(function(x){return norm(x.ev).indexOf(m[1])<0});guarda();if(D.ev.length<n0)return {r:'Vale, no te pregunto por eso.',e:'curiosa'}}
  return null}
-var API={oye:oye,pendiente:pendiente,orden:orden,cuando:cuando,datos:function(){return JSON.parse(JSON.stringify(D))},olvida:function(){D={ev:[],fe:[]};guarda()}};
+var API={gente:gente,oye:oye,pendiente:pendiente,orden:orden,cuando:cuando,datos:function(){return JSON.parse(JSON.stringify(D))},olvida:function(){D={ev:[],fe:[]};guarda()}};
 if(typeof window!=='undefined')window.SEGUIR=API;
 if(typeof module!=='undefined')module.exports=API;
 })();
