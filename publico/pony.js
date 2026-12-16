@@ -149,6 +149,28 @@ var PONY = (function () {
     }
     var ok = apuntarHecho(t); return [ok || quitados.length > 0, quitados];
   }
+  // v162 (punto 18): lo que cuenta de pasada («mi hija vive en Madrid») contra lo apuntado («Su hija vive en Barcelona»). Solo frases afirmativas
+  // en primera persona con el mismo verbo y la misma preposición y un dato distinto. Devuelve el hecho viejo (y lo corrige) o null.
+  function contradice(texto) {
+    var tn = st(String(texto || '').toLowerCase()).replace(/[¡!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!tn || /\?/.test(String(texto)) || PRIV().sin_memoria || otraActiva()) return null;
+    var m = tn.match(/^(?:(?:pues|oye|mira|bueno|ya|y|que sepas que|te cuento que)[, ]+)*mis? ([a-z]{3,15}(?: [a-z]{3,15})?) (se llaman?|viven?|trabajan?|estudia|cumple) (en|de|con|el|los|la)? ?(.{2,60})$/);
+    if (!m || /\b(?:no|nunca|ya no|antes|creo|quiza|igual|a lo mejor)\b/.test(m[4])) return null;
+    var vr = m[2].split(' ').pop().slice(0, 4), suj = raicesSet(m[1]), val = st(m[4]).trim(), prep = m[3] || '';
+    if (!Object.keys(suj).length) return null;
+    var viejo = null;
+    hechos().some(function (h) { var hn = st(h.toLowerCase()), rs = raicesSet(hn);
+      if (!Object.keys(suj).every(function (k) { return rs[k]; })) return false;
+      var mm = hn.match(new RegExp('\\b(' + esc(vr) + '\\w*) ?(en|de|con|el|los|la)? ?([^.]{2,60})'));
+      if (!mm || (mm[2] || '') !== prep) return false;
+      var v2 = mm[3].trim(); if (!v2 || v2 === val || v2.indexOf(val) === 0 || val.indexOf(v2) === 0) return false;
+      viejo = h; return true; });
+    if (!viejo) return null;
+    var nuevo = persona(String(texto).replace(/^[ .!¡]+|[ .!¡]+$/g, ''), P3);
+    if (vetado(nuevo) || saludSinPermiso(nuevo)) return null;
+    apuntarCorrigiendo(cap1(nuevo.trim()));
+    return viejo;
+  }
   var P3 = { mi: 'su', mis: 'sus', tengo: 'tiene', vivo: 'vive', trabajo: 'trabaja', estudio: 'estudia', naci: 'nació', cumplo: 'cumple', odio: 'odia', prefiero: 'prefiere', estoy: 'está', soy: 'es', me: 'le', conmigo: 'con él/ella', yo: '' };
   var P2 = { mi: 'tu', mis: 'tus', tengo: 'tienes', vivo: 'vives', trabajo: 'trabajas', estudio: 'estudias', naci: 'naciste', cumplo: 'cumples', odio: 'odias', prefiero: 'prefieres', estoy: 'estás', soy: 'eres', me: 'te', conmigo: 'contigo', yo: 'tú' };
   var ANTES = { mi: 1, su: 1, tu: 1, el: 1, un: 1, la: 1, una: 1, este: 1, ese: 1, nuevo: 1 };
@@ -219,7 +241,7 @@ var PONY = (function () {
     if (m && !otraActiva()) {
       var tx = texto.replace(/^[ .!¡?¿]+|[ .!¡?¿]+$/g, '').match(/que (.{6,200})$/i);
       if (PRIV().sin_memoria) return SINMEM;
-      return apuntarCorrigiendo(tx ? tx[1] : m[1])[0] ? 'Apuntado. Me acordaré.' : 'Eso ya lo tenía apuntado.';
+      var ac = apuntarCorrigiendo(tx ? tx[1] : m[1]); return ac[1].length ? 'Apuntado. Antes tenía «' + ac[1][0].replace(/[.]+$/, '') + '»; lo cambio por esto.' : ac[0] ? 'Apuntado. Me acordaré.' : 'Eso ya lo tenía apuntado.';
     }
     return null;
   }
@@ -410,6 +432,7 @@ var PONY = (function () {
             if (m && EMOS.indexOf(sinT(m[1])) >= 0) { emo = sinT(m[1]); r = r.slice(m[0].length); }
             r = r.replace(/[\[(]\s*([A-Za-zÁÉÍÓÚáéíóúñÑ]+)\s*[\])]/g, function (t, w) { return EMOS.indexOf(sinT(w)) >= 0 ? '' : t; }).replace(/\s{2,}/g, ' ').trim();
             r = limpiar(r); reg(p, true); if (!solo) histMarca(p);
+            if (!esOtra) r = vigilaRecuerdos(r, sistema + extra + ' ' + hist.map(function (h) { return h.role === 'user' ? h.content : ''; }).join(' '));   // v163 (punto 11)
             guardarCharla(conv, 'user', texto); guardarCharla(conv, 'assistant', r);
             return { reply: r, emotion: emo, modelo: p, recuerdos: recs.length, otra: esOtra, apunto: !!ap, energia: energia() };
           }, function (e) {
@@ -435,6 +458,23 @@ var PONY = (function () {
       });
     });
   }
+
+  /* ---------- v163 (punto 11): memoria que inventa ----------
+     Si el cerebro dice «me dijiste que…» / «me contaste que…», se mira si eso está en lo que Mía sabe de verdad (lo apuntado, la ficha,
+     los recuerdos encontrados, los resúmenes y lo hablado en esta charla). Si casi nada de lo que afirma está ahí, no lo da por dicho:
+     «me dijiste que X» pasa a «creo recordar que X, ¿es así?». Se cuenta en el aparato (pony_est.mem: cuántas veces afirma y cuántas
+     sin base, solo números) para medirlo; PONY.memoriaMedida() lo devuelve. */
+  var AFIRMA_RE = /\b(me (?:dijiste|contaste|comentaste|explicaste|hab[ií]as dicho|hab[ií]as contado|has dicho|has contado)|(?:como|seg[uú]n) me (?:dijiste|contaste|comentaste)|recuerdo que me (?:dijiste|contaste|comentaste))( que)?\s+([^.?!]{6,160})/i;
+  function raicesDe(t) { var o = {}; (st(String(t || '').toLowerCase()).match(/[a-zñ0-9]{4,}/g) || []).forEach(function (w) { if (!U.STOPW[w]) o[U.raiz(w)] = 1; }); return o; }
+  function vigilaRecuerdos(r, fuente) {
+    var m = String(r || '').match(AFIRMA_RE); if (!m) return r;
+    var e = EST(); e.mem = e.mem || { afirma: 0, sin_base: 0, desde: Date.now() }; e.mem.afirma++;
+    var dice = Object.keys(raicesDe(m[3])), hay = raicesDe(fuente), dentro = dice.filter(function (k) { return hay[k]; }).length;
+    if (!dice.length || dentro / dice.length >= 0.5) { guardarEst(); return r; }
+    e.mem.sin_base++; guardarEst();
+    return r.replace(m[0], 'creo recordar' + (m[2] || ' que') + ' ' + m[3] + ' (¿es así?)').replace(/^creo/, 'Creo');
+  }
+  function memoriaMedida() { var x = EST().mem || { afirma: 0, sin_base: 0 }; return { afirma: x.afirma, sin_base: x.sin_base, desde: x.desde || null, pct: x.afirma ? Math.round(100 * x.sin_base / x.afirma) : null }; }
 
   /* ---------- reflexión (en el móvil no hay «de noche»: se hace al abrir, una vez al día, sin cerebro) ---------- */
   function fusionarHechos() {
@@ -491,6 +531,6 @@ var PONY = (function () {
   function olvidarEsperas() { var e = EST(); e.cool = {}; e.motivo = {}; e.sondeo = {}; guardarEst(); }
 
   return { permisoNube: permisoNube, permisoSalud: permisoSalud, esSalud: esSalud, saludSinPermiso: saludSinPermiso, preguntar: preguntar, energia: energia, estado: estado, olvidarEsperas: olvidarEsperas, reflexionar: reflexionar,
-    nombre: nombre, ponerNombre: ponerNombre, ponerPreferencia: ponerPreferencia, hechos: hechos, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, hoyConv: hoyConv,
+    nombre: nombre, ponerNombre: ponerNombre, contradice: contradice, memoriaMedida: memoriaMedida, _vigila: vigilaRecuerdos, ponerPreferencia: ponerPreferencia, hechos: hechos, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, hoyConv: hoyConv,
     _t: { persona: persona, P2: P2, P3: P3, esPreferencia: esPreferencia, esCorreccion: esCorreccion, analizar429: analizar429, apuntarCorrigiendo: apuntarCorrigiendo, otraPersona: otraPersona, confirmarNombre: confirmarNombre, ordenesMemoria: ordenesMemoria } };
 })();

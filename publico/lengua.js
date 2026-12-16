@@ -28,6 +28,10 @@ function carga(){if(RANGO)return;RANGO=Object.create(null);FORMA=Object.create(n
  for(var i=0;i<L.length;i++){var w=L[i];if(!w)continue;var k=clave(w);if(!(k in RANGO)){RANGO[k]=i;FORMA[k]=w}}}
 var NOMBRES=null;function nombres(){if(!NOMBRES){NOMBRES=Object.create(null);String((typeof window!=='undefined'&&window.LENGUA_NOMBRES_TXT)||'').split(' ').forEach(function(n){if(n)NOMBRES[n]=1})}return NOMBRES}
 function esNombre(w){return clave(w) in nombres()}
+// v163: municipios de España (src/web/lengua_lugares.js, INE): «vivo en malgrat de mar», «soy de león»
+var LUG=null,LUGT=null;function lugaresIdx(){if(!LUG){LUG=Object.create(null);LUGT=Object.create(null);String((typeof window!=='undefined'&&window.LENGUA_LUGARES_TXT)||'').split('|').forEach(function(x){var k=norm(x.replace(/'/g,' '));if(!k)return;if(!(k in LUG))LUG[k]=x;k.split(' ').forEach(function(w){if(w.length>=5)LUGT[w]=1})})}return LUG}
+function esLugarPal(w){lugaresIdx();return norm(w) in LUGT}
+function lugarEn(toks,i){var L=lugaresIdx();for(var n=Math.min(6,toks.length-i);n>=1;n--){var k=toks.slice(i,i+n).join(' ');if(k in L&&(n>1||k.length>=4))return {n:n,nombre:L[k]}}return null}
 // palabras que parecen de otro idioma (inglés sobre todo): no se tocan
 var EXTRANJ=/[wk]|sh|th|ph|ck|hn|mpl|oo|ee|ou|gh|tz|dh|hh|yn|[^aeiou]y$|x$|[^aeiou]x|^[^aeiouáéíóú]*$|[^aeiouáéíóúdlnrszjyx]$|([^lrcn])\1/;
 function existe(w){carga();return clave(w) in RANGO}
@@ -95,7 +99,7 @@ function familia2(k){
 function corrige1(w){
  // w: palabra en minúscula, sin signos. Devuelve la palabra corregida o null.
  carga();var k=clave(w);if(k in RANGO)return null;
- if(k.length<4||PROTEGE.test(k)||/\d/.test(k)||esNombre(k))return null;
+ if(k.length<4||PROTEGE.test(k)||/\d/.test(k)||esNombre(k)||esLugarPal(k))return null;
  if(/k/.test(k)&&!/[wy]|sh|th/.test(k)){var kq=k.replace(/k(?=[ei])/g,'qu').replace(/k/g,'c');if(kq in RANGO&&RANGO[kq]<30000)return FORMA[kq]}   // «kasa», «kiere»
  if(EXTRANJ.test(k)||familia(k))return null;
  var mejor=null,pm=1e18,e=edits1(k),i,c,p;
@@ -250,6 +254,13 @@ function entidades(raw){carga();
  out.cosasArt=[];
  while((m=re.exec(t))){var c=m[1]+(m[2]?' de '+m[2]:'');if(!NOCOSA.test(m[1])&&out.personas.map(norm).indexOf(m[1])<0&&out.cosas.indexOf(c)<0){out.cosas.push(c);out.cosasArt.push(m[0].replace(/^(mi|mis)\b/,function(x){return x==='mi'?'tu':'tus'}))}}
  // lugares: «en Sevilla», «a Madrid», también en minúscula si viene tras «en/a» y no es palabra corriente
+ // v163: municipios de verdad tras «en/a/de/desde/hasta/hacia/para» (el nombre más largo que case: «sant pol de mar»). Una sola palabra
+ // corriente («en granada» sí, «de paso» no) solo cuenta tras «vivo/soy/nací/voy…» o con mayúscula.
+ var tk=t.split(' '),rw=r.replace(/[¿?¡!.,;:]/g,' ').trim().split(/\s+/);for(var ti=0;ti<tk.length-1;ti++){if(!/^(?:en|a|de|desde|hasta|hacia|para)$/.test(tk[ti]))continue;var lg=lugarEn(tk,ti+1);if(!lg)continue;
+  var corriente=lg.n===1&&existe(tk[ti+1])&&(RANGO[clave(tk[ti+1])]||1e9)<20000;
+  if(corriente&&!/^[A-ZÁÉÍÓÚÑ]/.test(rw[ti+1]||'')&&!/^(?:vivo|vive|vives|viven|soy|es|eres|somos|son|nacio|naci|naciste|nacido|nacida|estoy|esta|estas|estamos|voy|va|vas|vamos|vengo|viene|vuelvo|vuelve|trabajo|trabaja|veraneo|veranea|llego|llega|salgo|sale)$/.test(tk[ti-1]||''))continue;
+  if(out.lugares.map(norm).indexOf(norm(lg.nombre))<0)out.lugares=out.lugares.filter(function(x){return norm(lg.nombre).indexOf(norm(x))<0}).concat([lg.nombre]);ti+=lg.n}
+ if(out.lugares.length)out.personas=out.personas.filter(function(p){return !out.lugares.some(function(l){return l.split(/[\s']+/).length>1&&norm(l).split(' ').indexOf(norm(p))>=0})});
  re=/\b(?:en|a|desde|hasta|de)\s+([a-zñ]{4,}(?:\s+de\s+[a-zñ]{3,})?)\b/g;
  while((m=re.exec(t))){var w=m[1].split(' ')[0];if(!existe(w)&&out.lugares.map(norm).indexOf(m[1])<0)out.lugares.push(m[1])}
  return out}
@@ -305,17 +316,29 @@ function rasgos(txt){var ws=norm(txt).split(' ').filter(Boolean),o=[],i;
 // Modelos Naive Bayes compactos: {cs:[clases], c:[frases por clase], n:[rasgos por clase], f:{rasgo:'clase36:n,…'}}
 function desempaca(m){if(!m||!m.cs)return m||null;var cs=m.cs,o={c:{},n:{},f:{}};cs.forEach(function(c,i){o.c[c]=m.c[i];o.n[c]=m.n[i]});
  for(var f in m.f){var d={};m.f[f].split(',').forEach(function(x){var p=x.split(':');d[cs[parseInt(p[0],36)]]=+p[1]});o.f[f]=d}return o}
-function nb(M,txt){if(!M)return {id:null,p:0,top:[]};
+function nb(M,txt,P){if(!M)return {id:null,p:0,top:[]};var W=3;P=P&&P.f?P:null;   // P: lo aprendido de esta persona (pesa 3 veces)
  var cs=Object.keys(M.c),tot=0,V=M.V||(M.V=Object.keys(M.f).length),sc={},i,f=rasgos(txt);cs.forEach(function(c){tot+=M.c[c]});
- cs.forEach(function(c){var s=Math.log(M.c[c]/tot);for(i=0;i<f.length;i++){var fc=M.f[f[i]];if(!fc)continue;s+=Math.log(((fc[c]||0)+0.1)/(M.n[c]+0.1*V))}sc[c]=s});
+ cs.forEach(function(c){var nc=M.n[c]+(P&&P.n[c]?P.n[c]*W:0),s=Math.log(M.c[c]/tot);for(i=0;i<f.length;i++){var fc=M.f[f[i]],pc=P&&P.f[f[i]];if(!fc&&!pc)continue;s+=Math.log((((fc&&fc[c])||0)+((pc&&pc[c])||0)*W+0.1)/(nc+0.1*V))}sc[c]=s});
  var mx=-1e18;cs.forEach(function(c){if(sc[c]>mx)mx=sc[c]});var z=0;cs.forEach(function(c){sc[c]=Math.exp(sc[c]-mx);z+=sc[c]});
  var top=cs.map(function(c){return [c,sc[c]/z]}).sort(function(a,b){return b[1]-a[1]}).slice(0,3);
- var conocidas=f.filter(function(x){return M.f[x]}).length;
+ var conocidas=f.filter(function(x){return M.f[x]||(P&&P.f[x])}).length;
  return {id:top[0][0],p:conocidas?top[0][1]:0,top:top,conocidas:conocidas}}
 var INT=null,EMO=null;
 function cargaIntencion(m){INT=desempaca(m)}
 function cargaEmocion(m){EMO=desempaca(m)}
-function intencion(txt){if(!INT&&typeof window!=='undefined'&&window.LENGUA_INT)INT=desempaca(window.LENGUA_INT);return nb(INT,txt)}
+function intencion(txt,soloBase){if(!INT&&typeof window!=='undefined'&&window.LENGUA_INT)INT=desempaca(window.LENGUA_INT);return nb(INT,txt,soloBase?null:persIntencion())}
+// v163 (punto 4): el clasificador se ajusta a cada persona. Cuando Mía aprende que una frase suya quería decir otra que sí entiende
+// (aprende.js), sus palabras suman para esa intención aquí mismo, en el móvil (localStorage mia_int_yo). Así entiende también
+// frases parecidas, no solo la misma. Se borra con «olvida lo que has aprendido»; en modo sin memoria no aprende.
+var PERS=null;function persIntencion(){if(PERS)return PERS;try{PERS=JSON.parse(localStorage.getItem('mia_int_yo'))}catch(e){}if(!PERS||!PERS.f)PERS={c:{},n:{},f:{}};return PERS}
+function aprendeIntencion(mala,buena){var r=intencion(buena,true);if(!r.id||r.p<0.9||r.conocidas<2)return null;
+ try{if(window.PRIV&&window.PRIV.sin_memoria)return null}catch(e){}
+ var P=persIntencion(),f=rasgos(mala);P.c[r.id]=(P.c[r.id]||0)+1;P.ej=(P.ej||[]).concat([[norm(mala),r.id]]).slice(-200);f.forEach(function(x){(P.f[x]=P.f[x]||{})[r.id]=(P.f[x][r.id]||0)+1;P.n[r.id]=(P.n[r.id]||0)+1});
+ var ks=Object.keys(P.f);if(ks.length>3000)ks.slice(0,ks.length-3000).forEach(function(k){delete P.f[k]});
+ try{localStorage.setItem('mia_int_yo',JSON.stringify(P))}catch(e){}return r.id}
+function tri3(n){var q=' '+norm(n)+' ',m={};for(var i=0;i<q.length-2;i++){var g=q.slice(i,i+3);m[g]=(m[g]||0)+1}return m}
+function parecido(a,b){var x=tri3(a),y=tri3(b),d=0,na=0,nb2=0,k;for(k in x){na+=x[k]*x[k];if(y[k])d+=x[k]*y[k]}for(k in y)nb2+=y[k]*y[k];return d/Math.sqrt(na*nb2||1)}
+function olvidaIntencion(){PERS={c:{},n:{},f:{}};try{localStorage.removeItem('mia_int_yo')}catch(e){}}
 
 
 /* ---------- 10. emoción (señales claras por reglas; si no, Naive Bayes sobre XED, src/web/lengua_emocion.js) ---------- */
@@ -469,16 +492,18 @@ function limite(txt){var t=norm(txt);if(!INSULTO.test(t))return null;var ahora=D
 /* ---------- 16. encaminar por intención (cuando las reglas no han entendido y no hay nube) ---------- */
 // Solo con mucha seguridad, y siempre hacia una frase que las reglas de Mía ya saben contestar.
 function encamina(raw){var r=intencion(raw);if(!r.id||r.p<0.97||r.conocidas<2)return null;
+ // v163: si lo decide lo aprendido de esta persona (al menos 2 rasgos suyos para esa intención), no hace falta la palabra clave
+ var P=persIntencion(),yo=rasgos(raw).filter(function(x){return P.f[x]&&P.f[x][r.id]}).length>=2&&(P.ej||[]).some(function(x){return x[1]===r.id&&parecido(x[0],raw)>=0.7});
  var t=norm(raw),e=entidades(raw),lug=(e.lugares||[])[0],fe=(t.match(/\b(?:pasado manana|manana|hoy|este fin de semana|el fin de semana|esta tarde|esta noche|el (?:lunes|martes|miercoles|jueves|viernes|sabado|domingo))\b/)||[''])[0].replace(/\bmanana\b/,'mañana').replace(/miercoles/,'miércoles').replace(/sabado/,'sábado');
  if(!lug){var ml=String(raw).match(/\ben ([A-Za-zÁÉÍÓÚÑáéíóúñ]+(?: de [A-Za-zÁÉÍÓÚÑáéíóúñ]+)?)\s*[?.!]*$/);if(ml&&!/^(?:casa|serio|general|realidad|el|la|los|las)$/i.test(ml[1]))lug=ml[1]}
  switch(r.id){
-  case 'weather_query':if(!/\b(?:tiempo|llover|llovera|llueve|lluvia|paraguas|frio|calor|sol|nublado|nubes|nieve|nevar|temperatura|grados|abrigo|viento|tormenta)\b/.test(t))return null;
+  case 'weather_query':if(!yo&&!/\b(?:tiempo|llover|llovera|llueve|lluvia|paraguas|frio|calor|sol|nublado|nubes|nieve|nevar|temperatura|grados|abrigo|viento|tormenta)\b/.test(t))return null;
    return '¿Qué tiempo hace'+(fe?' '+fe:'')+(lug?' en '+lug:'')+'?';
   case 'datetime_query':if(/\b(?:faltan|quedan|falta|queda|cae|caera|en [a-z]+ (?:es|son))\b/.test(t)||lug)return null;
    if(/\b(?:dia|fecha|estamos)\b/.test(t))return '¿Qué día es hoy?';if(/\bhora\b/.test(t))return '¿Qué hora es?';return null;
-  case 'news_query':return /\b(?:noticias?|pasando|actualidad|novedades|titulares|ultima hora|periodico|telediario)\b/.test(t)?'Dime las noticias':null;
-  case 'general_joke':return /\b(?:chiste|gracioso|graciosa|reir|risa|broma)\b/.test(t)?'Cuéntame un chiste':null;
-  case 'play_music':var art=(String(raw).match(/\b(?:de|a) ([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?: [A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)/)||[])[1];return /\b(?:pon|ponme|musica|cancion|canciones|escuchar|bailar|reproduce)\b/.test(t)?(art?'Pon música de '+art:'Pon música'):null;
+  case 'news_query':return yo||/\b(?:noticias?|pasando|actualidad|novedades|titulares|ultima hora|periodico|telediario)\b/.test(t)?'Dime las noticias':null;
+  case 'general_joke':return yo||/\b(?:chiste|gracioso|graciosa|reir|risa|broma)\b/.test(t)?'Cuéntame un chiste':null;
+  case 'play_music':var art=(String(raw).match(/\b(?:de|a) ([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?: [A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)/)||[])[1];return yo||/\b(?:pon|ponme|musica|cancion|canciones|escuchar|bailar|reproduce)\b/.test(t)?(art?'Pon música de '+art:'Pon música'):null;
  }
  return null}
 
@@ -486,12 +511,12 @@ function encamina(raw){var r=intencion(raw);if(!r.id||r.p<0.97||r.conocidas<2)re
 /* ---------- 17. preferencias dichas en la charla, aplicadas también a lo que dice Mini Pony ---------- */
 // PONY.prefs() ya las guarda («a partir de ahora contéstame más corto», «no me gusta que uses emojis») y van a la nube; aquí se aplican en el aparato.
 var EMOJI=/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}\u{200D}]/gu;
-function aplicaPrefs(text,prefs){var x=String(text||''),ps=(prefs||[]).map(norm).join(' | ');if(!ps||/\b024\b|\b112\b/.test(x))return x;
+function aplicaPrefs(text,prefs,entero){var x=String(text||''),ps=(prefs||[]).map(norm).join(' | ');if(!ps||/\b024\b|\b112\b/.test(x))return x;
  var cola=(x.match(/\s*\((?:Hoy voy sin cerebro[^)]*)\)\s*$/)||[''])[0];x=x.slice(0,x.length-cola.length);
  if(/\b(?:sin|no|nada de|menos) (?:\w+ )?emojis?\b|\bemojis? no\b/.test(ps))x=x.replace(EMOJI,'').replace(/\s{2,}/g,' ').trim();
  var mv=ps.match(/\bno me (?:llames|digas) (carino|cielo|corazon|guapa|guapo|reina|rey|bonita|bonito|nena|nene|tesoro|mi vida)\b/g);
  if(mv)mv.forEach(function(z){var w=z.split(' ').pop(),re=new RegExp('[,\\s]*\\b'+w.replace('carino','cari[ñn]o').replace('corazon','coraz[óo]n')+'\\b','gi');x=x.replace(re,'').replace(/\s+([.!?])/g,'$1')});
- if(/\b(?:mas corto|mas cortas|cortito|breve|resumido|al grano|no te enrolles|sin rollo|menos rollo|menos largo)\b/.test(ps)&&!/\b(?:mas largo|mas detalle|con detalle|explicame bien)\b/.test(ps)){
+ if(!entero&&/\b(?:mas corto|mas cortas|cortito|breve|resumido|al grano|no te enrolles|sin rollo|menos rollo|menos largo)\b/.test(ps)&&!/\b(?:mas largo|mas detalle|con detalle|explicame bien)\b/.test(ps)){
   var fr=x.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g)||[x];if(fr.length>2){var q=fr.filter(function(f){return /\?\s*$/.test(f)});x=fr.slice(0,2).join('').trim();if(q.length&&!/\?\s*$/.test(x)&&fr.indexOf(q[q.length-1])>1)x+=' '+q[q.length-1].trim()}}
  return x+cola}
 
@@ -562,7 +587,7 @@ function alegria(txt){var t=norm(txt),m=t.match(BUENA);if(!m||t.split(' ').lengt
  if(gusta&&/^(?:que|cuando) /.test(res))gusta=false;   // «me encanta que me hablen…»: depende de otros, puede ser ironía
  return {gusta:gusta,logro:LOGRO.test(t),res:res,duda:!gusta&&!LOGRO.test(t)}}
 var API={parafrasis:parafrasis,aplicaPrefs:aplicaPrefs,encamina:encamina,limiteOlvida:limiteOlvida,limite:limite,sinRepetir:sinRepetir,correccion:correccion,respuestaCorta:respuestaCorta,sentido:sentido,ordenNegada:ordenNegada,yaNo:yaNo,litote:litote,mundano:mundano,alegria:alegria,esLogro:function(t){return LOGRO.test(norm(t))},ironia:ironia,emocion:emocion,rasgos:rasgos,nb:nb,desempaca:desempaca,cargaEmocion:cargaEmocion,cargaIntencion:cargaIntencion,intencion:intencion,norm:norm,existe:existe,rango:rango,corrige1:corrige1,diminutivo:diminutivo,dictado:dictado,numeros:numeros,negacion:negacion,niega:niega,
- modo:modo,partes:partes,entidades:entidades,eliptica:eliptica,referencia:referencia,aclara:aclara,analiza:analiza,entrada:entrada,
+ modo:modo,partes:partes,entidades:entidades,lugarEn:lugarEn,aprendeIntencion:aprendeIntencion,olvidaIntencion:olvidaIntencion,eliptica:eliptica,referencia:referencia,aclara:aclara,analiza:analiza,entrada:entrada,
  mia:function(txt){apunta('mia',txt)},tu:function(txt){apunta('tu',txt)},turnos:function(){return TURNOS.slice()},olvida:function(){TURNOS.length=0}};
 if(typeof window!=='undefined')window.LENGUA=API;
 if(typeof module!=='undefined')module.exports=API;

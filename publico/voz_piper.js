@@ -139,6 +139,14 @@
   function frases(text) {
     var t = String(text || '').trim(), out = [], pos = [], cur = '', ini = 0, at = 0;
     var ps = t.match(/[^.!?…\n]+[.!?…]*\s*/g) || [t];
+    // v163 (punto 21, ritmo al hablar): una frase de más de 120 letras se parte por la coma (o «;», «:») más cercana a la mitad.
+    // Así la voz hace una pausa natural y empieza antes; el texto que se ve no cambia (pos apunta a su sitio).
+    ps = [].concat.apply([], ps.map(function (p) {
+      if (p.length <= 120) return [p];
+      var mid = p.length / 2, best = -1, re = /[,;:]\s+/g, m;
+      while ((m = re.exec(p))) { var c = m.index + m[0].length; if (c > 30 && p.length - c > 30 && (best < 0 || Math.abs(c - mid) < Math.abs(best - mid))) best = c; }
+      return best < 0 ? [p] : [p.slice(0, best), p.slice(best)];
+    }));
     ps.forEach(function (p) {
       if (!cur) ini = at;
       cur += p; at += p.length;

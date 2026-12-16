@@ -47,7 +47,8 @@ function tri(n){var s=' '+n+' ',m={};for(var i=0;i<s.length-2;i++){var g=s.slice
 function cos(a,b){var d=0,na=0,nb=0,k;for(k in a){na+=a[k]*a[k];if(b[k])d+=a[k]*b[k]}for(k in b)nb+=b[k]*b[k];return d/Math.sqrt(na*nb||1)}
 function apuntaRef(mala,buena,por){var k=norm(mala);if(!k||k===norm(buena)||k.split(' ').length>14)return;
  var prev=D.ref[k]&&norm(D.ref[k].a)===norm(buena)?D.ref[k]:null;if(prev&&prev.por!=='duda')por=prev.por;
- D.ref[k]={a:buena,ts:Date.now(),por:por,n:(prev?prev.n:0)+1};poda(D.ref,MAX_REF);guarda(D)}
+ D.ref[k]={a:buena,ts:Date.now(),por:por,n:(prev?prev.n:0)+1};poda(D.ref,MAX_REF);guarda(D);
+ if(vale(D.ref[k]))try{if(window.LENGUA&&window.LENGUA.aprendeIntencion)window.LENGUA.aprendeIntencion(mala,buena)}catch(e){}}   // v163: también ajusta su clasificador
 // Lo llama traza(raw, via) en mia.html: así sabe si cada frase se entendió o no
 function via(raw,v){if(!raw||!v||/^lengua: |^lengua$|^gramatica|^aprend/.test(v))return;var n=norm(raw),ahora=Date.now();
  if(!puede()){ULT={raw:raw,n:n,via:v,ts:ahora};return}
@@ -77,13 +78,13 @@ function orden(raw){var t=norm(raw);
   var p=[];if(dic.length)p.push('del dictado: '+dic.slice(-5).map(function(k){return '«'+k+'» es «'+D.dic[k].a+'»'}).join(', '));
   if(ref.length)p.push('frases: '+ref.slice(-5).map(function(k){return '«'+k+'» quiere decir «'+D.ref[k].a+'»'}).join(', '));
   return {r:'He aprendido de ti '+(dic.length+ref.length)+' cosas, y se quedan en tu móvil. Las últimas, '+p.join('; ')+'. Si quieres, di «olvida lo que has aprendido».',e:'contenta'}}
- if(/^(?:(?:oye |mia )*)(?:olvida|borra|olvidate de) (?:todo )?lo que has aprendido(?: de mi)?$/.test(t)){D={dic:{},ref:{}};guarda(D);ULT=null;return {r:'Hecho: he borrado todo lo que había aprendido de ti. Empiezo de cero.',e:'curiosa'}}
+ if(/^(?:(?:oye |mia )*)(?:olvida|borra|olvidate de) (?:todo )?lo que has aprendido(?: de mi)?$/.test(t)){D={dic:{},ref:{}};guarda(D);ULT=null;try{window.LENGUA&&window.LENGUA.olvidaIntencion&&window.LENGUA.olvidaIntencion()}catch(e){}return {r:'Hecho: he borrado todo lo que había aprendido de ti. Empiezo de cero.',e:'curiosa'}}
  if(/^(?:(?:oye |mia )*)(?:no aprendas (?:nada )?de mi|deja de aprender(?: de mi)?|no quiero que aprendas)$/.test(t)){try{localStorage.setItem('mia_aprende_no','1')}catch(e){}return {r:'Vale, ya no aprendo nada de lo que digas. Si cambias de idea, di «puedes aprender de mí».',e:'curiosa'}}
  if(/^(?:(?:oye |mia )*)(?:puedes aprender de mi|vuelve a aprender|aprende de mi)$/.test(t)){try{localStorage.removeItem('mia_aprende_no')}catch(e){}return {r:'¡Genial! Vuelvo a aprender de cómo me hablas, y todo se queda en tu móvil.',e:'contenta'}}
  return null}
 
 var API={dictadoCorregido:dictadoCorregido,aplicaDictado:aplicaDictado,via:via,reescribe:reescribe,orden:orden,cambios:cambios,
- datos:function(){return JSON.parse(JSON.stringify(D))},olvida:function(){D={dic:{},ref:{}};guarda(D);ULT=null},_ult:function(){return ULT}};
+ datos:function(){return JSON.parse(JSON.stringify(D))},olvida:function(){D={dic:{},ref:{}};guarda(D);ULT=null;try{window.LENGUA&&window.LENGUA.olvidaIntencion&&window.LENGUA.olvidaIntencion()}catch(e){}},_ult:function(){return ULT}};
 if(typeof window!=='undefined')window.APRENDE=API;
 if(typeof module!=='undefined')module.exports=API;
 })();
