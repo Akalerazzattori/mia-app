@@ -12,7 +12,7 @@ const small=Math.min(innerWidth,innerHeight)<600,flojo=(navigator.hardwareConcur
 const rand=Math.random,hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);
 const lerp=(a,b,t)=>a+(b-a)*t,cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),sm=t=>t*t*(3-2*t);
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-const IMG={mia:'mia',logo:'logo',fin:'fin',radio:'radio',mdemal:'mdemal_logo',ciutat:'ciutat',elfos:'elfos',ciao:'pizza',empresa:'empresa',tutti:'tutti',phawna:'phawna',libro:'libro'};
+const IMG={mia:'mia',logo:'logo',fin:'fin',radio:'radio',mdemal:'mdemal_logo',ciutat:'ciutat_playa',elfos:'elfos',ciao:'pizza',empresa:'empresa',tutti:'tutti',phawna:'phawna',libro:'libro'};
 const ORD=[...document.querySelectorAll('section')].map(s=>s.dataset.k),SEC=[...document.querySelectorAll('section')];
 const F={},TEX={},GB={};
 /* reparte las partículas por los píxeles visibles de una imagen */
@@ -36,7 +36,7 @@ const espera=async()=>{while(est.p<1)await new Promise(r=>setTimeout(r,120));awa
 const recorta=(x,n)=>{const k=vivo.width/W,q=sitioMia;x.drawImage(vivo,(q.x-q.s/2)*k,(q.y-q.s/2)*k,q.s*k,q.s*k,0,0,n,n)};let sitioMia={x:0,y:0,s:500};
 const prueba=canvas(24,24),pintado=()=>{if(!vivo||!vivo.width)return false;try{const x=prueba.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,24,24);recorta(x,24);const d=x.getImageData(0,0,24,24).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>140)n++;return n>50}catch(e){return false}};
 const foto7=canvas(700,700);function copiaMia(){if(!pintado())return;const x=foto7.getContext('2d');x.clearRect(0,0,700,700);recorta(x,700);textura('mia',foto7,700,700)}
-async function robot(){if(!window.MAUI)await new Promise((r,f)=>{const s=document.createElement('script');s.src=A+'maui.js?v=34120d5a';s.onload=r;s.onerror=f;document.body.append(s)});
+async function robot(){if(!window.MAUI)await new Promise((r,f)=>{const s=document.createElement('script');s.src=A+'maui.js?v=a8b58afc';s.onload=r;s.onerror=f;document.body.append(s)});
  vivo=canvas(10,10);const zona=document.createElement('div');zona.id='zona';$('#ov').append(vivo,zona);CARA=MAUI.monta(vivo,A+'maui/',{toca:zona,sitio:()=>sitioMia,toque:q=>{if(q==='despierta'){CARA.emo('contenta');return}sfx(SFX[q]?q:'suelta')},espiritu:on=>sfx(on?'espiritu':'espirituSe')});try{CARA.emo('contenta')}catch(e){}
  await new Promise(r=>{const t=setInterval(()=>{const d=CARA._dbg();if(d.v>.99&&!d.I){clearInterval(t);r()}},120)});CARA.pausa(true);listaMia=true;console.info('MiaLab: robot listo, pintado',pintado(),vivo.width)}
 
