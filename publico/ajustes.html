@@ -100,7 +100,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
  <h2><img class="ii" src="iconos/cerebros.webp" alt="" draggable="false">Cerebros y energía</h2>
  <div class="ene"><b>⚡ Hoy:</b> <span id="energiaSimple"></span></div>
  <ul class="capas">
-  <li><b>🐴 Mini Pony</b> · siempre y gratis, dentro de tu aparato: hora, cuentas, recordatorios, conectores y tu memoria. Nunca se queda callada.</li>
+  <li><b>🐴 Pony</b> · siempre y gratis, dentro de tu aparato: hora, cuentas, recordatorios, conectores y tu memoria. Nunca se queda callada.</li>
   <li><b>🧠 Cerebro de M.I.A.</b> · <span id="regaloTxt">unas respuestas al día de regalo para charlas más difíciles.</span></li>
   <li><b>🔑 Tus cerebros</b> · opcional y gratis: conecta tu propia cuenta de Gemini, Groq u OpenRouter y M.I.A. aguanta mucho más. Pony reparte entre todos.</li>
  </ul>
@@ -128,7 +128,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
  <label for="aparSel" style="display:block;margin-top:14px"><img class="ii" src="iconos/apariencia.webp" alt="" draggable="false">Apariencia de Mía</label>
  <div class="fila"><select id="aparSel" style="flex:1;min-width:0;background:#0e0a0e;color:#e8ecff;border:1px solid #4a3a44;border-radius:10px;padding:10px;font-size:16px"><option value="maui">Maui · robot de cerámica y piedra turquesa</option><option value="mia">Mía · solo ojos de luz (la de antes)</option></select></div>
  <div class="peq">Es la misma Mía con otro cuerpo. Con Maui, la piedra del cuello se ilumina cuando habla, las orejas cuando te escucha y el logo del pecho va con la energía. Si la tocas en reposo, da un saltito; si la arrastras fuerte, da una vuelta entera y se despierta. Sus brazos giran si los coges por la punta y vuelven como un bumerán si los lanzas desde el centro. <span id="aparOk" class="ok"></span></div>
- <label class="sw" style="margin-top:14px"><input type="checkbox" id="privado"><span><b>🔒 Modo privado.</b> <span class="peq">Contesta solo Mini Pony, dentro de este aparato: no pregunta a ningún cerebro de fuera y lo que habláis no se sube a tu cuenta. Sabe menos cosas.</span></span></label>
+ <label class="sw" style="margin-top:14px"><input type="checkbox" id="privado"><span><b>🔒 Modo privado.</b> <span class="peq">Contesta solo Pony, dentro de este aparato: no pregunta a ningún cerebro de fuera y lo que habláis no se sube a tu cuenta. Sabe menos cosas.</span></span></label>
  <label class="sw" style="margin-top:14px"><input type="checkbox" id="avisosSw"><span><b>🔔 Avisos de recordatorios.</b> <span class="peq">Para que tus recordatorios suenen aunque cierres la app. Solo los que tú le pidas a Mía: nada de publicidad. El texto se queda en este aparato. <span id="avisosNota"></span></span></span></label>
  <label class="sw" id="sinMemW" hidden><input type="checkbox" id="sinMem"><span>Sin memoria: <span class="peq">en modo privado, tampoco guardo lo que hablamos en este aparato.</span></span></label>
  <hr style="border:0;border-top:1px solid #2c2128;margin:14px 0">
@@ -147,7 +147,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
 <div class="sec pag" id="s-memoria" data-pag="memoria">
  <h2><img class="ii" src="iconos/memoria.webp" alt="" draggable="false">Memoria y datos</h2>
  <div id="memInfo" class="peq"></div>
- <label class="sw"><input type="checkbox" id="permNube"><span><b>Dejar que Mía pregunte a la nube.</b> <span class="peq">Para lo que no sabe contestar sola, Mía envía tu mensaje, tu nombre y lo que sabe de ti a cerebros de IA de otras empresas (el suyo en Cloudflare y los que conectes: Gemini, Groq, OpenRouter, Pollinations). Apagado: contesta solo Mini Pony, en este aparato (es lo mismo que el candado 🔒).</span></span></label>
+ <label class="sw"><input type="checkbox" id="permNube"><span><b>Dejar que Mía pregunte a la nube.</b> <span class="peq">Para lo que no sabe contestar sola, Mía envía tu mensaje, tu nombre y lo que sabe de ti a cerebros de IA de otras empresas (el suyo en Cloudflare y los que conectes: Gemini, Groq, OpenRouter, Pollinations). Apagado: contesta solo Pony, en este aparato (es lo mismo que el candado 🔒).</span></span></label>
  <label class="sw"><input type="checkbox" id="permSalud"><span><b>Guardar lo que le cuento de mi salud.</b> <span class="peq">Encendido: Mía guarda en tu cuenta lo que le cuentes de tu salud (física o mental) y lo puede preguntar a la nube para acompañarte mejor. Apagado (por defecto): eso se queda solo en este aparato, no va a ningún cerebro de fuera y no lo apunta en tu memoria. Puedes cambiarlo cuando quieras.</span></span></label>
  <label class="sw"><input type="checkbox" id="nube"><span><b>Usar mis recuerdos al contestar.</b> <span class="peq">Encendido (recomendado): M.I.A. pasa al cerebro que conteste 2–4 trozos de tus conversaciones pasadas que tengan que ver (con claves y contraseñas tapadas) y te responde como alguien que te conoce. Apagado: tus conversaciones pasadas no se envían a ningún cerebro; si preguntas «¿te acuerdas de…?», te lee lo que encuentra.</span></span></label>
  <details><summary>Traer tus conversaciones de ChatGPT o Claude</summary>
@@ -204,6 +204,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
 <script src="idiomas_ui.js"></script>
 <script src="memoria.js"></script>
 <script src="conexiones.js"></script>
+<script src="sensibles.js"></script>
 <script src="pony.js"></script>
 <script src="importar.js"></script>
 <script src="cuenta.js"></script>

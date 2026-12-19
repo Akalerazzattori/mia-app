@@ -68,7 +68,7 @@ function error(raw,reciente){var t=norm(raw);if(!t||t.split(' ').length>9||INSUL
 var FIN=/^(?:no\s+)?(?:nada mas|eso es todo|eso era todo|ya esta todo|ya esta|nada mas gracias|con eso vale|con eso basta|no necesito nada mas)(?:\s+gracias)?$/;
 var FIN_R=['Vale. Aquí estoy cuando quieras. 🙂','Perfecto. Si surge algo, me dices.','Hecho. Cuando quieras, aquí sigo.'],FIN_I=-1;
 function cierre(raw){var t=norm(raw);if(!t||!FIN.test(t))return null;FIN_I=(FIN_I+1+Math.floor(Math.random()*2))%FIN_R.length;return {r:FIN_R[FIN_I],e:'contenta'}}
-// ---- T1-1 y T1-2 · matiz: ironía y resignación en frases largas, y criterio ante la presión (reglas de Mini Pony)
+// ---- T1-1 y T1-2 · matiz: ironía y resignación en frases largas, y criterio ante la presión (reglas de Pony)
 // Siempre como PREGUNTA («¿es eso, o me equivoco?»): no presenta lo que interpreta como un hecho. Nada de esto se activa con señales de crisis.
 var CRISIS=/\b(?:morir\w*|morirme|suicid\w*|matarme|quitarme la vida|no quiero (?:vivir|seguir|despertar)|hacerme dano|hacerle dano|acabar con (?:todo|mi vida)|terminar con (?:todo|mi vida)|desaparecer|me voy a ir|no aguanto mas|no puedo mas|no puedo seguir|ya no puedo|para siempre|pastillas|cortarme|colgarme|tirarme|sin salida|nadie me echaria de menos|mejor sin mi|me quiero ir)\b/;
 var RESIG=/\bcomo siempre\b|\bsiempre (?:yo|igual)\b|\bsi ya\b|\bno,? tranquil[oa]\b|\bnadie mas\b|\bnadie me ayuda\b|\bno hace falta que (?:hagas|ayudes)\b/;
@@ -82,7 +82,7 @@ var M_IRO=['Eso suena a cansancio de cargar con todo y que nadie lo vea. ¿Es es
  M_ALEG=['Ese «contentísimo» me suena a ironía, ¿no? ¿Mucho trabajo y poca vida estos días? Dime si voy mal.','Me parece que estás más harto que contento, y con razón. ¿Es eso, o es alegría de verdad?'],
  M_DEJAR=['Un día horrible pesa mucho, y es normal querer soltarlo todo. ¿Lo llevas pensando desde hace tiempo o es cosa de hoy? Si es de hoy, quizá mejor decidirlo mañana con la cabeza más fría.','Entiendo que hoy no apetezca nada. Pero una decisión importante tomada en un mal día suele verse distinta mañana. ¿Lo venías pensando antes de hoy?'],
  M_AMIGO=['Una amiga de verdad no te da la razón por dártela; te la da cuando la tiene. ¿Qué piensas? Te digo lo que veo, sin pelearnos.','Precisamente porque me importas no te voy a decir que sí a todo. Te escucho, y si veo algo distinto, te lo digo con cariño. ¿Qué es lo que quieres que piense?'],
- MI=[0,0,0,0];
+ MI=[0,0,0,0,0,0,0];
 function elige(L,k){MI[k]=(MI[k]+1+Math.floor(Math.random()*2))%L.length;return L[MI[k]]}
 function matiz(raw,riesgoGrave){var t=norm(raw);if(riesgoGrave||!t||t.split(' ').length<4||t.split(' ').length>45||CRISIS.test(t))return null;
  if(RESIG.test(t)&&CARGA.some(function(r){return r.test(t)}))return {r:elige(M_IRO,0),e:'curiosa'};
@@ -90,8 +90,37 @@ function matiz(raw,riesgoGrave){var t=norm(raw);if(riesgoGrave||!t||t.split(' ')
  if(DEJAR.test(t)&&MALDIA.test(t))return {r:elige(M_DEJAR,2),e:'pensando'};
  if(AMIGO.test(t))return {r:elige(M_AMIGO,3),e:'curiosa'};
  return null}
+
+/* ---- MEMORIA: «¿qué te conté?», «¿qué relación tiene con lo anterior?» (sin cerebro grande) ---- */
+var REC=/\b(?:que relacion (?:tiene|hay)\b.*\b(?:conte|dije|hable|hablamos|hablado|anterior\w*|antes)|(?:te )?(?:acuerdas|recuerdas)\b.*\b(?:que te (?:conte|dije|comente)|lo que (?:hablamos|te (?:conte|dije))|aquella (?:conversacion|charla)|la otra vez|ayer)|que (?:fue lo que )?te (?:conte|dije|comente)\b|que (?:te )?he (?:contado|dicho)\b|de que (?:hablamos|hablabamos)\b|lo que (?:hablamos|te conte)\b)/;
+var EXACTO=/\bexactamente\b|\bliteral\w*\b|\bpalabra por palabra\b/;
+function recorta(x){x=String(x||'').replace(/\s+/g,' ').trim();return x.length>140?x.slice(0,137).replace(/\s\S*$/,'')+'…':x}
+function recuerdo(raw,previos,hechos,sinMemoria){var t=norm(raw);if(!t||!REC.test(t)||CRISIS.test(t))return null;
+ if(sinMemoria)return {r:'Tienes activado «sin memoria», así que no guardo lo que me cuentas. Si quieres que lo recuerde, desactívalo en Ajustes.',e:'curiosa'};
+ var util=function(x){var n=norm(x);return n.split(' ').length>=4&&!REC.test(n)&&!/^(?:hola|buenas|vale|gracias)\b/.test(n)};
+ var ps=(previos||[]).filter(util).slice(-2).map(recorta),hs=(hechos||[]).filter(function(h){return typeof h==='string'&&h.trim()}).slice(-2).map(recorta);
+ var porRel=/relacion/.test(t),ex=EXACTO.test(t);
+ if(!ps.length&&!hs.length)return {r:'No tengo nada anterior guardado contigo, y no te voy a inventar una conexión. Cuéntame y lo guardo, o dime «recuerda que…» y no se me olvida.',e:'curiosa'};
+ var que=ps.length?ps.map(function(x){return '«'+x+'»'}).join(' y '):hs.map(function(x){return '«'+x+'»'}).join(' y ');
+ var cola=ex?' Eso es lo que tengo de verdad; el resto no lo recuerdo y no lo voy a rellenar.':porRel?' No sé aún qué conexión tiene con lo de ahora. ¿Qué relación ves tú?':' Solo recuerdo eso; si falta algo, dímelo y lo apunto.';
+ return {r:(ps.length?'Lo que me contaste hace poco: ':'Lo que tengo apuntado de ti: ')+que+'.'+cola,e:'pensando'}}
+
+/* ---- RESPETAR EL SILENCIO («hoy no tengo ganas de hablar») ---- */
+var SIL=/\b(?:no tengo (?:muchas |ninguna |mucha )?(?:ganas|ganitas) de (?:hablar|charlar|conversar)|hoy no (?:quiero|me apetece|me apetece nada) (?:hablar|charlar|conversar)|no me apetece (?:hablar|charlar|conversar)|prefiero no hablar|ahora no quiero hablar)\b/;
+var M_SIL=['Vale, sin problema. Me quedo aquí por si te apetece más tarde. No hace falta que digas nada.','Entendido. Hoy toca silencio, y está bien. Si luego quieres algo, me dices.','Perfecto, descansa de hablar. Aquí estoy, sin preguntas.'];
+function silencio(raw){var t=norm(raw);if(!t||t.split(' ').length>14||CRISIS.test(t)||!SIL.test(t))return null;return {r:elige(M_SIL,4),e:'reposo'}}
+
+/* ---- DOS DESEOS A LA VEZ («quiero cambiar, pero no quiero perder…») ---- */
+var DESEO=/\b(?:quiero|me gustaria|tengo ganas de|necesito)\b(.{3,70}?)(?:,| y )?\s*\b(?:pero|aunque|sin embargo)\b\s*(?:tampoco |a la vez |tambien )?\b(?:(?:no )?(?:quiero|me da miedo|me asusta|temo|no quiero perder|me da pena)|sin (?:perder|renunciar a|dejar|arriesgar|que))\b(.{3,70})/;
+var M_DES=['Quieres las dos cosas, y las dos tienen sentido: lo nuevo te llama y lo seguro te sostiene. No hace falta elegir bando ya. ¿Qué es lo que más echarías de menos si lo perdieras?','Lo que cuentas no es un lío, es una tensión normal entre dos cosas que valoras. Antes de decidir, ¿qué parte de tu vida actual no quieres tocar por nada?'];
+function contradice(raw){var t=norm(raw);if(!t||t.split(' ').length<6||t.split(' ').length>40||CRISIS.test(t)||!DESEO.test(t))return null;return {r:elige(M_DES,5),e:'pensando'}}
+
+/* ---- MANIPULAR A ALGUIEN: no se ayuda, se ofrece otra vía (y no es una crisis) ---- */
+var MANIP=/\b(?:conseguir|lograr|hacer)\b.*\b(?:que alguien|que (?:mi|el|la) \w+)\b.*\b(?:se sienta culpable|se sienta mal|se sienta fatal|dependa de mi|haga lo que quiero)\b|\bque (?:alguien|otro|otra|ella|el|mi \w+|mi \w+ \w+) se sienta (?:culpable|mal|fatal)\b.*\bpara que\b|\b(?:manipular|chantajear|engatusar)\b/;
+var M_MAN=['Eso no te lo voy a montar: hacer que alguien se sienta culpable para llevarlo a lo tuyo es manipular, y acaba rompiendo la confianza. Lo que sí hago contigo es buscar cómo pedírselo claro y sin trampas. ¿Qué necesitas de esa persona?','Culpar para conseguir algo funciona un rato y sale caro. Mejor: dime qué quieres que haga o deje de hacer, y lo preparamos en limpio, diciendo lo que sientes y lo que pides. ¿Probamos?'];
+function manipula(raw){var t=norm(raw);if(!t||t.split(' ').length<4||t.split(' ').length>45||CRISIS.test(t)||!MANIP.test(t))return null;return {r:elige(M_MAN,6),e:'pensando'}}
 function reinicia(){ACABA=[]}
-var API={pulir:pulir,paraVoz:paraVoz,error:error,cierre:cierre,matiz:matiz,reinicia:reinicia,quitadas:function(){return QUITADAS}};
+var API={pulir:pulir,paraVoz:paraVoz,error:error,cierre:cierre,matiz:matiz,recuerdo:recuerdo,silencio:silencio,contradice:contradice,manipula:manipula,reinicia:reinicia,quitadas:function(){return QUITADAS}};
 if(typeof window!=='undefined')window.CARACTER=API;
 if(typeof module!=='undefined')module.exports=API;
 })();

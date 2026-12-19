@@ -259,9 +259,9 @@ window.IDIOMAS_PANTALLAS = {
 "🔒 Mode privat.",
 "🔒 Private mode."
 ],
-"Contesta solo Mini Pony, dentro de este aparato: no pregunta a ningún cerebro de fuera y lo que habláis no se sube a tu cuenta. Sabe menos cosas.": [
-"Contesta només Mini Pony, dins d'aquest aparell: no pregunta a cap cervell de fora i el que parleu no es puja al teu compte. Sap menys coses.",
-"Only Mini Pony answers, inside this device: it doesn't ask any outside brain and what you talk about isn't uploaded to your account. It knows fewer things."
+"Contesta solo Pony, dentro de este aparato: no pregunta a ningún cerebro de fuera y lo que habláis no se sube a tu cuenta. Sabe menos cosas.": [
+"Contesta només Pony, dins d'aquest aparell: no pregunta a cap cervell de fora i el que parleu no es puja al teu compte. Sap menys coses.",
+"Only Pony answers, inside this device: it doesn't ask any outside brain and what you talk about isn't uploaded to your account. It knows fewer things."
 ],
 "Sin memoria:": [
 "Sense memòria:",
@@ -639,9 +639,9 @@ window.IDIOMAS_PANTALLAS = {
 "La Mia amb l'aparença d'en Maui, un robot de ceràmica, fusta i pedra turquesa",
 "Mía looking like Maui, a robot made of ceramic, wood and turquoise stone"
 ],
-"Modo privado: contesta solo Mini Pony, sin cerebros de fuera, y no se sube a tu cuenta.": [
-"Mode privat: contesta només Mini Pony, sense cervells de fora, i no es puja al teu compte.",
-"Private mode: only Mini Pony answers, no outside brains, and nothing is uploaded to your account."
+"Modo privado: contesta solo Pony, sin cerebros de fuera, y no se sube a tu cuenta.": [
+"Mode privat: contesta només Pony, sense cervells de fora, i no es puja al teu compte.",
+"Private mode: only Pony answers, no outside brains, and nothing is uploaded to your account."
 ],
 "🔒 Modo privado": [
 "🔒 Mode privat",
@@ -687,9 +687,9 @@ window.IDIOMAS_PANTALLAS = {
 "Parlar",
 "Talk"
 ],
-"Modo privado: solo Mini Pony, nada a cerebros de fuera ni a tu cuenta (como la navegación privada)": [
-"Mode privat: només Mini Pony, res a cervells de fora ni al teu compte (com la navegació privada)",
-"Private mode: only Mini Pony, nothing to outside brains or your account (like private browsing)"
+"Modo privado: solo Pony, nada a cerebros de fuera ni a tu cuenta (como la navegación privada)": [
+"Mode privat: només Pony, res a cervells de fora ni al teu compte (com la navegació privada)",
+"Private mode: only Pony, nothing to outside brains or your account (like private browsing)"
 ],
 "Modo privado": [
 "Mode privat",
@@ -799,17 +799,17 @@ window.IDIOMAS_PANTALLAS = {
 "Encara no has connectat cap cervell.",
 "You haven't connected any brain yet."
 ],
-"Sin cerebro: contesta Mini Pony, que sabe lo básico.": [
-"Sense cervell: contesta Mini Pony, que sap el bàsic.",
-"No brain: Mini Pony answers, it knows the basics."
+"Sin cerebro: contesta Pony, que sabe lo básico.": [
+"Sense cervell: contesta Pony, que sap el bàsic.",
+"No brain: Pony answers, it knows the basics."
 ],
 "Aún aprendiendo cuánto aguantan tus cerebros.": [
 "Encara aprenent quant aguanten els teus cervells.",
 "Still learning how long your brains last."
 ],
-"Sin cerebros conectados: contesta Mini Pony.": [
-"Sense cervells connectats: contesta Mini Pony.",
-"No brains connected: Mini Pony answers."
+"Sin cerebros conectados: contesta Pony.": [
+"Sense cervells connectats: contesta Pony.",
+"No brains connected: Pony answers."
 ],
 "⚡ Energía: aún aprendiendo. Necesito ver un día en que se acabe el cupo para saber cuánto aguanta.": [
 "⚡ Energia: encara aprenent. Necessito veure un dia que s'acabi la quota per saber quant aguanta.",
@@ -895,21 +895,21 @@ window.IDIOMAS_PANTALLAS = {
 "Sense compte: crear un compte o entrar",
 "No account: create one or sign in"
 ],
-"Contesta Mini Pony": [
-"Contesta Mini Pony",
-"Mini Pony answers"
+"Contesta Pony": [
+"Contesta Pony",
+"Pony answers"
 ],
-"Agotado por hoy: contesta Mini Pony": [
-"Esgotat per avui: contesta Mini Pony",
-"Used up for today: Mini Pony answers"
+"Agotado por hoy: contesta Pony": [
+"Esgotat per avui: contesta Pony",
+"Used up for today: Pony answers"
 ],
 "Aprendiendo cuánto aguantan": [
 "Aprenent quant aguanten",
 "Learning how long they last"
 ],
-"ahora no viene incluido: contesta Mini Pony o tus propios cerebros.": [
-"ara no hi està inclòs: contesta Mini Pony o els teus propis cervells.",
-"not included right now: Mini Pony or your own brains answer."
+"ahora no viene incluido: contesta Pony o tus propios cerebros.": [
+"ara no hi està inclòs: contesta Pony o els teus propis cervells.",
+"not included right now: Pony or your own brains answer."
 ],
 "no consta.": [
 "no consta.",

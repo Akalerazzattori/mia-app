@@ -216,6 +216,7 @@ body.kbopen #app{padding-bottom:0}
 <script src="idiomas_ui.js"></script>
 <script src="memoria.js"></script>
 <script src="conexiones.js"></script>
+<script src="sensibles.js"></script>
 <script src="pony.js"></script>
 <script src="saber.js"></script>
 <script src="refranes.js"></script>
@@ -240,6 +241,7 @@ body.kbopen #app{padding-bottom:0}
 <script src="caracter.js"></script>
 <script src="aprende.js"></script>
 <script src="seguimiento.js"></script>
+<script src="guia.js"></script>
 <script src="voz_piper.js"></script>
 <script src="avisos.js"></script>
 <script src="mia_web.js"></script>
@@ -248,7 +250,7 @@ body.kbopen #app{padding-bottom:0}
 </head>
 <body data-emo="dormida">
 <div id="app">
- <div id="top"><span id="clock" title="MIA">MIA</span><span id="ver">M.I.A. · v166</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube"><s id="rayo"><img class="ico" src="iconos/energia.webp" alt="" draggable="false"></s><i><u id="enef"></u></i><b id="enet">?</b><img id="ponyi" class="ico" src="iconos/pony.webp" alt="Modo básico" draggable="false"></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes"><img class="ico" src="iconos/ajustes.webp" alt="" draggable="false"></button></span></div>
+ <div id="top"><span id="clock" title="MIA">MIA</span><span id="ver">M.I.A. · v169</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube"><s id="rayo"><img class="ico" src="iconos/energia.webp" alt="" draggable="false"></s><i><u id="enef"></u></i><b id="enet">?</b><img id="ponyi" class="ico" src="iconos/pony.webp" alt="Modo básico" draggable="false"></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes"><img class="ico" src="iconos/ajustes.webp" alt="" draggable="false"></button></span></div>
  <div id="stage">
  <canvas id="onda" aria-hidden="true"></canvas>
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
@@ -268,7 +270,7 @@ body.kbopen #app{padding-bottom:0}
  </svg>
  <canvas id="maui" aria-label="Mía con la apariencia de Maui, un robot de cerámica, madera y piedra turquesa"></canvas>
  </div>
- <div id="priv" title="Modo privado: contesta solo Mini Pony, sin cerebros de fuera, y no se sube a tu cuenta.">🔒 Modo privado<span id="privv"></span></div>
+ <div id="priv" title="Modo privado: contesta solo Pony, sin cerebros de fuera, y no se sube a tu cuenta.">🔒 Modo privado<span id="privv"></span></div>
  <div id="modo" title="Mi cerebro grande está descansando: mientras, contesto yo sola lo básico, sin gastar nada">🐴 Modo básico<span id="modov"></span></div>
  <div id="chatw"><div id="subs"><div id="hist"></div><div id="me"></div><div id="mia"></div><div id="info"></div></div><button id="abajo" type="button" title="Ir al final" aria-label="Ir al final"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>
  <div id="diag"><span>Micrófono:</span><div id="bar"><div id="barf"></div></div><span id="dtxt">sin activar</span></div>
@@ -276,7 +278,7 @@ body.kbopen #app{padding-bottom:0}
   <div id="lockhint"><div class="pill"><span>🔒</span><span>⌃</span></div><span>Desliza ⬆ y suelta:<br>te sigo escuchando</span></div>
   <button id="go" class="rb" title="Despertar / dormir" aria-label="Despertar">⏻</button>
   <button id="habla" aria-label="Hablar" data-st=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/></svg></button>
-  <button id="privb" class="rb" title="Modo privado: solo Mini Pony, nada a cerebros de fuera ni a tu cuenta (como la navegación privada)" aria-label="Modo privado">🔒</button>
+  <button id="privb" class="rb" title="Modo privado: solo Pony, nada a cerebros de fuera ni a tu cuenta (como la navegación privada)" aria-label="Modo privado">🔒</button>
   <button id="masb" class="rb" title="Escribir y más opciones" aria-label="Más"><img class="ico" src="iconos/teclado.webp" alt="" draggable="false"></button>
   <button id="stopb" class="rb" style="display:none" title="Parar" aria-label="Parar">✋</button>
   <button id="pausab" class="rb" style="display:none" title="Pausa (o di «espera, Mía»)" aria-label="Pausa"></button>

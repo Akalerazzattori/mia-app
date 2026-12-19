@@ -1,9 +1,9 @@
 /* M.I.A. · catalán e inglés (v159)
-   Mini Pony piensa en castellano: sus reglas (charla, saber, contexto, recordatorios…) están escritas para frases en castellano.
+   Pony piensa en castellano: sus reglas (charla, saber, contexto, recordatorios…) están escritas para frases en castellano.
    Este archivo hace de puente para que hablar con Mía en català o en English funcione igual de bien:
-     1) ENTRADA  IDIOMAS.aEs(frase, 'ca'|'en')   → la misma frase en castellano, solo para que Mini Pony la entienda
+     1) ENTRADA  IDIOMAS.aEs(frase, 'ca'|'en')   → la misma frase en castellano, solo para que Pony la entienda
                  (a los cerebros de la nube les llega la frase original, tal cual).
-     2) SALIDA   IDIOMAS.traduce(respuesta, 'ca'|'en') → la respuesta de Mini Pony en el idioma elegido, con la misma
+     2) SALIDA   IDIOMAS.traduce(respuesta, 'ca'|'en') → la respuesta de Pony en el idioma elegido, con la misma
                  personalidad. Las frases están en src/web/idiomas_frases.js (castellano → català / English).
    No sale nada del aparato: son tablas escritas a mano. Para añadir una frase que se queda en castellano:
    python3 tools/idiomas_faltan.py (lista lo que falta) y se añade a idiomas_frases.js. */

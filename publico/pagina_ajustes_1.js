@@ -102,6 +102,8 @@ $('crEntrar').onclick = function () {
   // si el Panel pide la segunda llave (Google del Creador), aquí no se puede: vale haber entrado ya al Panel en este aparato
   fetch('/api/admin/resumen', { credentials: 'same-origin' }).then(function (r0) {
     if (r0.ok) return abrir();
+    // auditoría 19/12 (A3): por mia-lab.app el panel no existe (la clave pasaría por Render): no se manda
+    if (r0.status === 404) { $('crClave').value = ''; $('crRes').textContent = 'Aquí no se escribe la clave. Abre /admin (te lleva a la dirección segura del Panel) y entra allí.'; return; }
     return fetch('/api/admin/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave: k }) }).then(function (r) {
       if (r.ok) return abrir();
       return r.json().catch(function () { return {}; }).then(function (d) {
@@ -143,7 +145,7 @@ function pintarCerebros() {
       '<li>Pulsa <b>copiar</b> (la clave empieza por <code>gsk_</code>; solo se enseña una vez).</li>' +
       '<li>Vuelve aquí, pégala abajo y pulsa <b>Guardar</b>.</li></ol>' +
       '<div class="fila"><input type="password" id="k_groq" placeholder="Pega aquí la clave (gsk_…)" autocomplete="off" style="flex:1"><button class="pri" data-guardar="groq">Guardar</button></div></details>';
-    if (p === 'pollinations') h += '<label class="sw"><input type="checkbox" data-poll="1"' + (on ? ' checked' : '') + '><span>Usar Pollinations como último recurso (antes de Mini Pony)</span></label>';
+    if (p === 'pollinations') h += '<label class="sw"><input type="checkbox" data-poll="1"' + (on ? ' checked' : '') + '><span>Usar Pollinations como último recurso (antes de Pony)</span></label>';
     if (on) h += '<div class="fila"><button data-probar="' + p + '">Probar</button>' + (p !== 'pollinations' ? '<button data-quitar="' + p + '">Desconectar</button>' : '') + '</div>';
     h += '<div class="res" id="r_' + p + '"></div></div>';
   });
@@ -173,9 +175,9 @@ $('probarTodos').onclick = function () {
 /* ---------- energía ---------- */
 function pintarEstado() {
   var e = PONY.energia(), L = [];
-  $('energiaSimple').textContent = e.sin ? 'Sin cerebro: contesta Mini Pony, que sabe lo básico.' : e.todos ? 'Se ha acabado por hoy: contesta Mini Pony' + (e.vuelve ? ' hasta las ' + e.vuelve : '') + '.' :
+  $('energiaSimple').textContent = e.sin ? 'Sin cerebro: contesta Pony, que sabe lo básico.' : e.todos ? 'Se ha acabado por hoy: contesta Pony' + (e.vuelve ? ' hasta las ' + e.vuelve : '') + '.' :
     e.pct === null ? 'Aún aprendiendo cuánto aguantan tus cerebros.' : e.pct + '% · te quedan unas ' + (e.quedan || 0) + ' respuestas hoy.';
-  if (e.sin) L.push('Sin cerebros conectados: contesta Mini Pony.');
+  if (e.sin) L.push('Sin cerebros conectados: contesta Pony.');
   else if (e.pct === null) L.push('⚡ Energía: aún aprendiendo. Necesito ver un día en que se acabe el cupo para saber cuánto aguanta.');
   else L.push('⚡ Energía ahora: ' + e.pct + '%' + (e.quedan ? ' (~' + e.quedan + ' respuestas)' : '') + ' · estimación ' + e.conf);
   PONY.estado().forEach(function (s) {
@@ -320,8 +322,8 @@ $('borrarCuenta').onclick = function () {
 function pintarMenu() {
   var d = CUENTA.datos(), c = CUENTA.cerebro(), e = PONY.energia();
   if (d) $('m-cuenta').textContent = d.email; else if (CUENTA.invitado()) $('m-cuenta').textContent = 'Sin cuenta: crear cuenta o entrar';
-  $('m-cerebros').textContent = e.sin ? 'Contesta Mini Pony' : e.todos ? 'Agotado por hoy: contesta Mini Pony' : e.pct === null ? 'Aprendiendo cuánto aguantan' : '⚡ ' + e.pct + '% hoy';
-  $('regaloTxt').textContent = c && c.tope > 0 ? c.tope + ' respuestas avanzadas al día (hoy llevas ' + c.usadas + ') para charlas más difíciles. Cuando se acaban, Mía sigue con sus respuestas básicas, dentro de tu aparato. Para más, ✨ Mía Plus.' : 'ahora no viene incluido: contesta Mini Pony o tus propios cerebros.';
+  $('m-cerebros').textContent = e.sin ? 'Contesta Pony' : e.todos ? 'Agotado por hoy: contesta Pony' : e.pct === null ? 'Aprendiendo cuánto aguantan' : '⚡ ' + e.pct + '% hoy';
+  $('regaloTxt').textContent = c && c.tope > 0 ? c.tope + ' respuestas avanzadas al día (hoy llevas ' + c.usadas + ') para charlas más difíciles. Cuando se acaban, Mía sigue con sus respuestas básicas, dentro de tu aparato. Para más, ✨ Mía Plus.' : 'ahora no viene incluido: contesta Pony o tus propios cerebros.';
 }
 function pintarPlus() {
   var c = CUENTA.cerebro(), inv = CUENTA.invitado(), ya = MEM.get('plus_aviso', null);

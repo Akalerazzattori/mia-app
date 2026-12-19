@@ -1,7 +1,7 @@
 /* M.I.A. · une la cara (mia.html) con las capas del aparato: memoria.js, conexiones.js, pony.js y cuenta.js.
    La cara pide cosas a «/ask», «/charla», «/perfil»…; aquí se contestan dentro del propio aparato (Pony y Mini Pony),
    y cuenta.js sincroniza la memoria con la cuenta de la persona. v106: sin cuenta se puede probar (invitado); v128: avisos de cuenta y de Mía Plus (tarjetas con el estilo de entrar).
-   Si alguna capa falla, la cara recibe un error y contesta Mini Pony: nunca silencio. */
+   Si alguna capa falla, la cara recibe un error y contesta Pony: nunca silencio. */
 (function () {
   'use strict';
   window.MIA_WEB = 1;
@@ -13,7 +13,7 @@
      3. Respuestas avanzadas agotadas: sin cuenta → crear cuenta (10 más hoy); con cuenta → Mía Plus. Una vez al día.
      4. «Mía está muy solicitada»: se gastó lo gratis de todos antes que lo tuyo. Una vez al día.
      Todas se cierran con ✕, con su botón o tocando fuera, y no mueven nada. Sin estilos en el HTML (la política de seguridad
-     no los deja): se ponen desde aquí. Las «respuestas avanzadas» son las del cerebro de M.I.A.; lo básico (Mini Pony) no gasta. */
+     no los deja): se ponen desde aquí. Las «respuestas avanzadas» son las del cerebro de M.I.A.; lo básico (Pony) no gasta. */
   // v159: avisos en català y English según el idioma elegido
   function LGW() { var e = document.getElementById('lang'), v = e && e.value; if (!v) { try { v = localStorage.getItem('mia_perfil') || ''; } catch (x) { v = ''; } } v = String(v || 'es').slice(0, 2); return v === 'ca' || v === 'en' ? v : 'es'; }
   function TX(es, ca, en) { var l = LGW(); return l === 'ca' ? ca : l === 'en' ? en : es; }
@@ -63,8 +63,10 @@
   /* ---------- v150: permisos (Apple 5.1.2(i) y RGPD art. 9) ----------
      Antes de mandar nada a un cerebro de otra empresa, Mía lo pide una vez: «Sí, usa la nube» o «Solo en mi móvil» (= candado).
      Aparte, sin marcar, la casilla de salud: sin ella, lo que cuentes de tu salud se queda en el aparato (no va a la nube ni se sube a tu cuenta).
-     Si se cierra con ✕ sin contestar, sigue Mini Pony y se vuelve a preguntar en la próxima sesión. Se cambia en Ajustes ▸ Memoria y datos. */
+     Si se cierra con ✕ sin contestar, sigue Pony y se vuelve a preguntar en la próxima sesión. Se cambia en Ajustes ▸ Memoria y datos. */
   var PN = window.PONY;   // la cara define luego otra variable PONY: se guarda aquí la capa
+  // v168: ¿hay cerebro grande disponible AHORA? (permiso dado, no es modo privado y algún cerebro conectado con cupo). La cara lo mira antes de dejar que Pony conteste.
+  window.MIA_NUBE = function () { try { if (PN.permisoNube() !== true) return false; var e = PN.energia(); return !(e.local || e.todos || e.sin); } catch (x) { return false; } };
   window.MIA_PERM = function () { return { nube: PN.permisoNube(), salud: PN.permisoSalud() }; };
   window.MIA_PERMISOS = function (forzar) {
     if (!forzar) { try { if (sessionStorage.getItem('mia_perm_visto')) return; } catch (e) {} }
@@ -203,7 +205,7 @@
     setTimeout(function () {
       try {
         if (!window.CONEX || !CONEX.activos().length) {
-          var d = document.getElementById('dtxt'); if (d) { d.textContent = TX('Sin cerebros disponibles ahora: contesta Mini Pony. En ⚙ puedes conectar los tuyos.', 'Ara no hi ha cervells disponibles: contesta Mini Pony. A ⚙ pots connectar els teus.', 'No brains available right now: Mini Pony answers. In ⚙ you can connect your own.'); d.style.color = '#e5c35a'; }
+          var d = document.getElementById('dtxt'); if (d) { d.textContent = TX('Sin cerebros disponibles ahora: contesta Pony. En ⚙ puedes conectar los tuyos.', 'Ara no hi ha cervells disponibles: contesta Pony. A ⚙ pots connectar els teus.', 'No brains available right now: Pony answers. In ⚙ you can connect your own.'); d.style.color = '#e5c35a'; }
         }
       } catch (e) {}
     }, 2500);

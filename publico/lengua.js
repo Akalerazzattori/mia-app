@@ -508,7 +508,7 @@ function encamina(raw){var r=intencion(raw);if(!r.id||r.p<0.97||r.conocidas<2)re
  return null}
 
 
-/* ---------- 17. preferencias dichas en la charla, aplicadas también a lo que dice Mini Pony ---------- */
+/* ---------- 17. preferencias dichas en la charla, aplicadas también a lo que dice Pony ---------- */
 // PONY.prefs() ya las guarda («a partir de ahora contéstame más corto», «no me gusta que uses emojis») y van a la nube; aquí se aplican en el aparato.
 var EMOJI=/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}\u{200D}]/gu;
 function aplicaPrefs(text,prefs,entero){var x=String(text||''),ps=(prefs||[]).map(norm).join(' | ');if(!ps||/\b024\b|\b112\b/.test(x))return x;

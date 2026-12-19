@@ -84,14 +84,24 @@ function galletas(req) { const o = {}; (req.headers.get('Cookie') || '').split(/
 function galleta(nombre, valor, seg, estricta) {
   return `${nombre}=${valor}; Path=/; Secure; HttpOnly; SameSite=${estricta ? 'Strict' : 'Lax'}; Max-Age=${seg}`;
 }
-const ipDe = (req) => req.headers.get('X-Mia-IP-Ok') || req.headers.get('CF-Connecting-IP') || 'x';   // X-Mia-IP-Ok solo la pone delPortero() tras comprobar la contraseña
+const ipCruda = (req) => req.headers.get('X-Mia-IP-Ok') || req.headers.get('CF-Connecting-IP') || 'x';   // X-Mia-IP-Ok solo la pone delPortero() tras comprobar la contraseña
+/* Seguridad (auditoría 19/12, M1): con IPv6 una sola conexión tiene millones de direcciones propias (un bloque /64 entero) y,
+   contando por dirección, se saltaba todos los frenos por IP. Para los frenos, las IPv6 se cuentan por su bloque /64. */
+function bloqueIP(ip) {
+  ip = String(ip || 'x').toLowerCase();
+  if (ip.indexOf(':') < 0 || /\.\d+$/.test(ip)) return ip;   // IPv4 (o IPv4 escrita dentro de una IPv6): tal cual
+  const doble = ip.indexOf('::') >= 0, lados = ip.split('::'), izq = lados[0] ? lados[0].split(':') : [], der = doble && lados[1] ? lados[1].split(':') : [];
+  const g = doble ? izq.concat(Array(Math.max(0, 8 - izq.length - der.length)).fill('0'), der) : izq;
+  return g.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '') || '0').join(':') + '::/64';
+}
+const ipDe = (req) => bloqueIP(ipCruda(req));
 
 /* Portero (v114): la gente puede entrar por un portero fuera de Cloudflare (Render) para esquivar los cortes de LaLiga.
    El portero trae la contraseña PORTERO_SECRETO, la dirección pública (X-Mia-Host, que debe estar en PORTERO_HOSTS) y la IP real.
    Si todo cuadra, la petición se trata como si llegara a esa dirección pública: cookies, «origen» y redirecciones funcionan igual.
    Si no cuadra (o alguien se inventa las cabeceras), se quitan y la petición sigue como siempre. */
 function webPublica(env) { try { const u = new URL(String(env.WEB_PUBLICA || '')); return u.protocol === 'https:' ? u.origin : ''; } catch { return ''; } }
-const CAB_PORTERO = ['X-Mia-Portero', 'X-Mia-Host', 'X-Mia-IP', 'X-Mia-IP-Ok', 'X-Mia-Portero-Mal'];
+const CAB_PORTERO = ['X-Mia-Portero', 'X-Mia-Host', 'X-Mia-IP', 'X-Mia-IP-Ok', 'X-Mia-Portero-Mal', 'X-Mia-Directo'];
 async function delPortero(req, env) {
   if (!CAB_PORTERO.some((k) => req.headers.has(k))) return req;
   const h = new Headers(req.headers), venia = h.get('X-Mia-Portero') || '', host = (h.get('X-Mia-Host') || '').toLowerCase(), ip = h.get('X-Mia-IP') || '';
@@ -99,7 +109,7 @@ async function delPortero(req, env) {
   const lista = String(env.PORTERO_HOSTS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
   const u = new URL(req.url);
   if (env.PORTERO_SECRETO && venia && lista.includes(host) && /^[a-z0-9.-]{3,253}$/.test(host) && await iguales(venia, env.PORTERO_SECRETO)) {
-    u.protocol = 'https:'; u.host = host;
+    u.protocol = 'https:'; h.set('X-Mia-Directo', u.origin); u.host = host;   // X-Mia-Directo: la dirección de Cloudflare por la que de verdad llegó
     if (/^[0-9a-f.:]{3,45}$/i.test(ip)) h.set('X-Mia-IP-Ok', ip);
   } else if (venia || host) h.set('X-Mia-Portero-Mal', '1');   // vino algo raro: no se redirige (evita bucles si falta un dato en PORTERO_HOSTS)
   return new Request(u.toString(), { method: req.method, headers: h, body: req.method === 'GET' || req.method === 'HEAD' ? null : req.body, redirect: 'manual', duplex: 'half' });
@@ -174,6 +184,24 @@ async function esAdmin(env, req) {
   if (!tok || !/^[0-9a-f]{64}$/.test(tok) || !env.ADMIN_KEY) return false;
   return !!(await env.DB.prepare('SELECT 1 AS si FROM adm_ses WHERE h = ? AND exp > ?').bind(await sha(tok), ahora()).first());
 }
+/* Seguridad (auditoría 19/12, A1): antes, cada visita a /admin sin entrar ESCRIBÍA una fila (el «nonce» de Google) y no tenía freno:
+   servía para gastar las escrituras gratis del día. Ahora el nonce va firmado con ADMIN_KEY y caduca a los 10 min, sin guardar nada.
+   Solo se escribe una fila cuando Google ya ha confirmado un carné con ese nonce (para que no sirva dos veces). */
+async function hmacHex(clave, t) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(String(clave)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', k, enc.encode(t)));
+}
+async function nonceAdmin(env) {
+  const r = azar(16), exp = (ahora() + 600).toString(16).padStart(8, '0');
+  return r + exp + await hmacHex(env.ADMIN_KEY || '', 'nonce-admin:' + r + exp);
+}
+async function nonceAdminVale(env, n) {   // → la hora en que caduca, o 0 si no vale
+  n = String(n || '');
+  if (!/^[0-9a-f]{104}$/.test(n) || !env.ADMIN_KEY) return 0;
+  const r = n.slice(0, 32), exp = n.slice(32, 40), t = parseInt(exp, 16);
+  if (!(t > ahora())) return 0;
+  return (await iguales(n.slice(40), await hmacHex(env.ADMIN_KEY, 'nonce-admin:' + r + exp))) ? t : 0;
+}
 async function registrarAdmin(env, accion) {
   await env.DB.prepare('INSERT INTO adm_registro(t, accion) VALUES(?, ?)').bind(ahora(), String(accion).slice(0, 200)).run();
 }
@@ -238,7 +266,7 @@ async function registro(env, req) {
   if (!/^[0-9a-f]{64}$/.test(clave)) return json({ error: 'Contraseña no válida.' }, 400);
   if (d.acepto !== true) return json({ error: 'Para crear la cuenta tienes que aceptar los Términos y la Política de privacidad.' }, 400);
   if (await env.DB.prepare('SELECT 1 FROM usuarios WHERE email = ?').bind(email).first()) return json({ error: 'Ya hay una cuenta con ese correo. Entra con tu contraseña (o con Google).' }, 409);
-  if (!(await noEsRobot(env, d.robot, ip))) return json({ error: 'Confirma que no eres un robot y vuelve a pulsar.', robot: 1 }, 428);
+  if (!(await noEsRobot(env, d.robot, ipCruda(req)))) return json({ error: 'Confirma que no eres un robot y vuelve a pulsar.', robot: 1 }, 428);
   await apuntarIntento(env, 'reg:' + ip);
   const id = azar(12), sal = azar(16);
   await env.DB.prepare('INSERT INTO usuarios(id, email, hash, sal, nombre, creado, visto, acepto) VALUES(?, ?, ?, ?, ?, ?, ?, ?)')
@@ -254,7 +282,7 @@ async function entrar(env, req) {
   if (await frenado(env, 'ent:' + ip, 10, 900) || (!robotActivo(env) && await frenado(env, 'ent:' + email, 10, 900))) return json({ error: 'Demasiados intentos. Espera 15 minutos.' }, 429);
   if (robotActivo(env) && await frenado(env, 'ent:' + email, 100, 3600)) return json({ error: 'Demasiados intentos con esta cuenta. Espera una hora o recupera la contraseña con Google.' }, 429);
   // tras 3 fallos seguidos, «no soy un robot» (si está activado)
-  if (robotActivo(env) && (await frenado(env, 'ent:' + ip, 3, 900) || await frenado(env, 'ent:' + email, 3, 900)) && !(await noEsRobot(env, d.robot, ip)))
+  if (robotActivo(env) && (await frenado(env, 'ent:' + ip, 3, 900) || await frenado(env, 'ent:' + email, 3, 900)) && !(await noEsRobot(env, d.robot, ipCruda(req))))
     return json({ error: 'Confirma que no eres un robot y vuelve a pulsar.', robot: 1 }, 428);
   const u = await env.DB.prepare('SELECT * FROM usuarios WHERE email = ?').bind(email).first();
   if (u && !u.hash) return json({ error: 'Esta cuenta se creó con Google: pulsa «Continuar con Google».' }, 401);
@@ -416,7 +444,7 @@ async function bajar(env, url, u) {
   return json({ kv: kv.filter((x) => x.rev <= hasta), convs: convs.filter((x) => x.rev <= hasta), hasta, mas: hasta < tope });
 }
 
-/* ---------- noticias (conector de Mini Pony) ----------
+/* ---------- noticias (conector de Pony) ----------
    Titulares de las portadas públicas (RSS) de medios conocidos: solo el titular, el medio y el enlace; guardados 20 minutos.
    No sale nada de la persona hacia los medios: la petición la hace este servidor. */
 const FUENTES = {
@@ -572,17 +600,22 @@ async function pensar(env, req, u) {
    Google Play pide que en las apps de IA se pueda avisar de una respuesta ofensiva o peligrosa sin salir de la app.
    Se guarda SOLO lo que la persona manda al denunciar (la respuesta, su pregunta, el motivo y su nota), nunca su memoria.
    Lo lee Marc en el Panel del Creador. Como mucho 20 denuncias al día por persona; se borran solas a los 180 días. */
-const MOTIVOS = ['ofensiva', 'peligrosa', 'sexual', 'falsa', 'privacidad', 'otra'];
+const MOTIVOS = ['ofensiva', 'peligrosa', 'sexual', 'falsa', 'privacidad', 'otra'], DENUNCIAS_INV_DIA = 300;
 async function denunciar(env, req, u) {
   const d = await leerJSON(req, 20000), dia = hoy(), k = 'den:' + u.id;
   const r = String(d.respuesta || '').trim().slice(0, 2000);
   if (!r) return json({ error: 'Falta la respuesta que quieres denunciar.' }, 400);
   const usado = (await env.DB.prepare('SELECT n FROM uso WHERE uid = ? AND dia = ?').bind(k, dia).first())?.n || 0;
   if (usado >= 20) return json({ error: 'Hoy ya has mandado muchas denuncias. Si es urgente, escríbenos al correo de Ajustes ▸ Ayuda.' }, 429);
+  // Seguridad (auditoría 19/12, A1): quien no tiene cuenta se reconoce por la IP, y cambiando de IP no había tope: ahora, además, uno total al día
+  const inv = u.plan === 'invitado';
+  if (inv && ((await env.DB.prepare("SELECT n FROM uso WHERE uid = 'den:inv:*' AND dia = ?").bind(dia).first())?.n || 0) >= DENUNCIAS_INV_DIA)
+    return json({ error: 'Hoy han llegado muchas denuncias sin cuenta. Crea una cuenta o escríbenos al correo de Ajustes ▸ Ayuda.' }, 429);
   const motivo = MOTIVOS.includes(d.motivo) ? d.motivo : 'otra';
   const ps = [env.DB.prepare('INSERT INTO denuncias(t, uid, motivo, nota, respuesta, pregunta, cerebro) VALUES(?, ?, ?, ?, ?, ?, ?)')
       .bind(ahora(), u.id, motivo, String(d.nota || '').slice(0, 500), r, String(d.pregunta || '').slice(0, 1000), String(d.cerebro || '').replace(/[^\w .()-]/g, '').slice(0, 40)),
     env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, 1) ON CONFLICT(uid, dia) DO UPDATE SET n = n + 1').bind(k, dia)];
+  if (inv) ps.push(env.DB.prepare("INSERT INTO uso(uid, dia, n) VALUES('den:inv:*', ?, 1) ON CONFLICT(uid, dia) DO UPDATE SET n = n + 1").bind(dia));
   if (Math.random() < 0.1) ps.push(env.DB.prepare('DELETE FROM denuncias WHERE t < ?').bind(ahora() - 180 * DIA_SEG));
   await env.DB.batch(ps);
   return json({ ok: 1 });
@@ -674,8 +707,9 @@ async function adminGoogle(env, req) {
   if (Number(req.headers.get('Content-Length') || 0) > 8000) return mal('mal');
   let f; try { f = await req.formData(); } catch (e) { return mal('mal'); }
   let g; try { g = await carneGoogle(env, String(f.get('credential') || '')); } catch (e) { await apuntarIntento(env, 'admg:' + ip); return mal('mal'); }
-  const hn = await sha(g.nonce || '-');
-  const ok = g.nonce && (await env.DB.prepare("DELETE FROM adm_g WHERE h = ? AND tipo = 'n' AND exp > ? RETURNING h").bind(hn, ahora()).first());
+  const hn = await sha(g.nonce || '-'), caduca = await nonceAdminVale(env, g.nonce);
+  // el nonce es nuestro y no ha caducado; y se apunta como gastado: si ya estaba, es un carné repetido
+  const ok = caduca && (await env.DB.prepare("INSERT OR IGNORE INTO adm_g(h, tipo, exp) VALUES(?, 'u', ?)").bind(hn, caduca).run()).meta.changes === 1;
   if (!ok) { await apuntarIntento(env, 'admg:' + ip); return mal('mal'); }
   if (!lista.includes(g.email)) { await apuntarIntento(env, 'admg:' + ip); await registrarAdmin(env, 'Google NO del Creador: ' + g.email); return mal('otra'); }
   const pase = azar(32);
@@ -891,6 +925,8 @@ async function revisarConfig(env, origen) {
     ? lista.length + (lista.length === 1 ? ' cuenta de Google puede' : ' cuentas de Google pueden') + ' entrar al panel.'
     : (env.GOOGLE_CLIENT_ID ? 'No está puesta: se entra solo con la clave.' : 'Falta GOOGLE_CLIENT_ID: se entra solo con la clave.'));
   pon('Seguridad', 'Cloudflare Access delante del panel', accessActivo(env) ? 'ok' : 'aviso', accessActivo(env) ? 'Activo.' : 'Opcional. Sin él, el panel queda protegido por la clave y Google.');
+  pon('Seguridad', 'Panel solo por la dirección de Cloudflare', env.ADMIN_POR_PORTERO === '1' ? 'aviso' : 'ok', env.ADMIN_POR_PORTERO === '1'
+    ? 'ADMIN_POR_PORTERO = 1: el panel también se abre por mia-lab.app y la clave pasa por Render. Quítala cuando puedas.' : 'Bien: por mia-lab.app el panel manda a la dirección de Cloudflare.');
   pon('Seguridad', 'Freno anti-robots al crear cuentas (Turnstile)', robotActivo(env) ? 'ok' : 'aviso', robotActivo(env) ? 'Activo.' : (env.TURNSTILE_SITE ? 'Falta TURNSTILE_SECRET en Cloudflare.' : 'No está puesto.'));
   pon('Seguridad', 'Frenos por conexión (LIMITE_PUBLICO, LIMITE_VISITAS)', env.LIMITE_PUBLICO && env.LIMITE_VISITAS ? 'ok' : 'aviso', env.LIMITE_PUBLICO && env.LIMITE_VISITAS ? 'Activos.' : 'Falta alguno en wrangler.jsonc (ratelimits).');
   pon('Servicio', 'Base de datos (DB)', env.DB ? 'ok' : 'mal', env.DB ? 'Conectada.' : 'Sin base de datos no funciona nada.');
@@ -899,7 +935,7 @@ async function revisarConfig(env, origen) {
   pon('Servicio', 'Entrar con Google (GOOGLE_CLIENT_ID)', env.GOOGLE_CLIENT_ID ? 'ok' : 'aviso', env.GOOGLE_CLIENT_ID ? 'Puesto.' : 'No está puesto: nadie puede entrar con Google.');
   const neu = parseInt(aj.neuronas_dia, 10) || 0;
   const hoyN = await neuronasHoy(env, hoy()), pcHoy = Math.round(100 * hoyN / Math.max(1, neu));
-  pon('Gasto', 'Gastado hoy (cerebro + oído)', pcHoy >= 80 ? 'aviso' : 'ok', hoyN + ' neuronas (' + pcHoy + ' %).' + (pcHoy >= 100 ? ' Parado hasta la 01:00: contesta Mini Pony.' : pcHoy >= 80 ? ' Cerca del tope: al llegar, contesta Mini Pony.' : ''));
+  pon('Gasto', 'Gastado hoy (cerebro + oído)', pcHoy >= 80 ? 'aviso' : 'ok', hoyN + ' neuronas (' + pcHoy + ' %).' + (pcHoy >= 100 ? ' Parado hasta la 01:00: contesta Pony.' : pcHoy >= 80 ? ' Cerca del tope: al llegar, contesta Pony.' : ''));
   pon('Gasto', 'Gasto máximo del cerebro dentro de lo gratis', neu <= NEURONAS_GRATIS ? 'ok' : 'mal', neu <= NEURONAS_GRATIS ? neu + ' de ' + NEURONAS_GRATIS + ' neuronas al día.' : 'Más de ' + NEURONAS_GRATIS + ': podría costar dinero. Bájalo en «Servicio».');
   return { comprobaciones: c, google: env.GOOGLE_CLIENT_ID ? { origen, vueltas: [origen + '/api/admin/google', origen + '/api/google/vuelta'] } : null };
 }
@@ -973,6 +1009,15 @@ async function contarVisita(env, req) {
    - Cada minuto un Cron Trigger (gratis) mira qué avisos tocan y los manda (avisosPendientes). */
 const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com|wns2-[a-z0-9-]+\.notify\.windows\.com)$/;
 const PUSH_MAX = 50, PUSH_DIAS = 60;
+/* Seguridad (auditoría 19/12, A1): /api/push/* no pide cuenta. Antes cada lista reescribía hasta 51 filas sin freno: unas 2.000 llamadas
+   agotaban las escrituras gratis del día. Ahora: 1) solo se escribe lo que cambia, 2) freno por IP (LIMITE_PUBLICO) y
+   3) tope TOTAL de filas de avisos escritas al día (PUSH_FILAS_DIA): pasado el tope no se apuntan más avisos hasta mañana (lo demás sigue). */
+const PUSH_FILAS_DIA = 20000;
+async function cupoPush(env, n) {   // ¿caben n filas más hoy? → la sentencia que las apunta, o null
+  const dia = hoy(), ya = (await env.DB.prepare("SELECT n FROM uso WHERE uid = 'push:*' AND dia = ?").bind(dia).first())?.n || 0;
+  if (ya + n > PUSH_FILAS_DIA) return null;
+  return env.DB.prepare("INSERT INTO uso(uid, dia, n) VALUES('push:*', ?, ?) ON CONFLICT(uid, dia) DO UPDATE SET n = n + excluded.n").bind(dia, n);
+}
 const b64uBytes = (s) => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4)), (c) => c.charCodeAt(0));
 const bytesB64u = (b) => { let s = ''; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const juntar = (...ps) => { const n = ps.reduce((a, p) => a + p.length, 0), o = new Uint8Array(n); let i = 0; for (const p of ps) { o.set(p, i); i += p.length; } return o; };
@@ -1033,7 +1078,10 @@ async function pushApi(env, req, p) {
   if (p === '/api/push/alta') {
     const s = d.sub || {}, k = s.keys || {};
     if (!direccionPush(env, s.endpoint) || !/^[A-Za-z0-9_-]{80,100}$/.test(String(k.p256dh || '')) || !/^[A-Za-z0-9_-]{16,30}$/.test(String(k.auth || ''))) return json({ error: 'dirección de avisos no válida' }, 400);
-    const viejo = await env.DB.prepare('SELECT id FROM push_subs WHERE endpoint = ?').bind(s.endpoint).first(), id = viejo ? viejo.id : azar(18);
+    const viejo = await env.DB.prepare('SELECT id, p256dh, auth, t FROM push_subs WHERE endpoint = ?').bind(s.endpoint).first(), id = viejo ? viejo.id : azar(18);
+    if (viejo && viejo.p256dh === k.p256dh && viejo.auth === k.auth && ahora() - (viejo.t || 0) < DIA_SEG) return json({ ok: 1, sid: id });   // nada nuevo: no se escribe
+    const cabe = await cupoPush(env, 1); if (!cabe) return json({ error: 'lleno' }, 429);
+    await cabe.run();
     await env.DB.prepare('INSERT INTO push_subs(id, endpoint, p256dh, auth, t) VALUES(?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, t = excluded.t')
       .bind(id, s.endpoint, k.p256dh, k.auth, ahora()).run();
     return json({ ok: 1, sid: id });
@@ -1044,9 +1092,15 @@ async function pushApi(env, req, p) {
   if (p === '/api/push/avisos') {   // la lista entera de este aparato (solo número y hora): sustituye a la anterior
     const ya = Date.now(), lista = (Array.isArray(d.avisos) ? d.avisos : []).map((a) => ({ id: String(a && a.id || '').slice(0, 20), t: Math.round(+(a && a.t)) }))
       .filter((a) => /^[0-9a-z]{1,20}$/i.test(a.id) && a.t > ya - 60000 && a.t < ya + PUSH_DIAS * DIA_SEG * 1000).slice(0, PUSH_MAX);
-    await env.DB.batch([env.DB.prepare('DELETE FROM push_avisos WHERE sid = ?').bind(sid),
-      ...lista.map((a) => env.DB.prepare('INSERT OR REPLACE INTO push_avisos(sid, rid, t) VALUES(?, ?, ?)').bind(sid, a.id, a.t))]);
-    return json({ ok: 1, n: lista.length });
+    const nuevo = new Map(lista.map((a) => [a.id, a.t]));
+    const viejo = new Map(((await env.DB.prepare('SELECT rid, t FROM push_avisos WHERE sid = ?').bind(sid).all()).results || []).map((x) => [x.rid, x.t]));
+    const ps = [];
+    for (const rid of viejo.keys()) if (!nuevo.has(rid)) ps.push(env.DB.prepare('DELETE FROM push_avisos WHERE sid = ? AND rid = ?').bind(sid, rid));
+    for (const [rid, t] of nuevo) if (viejo.get(rid) !== t) ps.push(env.DB.prepare('INSERT OR REPLACE INTO push_avisos(sid, rid, t) VALUES(?, ?, ?)').bind(sid, rid, t));
+    if (!ps.length) return json({ ok: 1, n: nuevo.size });   // la misma lista: no se escribe nada
+    const cabe = await cupoPush(env, ps.length); if (!cabe) return json({ error: 'lleno' }, 429);
+    await env.DB.batch(ps.concat([cabe]));
+    return json({ ok: 1, n: nuevo.size });
   }
   return json({ error: 'no existe' }, 404);
 }
@@ -1096,6 +1150,15 @@ export default {
       const pub = webPublica(env);
       if (pub && url.origin !== pub && m === 'GET' && !p.startsWith('/api/') && !req.headers.has('X-Mia-Portero-Mal'))
         return new Response(null, { status: 301, headers: { Location: pub + p + url.search, 'Cache-Control': 'no-store' } });
+      /* Seguridad (auditoría 19/12, A3): lo que entra por el portero (mia-lab.app) lo descifra Render antes de llegar aquí, también la clave
+         del Creador y lo que se lee en el panel. Por eso el panel NO existe por el portero: /admin manda a la dirección directa de Cloudflare
+         y /api/admin/* contesta 404 (la página de Ajustes ▸ Creador lo mira antes de mandar la clave).
+         Salida de emergencia: ADMIN_POR_PORTERO = 1 (variable de Cloudflare) lo deja como antes, por si la dirección directa no fuera accesible. */
+      const directo = req.headers.get('X-Mia-Directo');
+      if (directo && env.ADMIN_POR_PORTERO !== '1' && /^\/(admin|creador)(\/|$)|^\/api\/admin\//.test(p)) {
+        if (m === 'GET' && !p.startsWith('/api/')) return new Response(null, { status: 302, headers: { Location: directo + '/admin', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+        return json({ error: 'El Panel del Creador solo se abre en su dirección directa.', directo: 1 }, 404);
+      }
       if (p === '/creador' || p === '/creador/') return Response.redirect(url.origin + '/admin', 302);
       if (p === '/admin' || p === '/admin/') { await preparar(env);
         if (!(await paseAccess(env, req))) return new Response('Sin permiso', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -1103,9 +1166,7 @@ export default {
         const error = { mal: 'Google no ha confirmado bien. Vuelve a pulsar «Continuar con Google».', otra: 'Esa cuenta de Google no es la del Creador.',
           tope: 'Demasiados intentos. Espera 15 minutos.' }[url.searchParams.get('g')] || '';
         if (!segundaLlave(env)) return paginaAdmin(ENTRAR_ADMIN, { error });
-        const nonce = azar(16);   // para Google: vale 10 minutos y una sola vez
-        await env.DB.batch([env.DB.prepare("INSERT INTO adm_g(h, tipo, exp) VALUES(?, 'n', ?)").bind(await sha(nonce), ahora() + 600),
-          env.DB.prepare('DELETE FROM adm_g WHERE exp < ?').bind(ahora())]);
+        const nonce = await nonceAdmin(env);   // para Google: vale 10 minutos y una sola vez (firmado: no se guarda nada al pintar la página)
         return paginaAdmin(ENTRAR_ADMIN, { google: env.GOOGLE_CLIENT_ID, nonce, error }); }
       if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
       // contra peticiones desde otras webs: lo que cambia algo tiene que venir de aquí mismo
@@ -1115,7 +1176,7 @@ export default {
       if (p === '/api/admin/google' && m === 'POST') { await preparar(env); if (!(await paseAccess(env, req))) return new Response('Sin permiso', { status: 403 }); return await adminGoogle(env, req); }   // vuelta de Google al panel (v103)
       if (m !== 'GET' && m !== 'HEAD') { const o = req.headers.get('Origin'); if (!o || o !== url.origin) return json({ error: 'origen' }, 403); }
       // freno por IP (gratis, de Cloudflare, si está «LIMITE_PUBLICO») para lo que se puede llamar sin cuenta y escribe en la base de datos
-      if (env.LIMITE_PUBLICO && m === 'POST' && /^\/api\/(registro|entrar|google|admin\/entrar|push\/alta)$/.test(p)) {
+      if (env.LIMITE_PUBLICO && m === 'POST' && /^\/api\/(registro|entrar|google|admin\/entrar|push\/(alta|baja|avisos)|denuncia)$/.test(p)) {
         try { if (!(await env.LIMITE_PUBLICO.limit({ key: ipDe(req) })).success) return json({ error: 'Demasiados intentos. Espera un minuto.' }, 429); } catch (e) {}
       }
       await preparar(env);

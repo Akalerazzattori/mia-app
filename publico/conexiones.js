@@ -106,7 +106,7 @@ var CONEX = (function () {
       body: JSON.stringify({ model: op.modelo || 'openai/gpt-oss-120b', messages: [{ role: 'system', content: sistema }].concat(hist), max_tokens: 900, temperature: 0.9 }) }, op.ms || 15000).then(chatTexto);
   }
 
-  /* ---------- Pollinations: sin cuenta (último recurso antes de Mini Pony) ---------- */
+  /* ---------- Pollinations: sin cuenta (último recurso antes de Pony) ---------- */
   function pollinations(sistema, hist, op) {
     return pedir('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: 'openai', messages: [{ role: 'system', content: sistema }].concat(hist), private: true }) }, op.ms || 20000).then(chatTexto);

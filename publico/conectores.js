@@ -1,4 +1,4 @@
-/* M.I.A. · CONECTORES: las «manos» de Mini Pony. Cada conector es una pieza pequeña:
+/* M.I.A. · CONECTORES: las «manos» de Pony. Cada conector es una pieza pequeña:
      { id, icono, nombre, que (qué hace), salen (qué datos salen y a quién), red (necesita internet), defecto (encendido al empezar),
        mira(t, raw, ctx) → datos si la frase es para él (o null),  hace(datos, ctx) → Promise<{r, e, src}> }
    - Añadir uno nuevo = escribir otro bloque igual en LISTA (no hay que tocar nada más).

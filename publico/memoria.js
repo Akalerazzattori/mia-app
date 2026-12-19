@@ -1,5 +1,5 @@
 /* M.I.A. · capa MEMORIA
-   Cada aparato guarda una copia en su navegador (IndexedDB): así va rápido y Mini Pony funciona sin internet.
+   Cada aparato guarda una copia en su navegador (IndexedDB): así va rápido y Pony funciona sin internet.
    cuenta.js la sincroniza con la cuenta de la persona (servidor de M.I.A.) para que el móvil y el ordenador tengan lo mismo.
    Si IndexedDB falla, se usa localStorage (sin conversaciones largas) y Mía sigue hablando sin recuerdos. */
 var MEM = (function () {

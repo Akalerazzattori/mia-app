@@ -121,10 +121,11 @@ var CUENTA = (function () {
     try { window.dispatchEvent(new CustomEvent('mia-cupo', { detail: { tope: CEREBRO.tope, usadas: CEREBRO.usadas, invitado: INVITADO } })); } catch (e) {} }   // v124: para los avisos
 
   /* ---------- sincronizar ---------- */
+  var CAMBIO_LOCAL = {};   // v169: cuándo cambió la persona cada dato en este aparato: una bajada que empezó ANTES no lo pisa (pasaba con «Sí, usa la nube»)
   function sucio() { return lsGet('mia_sync_sucio', null) || { kv: {}, c: {} }; }
   function marcar(tipo, k) {
     var s = sucio();
-    if (tipo === 'kv') { if (!SINCRO_KV.test(k) && k !== 'conex_cifradas') return; if (k === 'conex_cifradas' && lsGet('mia_cifra_g', null)) return; s.kv[k] = Date.now(); }
+    if (tipo === 'kv') { if (!SINCRO_KV.test(k) && k !== 'conex_cifradas') return; if (k === 'conex_cifradas' && lsGet('mia_cifra_g', null)) return; s.kv[k] = Date.now(); CAMBIO_LOCAL[k] = Date.now(); }
     else { if (/^(priv-|mia-prueba)/.test(k)) return; s.c[k] = Date.now(); }
     lsSet('mia_sync_sucio', s); programar(4000);
   }
@@ -175,12 +176,12 @@ var CUENTA = (function () {
     });
   }
   function bajar() {
-    var desde = lsGet('mia_sync_rev', 0) || 0;
+    var desde = lsGet('mia_sync_rev', 0) || 0, t0 = Date.now();
     return api('/api/sync?desde=' + desde, undefined, 60000).then(function (d) {
       var ps = d.kv.map(function (x) {
         var v; try { v = JSON.parse(x.v); } catch (e) { return; }
         if (x.k === 'conex_cifradas') return descifrar(v).then(function (o) { if (o) CONEX.importar(o, true); });
-        if (SINCRO_KV.test(x.k)) return MEM.set(x.k, v, true);
+        if (SINCRO_KV.test(x.k)) { if ((CAMBIO_LOCAL[x.k] || 0) >= t0 || sucio().kv[x.k]) return; return MEM.set(x.k, v, true); }   // v169: lo que acabas de cambiar aquí manda sobre lo que viene del servidor
       });
       d.convs.forEach(function (c) {
         var ms = []; try { ms = JSON.parse(c.datos); } catch (e) {}

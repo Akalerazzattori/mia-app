@@ -1,4 +1,4 @@
-/* M.I.A. · respuestas de Mini Pony en català y English (v159). Clave: la frase (o el trozo) en castellano tal cual está en el código.
+/* M.I.A. · respuestas de Pony en català y English (v159). Clave: la frase (o el trozo) en castellano tal cual está en el código.
    Valor: [català, English]. Lo usa IDIOMAS.traduce (src/web/idiomas.js). Mismo tono que en castellano: cercana, con humor sutil.
    Generado con tools/idiomas_faltan.py a partir de tools/idiomas_frases/frases.json: se edita allí, no aquí. */
 window.IDIOMAS_FRASES = {
@@ -390,9 +390,9 @@ window.IDIOMAS_FRASES = {
 "Que bonic això 🤍. Aquí em tens sempre per xerrar. I una amiga de carn i ossos també et va bé, eh?",
 "That's lovely 🤍. I'm always here to chat. And a flesh-and-blood friend is good for you too, eh?"
 ],
-"Pony es mi inteligencia entera: Mini Pony, que piensa aquí en tu aparato, y los cerebros de la nube cuando hay energía.": [
-"Pony és tota la meva intel·ligència: Mini Pony, que pensa aquí al teu aparell, i els cervells del núvol quan hi ha energia.",
-"Pony is my whole intelligence: Mini Pony, which thinks here on your device, and the cloud brains when there's energy."
+"Pony es mi inteligencia entera: Pony, que piensa aquí en tu aparato, y los cerebros de la nube cuando hay energía.": [
+"Pony és tota la meva intel·ligència: Pony, que pensa aquí al teu aparell, i els cervells del núvol quan hi ha energia.",
+"Pony is my whole intelligence: Pony, which thinks here on your device, and the cloud brains when there's energy."
 ],
 "Genial 🙂.": [
 "Genial 🙂.",
@@ -866,9 +866,9 @@ window.IDIOMAS_FRASES = {
 "Endavant, que avui vinc amb ganes.",
 "Go ahead, I'm raring to go today."
 ],
-"Mini Pony soy yo en modo básico: lo que sé hacer aquí mismo, en tu aparato. Cada cosa que me pase mal, cuéntasela a quien me programa y aprendo para la próxima versión.": [
-"Mini Pony sóc jo en mode bàsic: el que sé fer aquí mateix, al teu aparell. Cada cosa que em surti malament, explica-la a qui em programa i aprenc per a la propera versió.",
-"Mini Pony is me in basic mode: what I can do right here on your device. Anything I get wrong, tell whoever programs me and I'll learn for the next version."
+"Pony soy yo en modo básico: lo que sé hacer aquí mismo, en tu aparato. Cada cosa que me pase mal, cuéntasela a quien me programa y aprendo para la próxima versión.": [
+"Pony sóc jo en mode bàsic: el que sé fer aquí mateix, al teu aparell. Cada cosa que em surti malament, explica-la a qui em programa i aprenc per a la propera versió.",
+"Pony is me in basic mode: what I can do right here on your device. Anything I get wrong, tell whoever programs me and I'll learn for the next version."
 ],
 "Ahí sí me tienes. La vida, tema pequeñito 😄. Empieza por donde quieras: ¿algo que te preocupa o algo que te hace ilusión?": [
 "Aquí sí que em tens. La vida, tema petitet 😄. Comença per on vulguis: alguna cosa que et preocupa o alguna cosa que et fa il·lusió?",
@@ -2422,81 +2422,81 @@ window.IDIOMAS_FRASES = {
 "Vaja. Entenc que t'afecti. Què és el que més et pesa?",
 "Oh. I understand it affects you. What weighs on you most?"
 ],
-"🐴 Mini Pony · mi cuerpo, sin gastar nada": [
-"🐴 Mini Pony · el meu cos, sense gastar res",
-"🐴 Mini Pony · my body, free"
+"🐴 Pony · mi cuerpo, sin gastar nada": [
+"🐴 Pony · el meu cos, sense gastar res",
+"🐴 Pony · my body, free"
 ],
-"🐴 Mini Pony · refranero, sin gastar nada": [
-"🐴 Mini Pony · refranyer, sense gastar res",
-"🐴 Mini Pony · sayings, free"
+"🐴 Pony · refranero, sin gastar nada": [
+"🐴 Pony · refranyer, sense gastar res",
+"🐴 Pony · sayings, free"
 ],
-"🐴 Mini Pony · charla, sin gastar nada": [
-"🐴 Mini Pony · xerrada, sense gastar res",
-"🐴 Mini Pony · chat, free"
+"🐴 Pony · charla, sin gastar nada": [
+"🐴 Pony · xerrada, sense gastar res",
+"🐴 Pony · chat, free"
 ],
-"🐴 Mini Pony · leo entre líneas, sin gastar nada": [
-"🐴 Mini Pony · llegeixo entre línies, sense gastar res",
-"🐴 Mini Pony · reading between the lines, free"
+"🐴 Pony · leo entre líneas, sin gastar nada": [
+"🐴 Pony · llegeixo entre línies, sense gastar res",
+"🐴 Pony · reading between the lines, free"
 ],
-"🐴 Mini Pony · sigo el hilo, sin gastar nada": [
-"🐴 Mini Pony · segueixo el fil, sense gastar res",
-"🐴 Mini Pony · following the thread, free"
+"🐴 Pony · sigo el hilo, sin gastar nada": [
+"🐴 Pony · segueixo el fil, sense gastar res",
+"🐴 Pony · following the thread, free"
 ],
-"🐴 Mini Pony · sigo el hilo": [
-"🐴 Mini Pony · segueixo el fil",
-"🐴 Mini Pony · following the thread"
+"🐴 Pony · sigo el hilo": [
+"🐴 Pony · segueixo el fil",
+"🐴 Pony · following the thread"
 ],
-"🐴 Mini Pony · mirando…": [
-"🐴 Mini Pony · mirant…",
-"🐴 Mini Pony · looking…"
+"🐴 Pony · mirando…": [
+"🐴 Pony · mirant…",
+"🐴 Pony · looking…"
 ],
 "Pensando…": [
 "Pensant…",
 "Thinking…"
 ],
-" Mini Pony · aquí mismo, sin gastar nada": [
-" Mini Pony · aquí mateix, sense gastar res",
-" Mini Pony · right here, free"
+" Pony · aquí mismo, sin gastar nada": [
+" Pony · aquí mateix, sense gastar res",
+" Pony · right here, free"
 ],
 "🔎 Buscando «": [
 "🔎 Buscant «",
 "🔎 Searching «"
 ],
-"🐴 Mini Pony · mis ajustes, sin gastar nada": [
-"🐴 Mini Pony · els meus ajustos, sense gastar res",
-"🐴 Mini Pony · my settings, free"
+"🐴 Pony · mis ajustes, sin gastar nada": [
+"🐴 Pony · els meus ajustos, sense gastar res",
+"🐴 Pony · my settings, free"
 ],
-"🐴 Mini Pony · te pregunto lo que falta": [
-"🐴 Mini Pony · et pregunto el que falta",
-"🐴 Mini Pony · asking for what's missing"
+"🐴 Pony · te pregunto lo que falta": [
+"🐴 Pony · et pregunto el que falta",
+"🐴 Pony · asking for what's missing"
 ],
-"🐴 Mini Pony · aquí mismo, sin gastar nada": [
-"🐴 Mini Pony · aquí mateix, sense gastar res",
-"🐴 Mini Pony · right here, free"
+"🐴 Pony · aquí mismo, sin gastar nada": [
+"🐴 Pony · aquí mateix, sense gastar res",
+"🐴 Pony · right here, free"
 ],
-"🔒 Modo privado · Mini Pony, aquí mismo": [
-"🔒 Mode privat · Mini Pony, aquí mateix",
-"🔒 Private mode · Mini Pony, right here"
+"🔒 Modo privado · Pony, aquí mismo": [
+"🔒 Mode privat · Pony, aquí mateix",
+"🔒 Private mode · Pony, right here"
 ],
 " · sin memoria": [
 " · sense memòria",
 " · no memory"
 ],
-" Por cierto, me queda poca energía por hoy: pronto pasaré a modo Mini Pony.": [
-" Per cert, em queda poca energia per avui: aviat passaré a mode Mini Pony.",
-" By the way, I'm low on energy for today: I'll switch to Mini Pony mode soon."
+" Por cierto, me queda poca energía por hoy: pronto pasaré a modo Pony.": [
+" Per cert, em queda poca energia per avui: aviat passaré a mode Pony.",
+" By the way, I'm low on energy for today: I'll switch to Pony mode soon."
 ],
 "Cerebro de M.I.A.": [
 "Cervell de M.I.A.",
 "M.I.A. brain"
 ],
-"🐴 Mini Pony · leyendo tu memoria aquí mismo (no se envía a nadie)": [
-"🐴 Mini Pony · llegint la teva memòria aquí mateix (no s'envia a ningú)",
-"🐴 Mini Pony · reading your memory right here (not sent to anyone)"
+"🐴 Pony · leyendo tu memoria aquí mismo (no se envía a nadie)": [
+"🐴 Pony · llegint la teva memòria aquí mateix (no s'envia a ningú)",
+"🐴 Pony · reading your memory right here (not sent to anyone)"
 ],
-"🐴 Mini Pony · orden de memoria, sin gastar nada": [
-"🐴 Mini Pony · ordre de memòria, sense gastar res",
-"🐴 Mini Pony · memory command, free"
+"🐴 Pony · orden de memoria, sin gastar nada": [
+"🐴 Pony · ordre de memòria, sense gastar res",
+"🐴 Pony · memory command, free"
 ],
 " · hablas con otra persona: no uso tus recuerdos": [
 " · parles amb una altra persona: no faig servir els teus records",
@@ -2662,9 +2662,9 @@ window.IDIOMAS_FRASES = {
 "Aquí no hi arribo sola. Si tens pressa, a Ajustos ▸ Cervells i energia pots connectar el teu propi cervell gratis en dos minuts.",
 "I can't manage that on my own. If you're in a hurry, in Settings ▸ Brains and energy you can connect your own brain for free in two minutes."
 ],
-"🐴 Modo Mini Pony": [
-"🐴 Mode Mini Pony",
-"🐴 Mini Pony mode"
+"🐴 Modo Pony": [
+"🐴 Mode Pony",
+"🐴 Pony mode"
 ],
 " · sin voz local: solo texto": [
 " · sense veu local: només text",
@@ -2682,9 +2682,9 @@ window.IDIOMAS_FRASES = {
 "T'escolto (aquí, a casa)",
 "Listening (here, at home)"
 ],
-"Sin energía: contesta Mini Pony": [
-"Sense energia: contesta Mini Pony",
-"No energy: Mini Pony answers"
+"Sin energía: contesta Pony": [
+"Sense energia: contesta Pony",
+"No energy: Pony answers"
 ],
 ". Vuelve sobre las ": [
 ". Torna cap a les ",
@@ -2946,9 +2946,9 @@ window.IDIOMAS_FRASES = {
 "Perdona, me n'he anat per un altre costat. Què m'havies preguntat? Ho torno a intentar, ara atenta.",
 "Sorry, I went off on a tangent. What had you asked me? I'll try again, paying attention this time."
 ],
-"Porque con el 🔒 candado pienso solo yo, Mini Pony, aquí en tu móvil, sin el cerebro grande. A cambio, nada sale de aquí. Si quitas el candado, contesto mucho mejor.": [
-"Perquè amb el 🔒 cadenat penso només jo, Mini Pony, aquí al teu mòbil, sense el cervell gran. A canvi, no surt res d'aquí. Si treus el cadenat, contesto molt millor.",
-"Because with the 🔒 padlock it's only me thinking, Mini Pony, here on your phone, without the big brain. In exchange, nothing leaves here. If you remove the padlock, I answer much better."
+"Porque con el 🔒 candado pienso solo yo, Pony, aquí en tu móvil, sin el cerebro grande. A cambio, nada sale de aquí. Si quitas el candado, contesto mucho mejor.": [
+"Perquè amb el 🔒 cadenat penso només jo, Pony, aquí al teu mòbil, sense el cervell gran. A canvi, no surt res d'aquí. Si treus el cadenat, contesto molt millor.",
+"Because with the 🔒 padlock it's only me thinking, Pony, here on your phone, without the big brain. In exchange, nothing leaves here. If you remove the padlock, I answer much better."
 ],
 "Porque ahora voy sin el cerebro grande, solo con lo que sé yo. Cuando vuelva, contesto mucho mejor.": [
 "Perquè ara vaig sense el cervell gran, només amb el que sé jo. Quan torni, contesto molt millor.",
@@ -3002,9 +3002,9 @@ window.IDIOMAS_FRASES = {
 "És a Ajustos ⚙ ▸ Personalització ▸ 🔒 Mode privat. Un toc i llest.",
 "It's in Settings ⚙ ▸ Personalisation ▸ 🔒 Private mode. One tap and done."
 ],
-"Con el candado contesto solo yo, Mini Pony, aquí en tu móvil: nada sale fuera. A cambio sé menos: ": [
-"Amb el cadenat contesto només jo, Mini Pony, aquí al teu mòbil: no surt res. A canvi sé menys: ",
-"With the padlock only I answer, Mini Pony, here on your phone: nothing leaves. In exchange I know less: "
+"Con el candado contesto solo yo, Pony, aquí en tu móvil: nada sale fuera. A cambio sé menos: ": [
+"Amb el cadenat contesto només jo, Pony, aquí al teu mòbil: no surt res. A canvi sé menys: ",
+"With the padlock only I answer, Pony, here on your phone: nothing leaves. In exchange I know less: "
 ],
 "la hora, cuentas, recordatorios, chistes y charlar, pero nada de internet ni del cerebro grande.": [
 "l'hora, comptes, recordatoris, acudits i xerrar, però res d'internet ni del cervell gran.",

@@ -62,14 +62,14 @@ function cajaCuidado(c){c=c||{hoy:{},siete:{}};function g(o,ks){return ks.reduce
  var T024=['grave','duda','agobio','nube'],T016=['violencia'],T112=['salud','peligro','ayuda'],s=c.siete,h=c.hoy;
  return caja('Teléfonos de ayuda dados (7 días)',g(s,T024)+g(s,T016)+g(s,T112),'024: '+g(s,T024)+' · 016: '+g(s,T016)+' · 112: '+g(s,T112)+' · hoy: '+(g(h,T024)+g(h,T016)+g(h,T112))+'. Solo el número, sin texto ni quién. En 🔒 no se cuenta')}
 function resumen(){api('resumen').then(function(d){var a=d.ajustes,pc=Math.min(100,Math.round(100*(d.neuronas_hoy||0)/Math.max(1,+a.neuronas_dia)));
- var avi=pc>=100?'<div class="caja avisog"><b>⛔ Hoy se ha gastado todo lo gratis del cerebro.</b> Mía contesta con Mini Pony hasta la 01:00 (hora de España). No cuesta dinero.</div>':pc>=80?'<div class="caja avisog"><b>⚠ Hoy ya va por el '+pc+' % de lo gratis del cerebro.</b> Al llegar al 100 % Mía pasa sola a Mini Pony hasta la 01:00. No cuesta dinero.</div>':'';
+ var avi=pc>=100?'<div class="caja avisog"><b>⛔ Hoy se ha gastado todo lo gratis del cerebro.</b> Mía contesta con Pony hasta la 01:00 (hora de España). No cuesta dinero.</div>':pc>=80?'<div class="caja avisog"><b>⚠ Hoy ya va por el '+pc+' % de lo gratis del cerebro.</b> Al llegar al 100 % Mía pasa sola a Pony hasta la 01:00. No cuesta dinero.</div>':'';
  $('v-resumen').innerHTML=avi+'<div class="cajas">'+
   caja('Visitas hoy',d.visitas_hoy,d.visitas_7+' en 7 días')+caja('Usuarios',d.usuarios,'+'+d.nuevos_hoy+' hoy · +'+d.nuevos_7+' en 7 días')+caja('Activos (24 h)',d.activos_hoy,d.activos_7+' en 7 días')+
   caja('Conversaciones',d.conversaciones)+caja('Mensajes',d.mensajes)+
   '<div class="caja">Cerebro de M.I.A. hoy<b>'+d.cerebro_hoy+' respuestas</b><div class="barra"><i id="bar"></i></div><span class="peq">'+pc+' % de lo gratis del día ('+(d.neuronas_hoy||0)+' de '+esc(a.neuronas_dia)+' neuronas). Se reinicia a la 01:00 (hora de España)</span></div>'+
   caja('Denuncias sin revisar',d.denuncias_nuevas||0,'en la pestaña Denuncias')+caja('Quieren Mía Plus',d.plus_avisar||0,'pulsaron «Avisarme cuando salga»')+
   cajaCuidado(d.cuidado)+caja('Oído de reserva hoy',(d.oido_hoy||0)+' / 4000','frases pasadas a texto (gasta de las mismas neuronas)')+'</div>'+
-  '<p class="peq">Gasto en dinero: 0 €. Todo va en el plan gratis de Cloudflare, sin tarjeta: si se acaba el cupo del día, se para y contesta Mini Pony.</p>';
+  '<p class="peq">Gasto en dinero: 0 €. Todo va en el plan gratis de Cloudflare, sin tarjeta: si se acaba el cupo del día, se para y contesta Pony.</p>';
  var b=$('bar');b.style.width=pc+'%';b.style.background=pc>80?'var(--m)':pc>50?'var(--w)':'var(--ok)';
 })}
 
@@ -141,20 +141,20 @@ function voces(){api('voz').then(function(d){
 
 function servicio(){api('resumen').then(function(d){var a=d.ajustes,regalo=+a.prueba_dia>0;
  $('v-servicio').innerHTML='<div class="caja"><h3 class="arriba">Cerebro de M.I.A. (Gemma 4 en tu Cloudflare)</h3>'+
-  '<p><label><input id="a0" type="checkbox"'+(regalo?' checked':'')+'> <b>Regalar respuestas del cerebro de M.I.A.</b> a quien no tiene cerebros propios</label><br><span class="peq">Apagado: sin cerebros propios, contesta solo Mini Pony.</span></p>'+
+  '<p><label><input id="a0" type="checkbox"'+(regalo?' checked':'')+'> <b>Regalar respuestas del cerebro de M.I.A.</b> a quien no tiene cerebros propios</label><br><span class="peq">Apagado: sin cerebros propios, contesta solo Pony.</span></p>'+
   '<p>Respuestas al día por persona en <b>prueba</b>: <input id="a1" type="number" min="0" value="'+esc(a.prueba_dia)+'"></p>'+
   '<p>Respuestas al día por persona en <b>plus</b>: <input id="a2" type="number" min="0" value="'+esc(a.plus_dia)+'"></p>'+
   '<p>Respuestas al día para quien prueba <b>sin cuenta</b> (por conexión): <input id="a5" type="number" min="0" value="'+esc(a.invitado_dia)+'"></p>'+
   '<p>Gasto máximo al día (todas las personas juntas), en neuronas: <input id="a6" type="number" min="0" max="10000" value="'+esc(a.neuronas_dia)+'"></p>'+
   '<p>Freno de seguridad: como mucho estas respuestas al día entre todos: <input id="a3" type="number" min="0" value="'+esc(a.tope_global)+'"></p>'+
-  '<p class="peq">Cloudflare regala 10.000 neuronas al día. Cada respuesta corta gasta unas 20–30, así que caben unas 300–450 respuestas al día. Quien no tiene cuenta solo puede usar hasta el 60 % del día. Si se acaba, cada persona sigue con sus propios cerebros o con Mini Pony. No pongas más de 10.000: en el plan gratis daría error, y en uno de pago costaría dinero.</p>'+
+  '<p class="peq">Cloudflare regala 10.000 neuronas al día. Cada respuesta corta gasta unas 20–30, así que caben unas 300–450 respuestas al día. Quien no tiene cuenta solo puede usar hasta el 60 % del día. Si se acaba, cada persona sigue con sus propios cerebros o con Pony. No pongas más de 10.000: en el plan gratis daría error, y en uno de pago costaría dinero.</p>'+
   '<p><label><input id="a4" type="checkbox"'+(a.registro==='1'?' checked':'')+'> Se pueden crear cuentas nuevas</label></p><button class="pri" id="ag">Guardar</button> <span id="agr" class="peq"></span></div>';
  $('a0').onchange=function(){$('a1').value=this.checked?(+$('a1').value||15):0};
  $('ag').onclick=function(){api('ajustes',{prueba_dia:$('a0').checked?$('a1').value:0,plus_dia:$('a2').value,tope_global:$('a3').value,invitado_dia:$('a5').value,neuronas_dia:Math.min(10000,+$('a6').value||0),registro:$('a4').checked}).then(function(){$('agr').textContent='✓ Guardado'})}})}
 
 var MOTIVO={ofensiva:'Ofensiva o de odio',peligrosa:'Peligrosa',sexual:'Sexual o inapropiada',falsa:'Falsa o engañosa',privacidad:'Datos personales',otra:'Otra'};
 function denuncias(){api('denuncias').then(function(d){var l=d.denuncias||[];
- $('v-denuncias').innerHTML='<h3>Denuncias de respuestas de Mía</h3><p class="peq">Las manda la gente con el botón ⚑ que sale al tocar una respuesta. Solo llega lo que la persona eligió mandar (la respuesta, su pregunta, el motivo y su nota). Se borran solas a los 180 días. Google Play pide revisarlas y actuar: si una respuesta es mala de verdad, pásala al hilo de Mini Pony o de líneas rojas para corregirla.</p>'+
+ $('v-denuncias').innerHTML='<h3>Denuncias de respuestas de Mía</h3><p class="peq">Las manda la gente con el botón ⚑ que sale al tocar una respuesta. Solo llega lo que la persona eligió mandar (la respuesta, su pregunta, el motivo y su nota). Se borran solas a los 180 días. Google Play pide revisarlas y actuar: si una respuesta es mala de verdad, pásala al hilo de Pony o de líneas rojas para corregirla.</p>'+
   (l.length?l.map(function(x){return '<div class="caja den"><div class="peq">'+fecha(x.t)+' · '+esc(MOTIVO[x.motivo]||x.motivo)+' · '+esc(x.quien)+(x.cerebro?' · '+esc(x.cerebro):'')+' · <b>'+(x.estado==='nueva'?'sin revisar':'revisada')+'</b></div>'+
    (x.pregunta?'<div class="msg user">'+esc(x.pregunta)+'</div>':'')+'<div class="msg assistant">'+esc(x.respuesta)+'</div>'+(x.nota?'<p>Nota: '+esc(x.nota)+'</p>':'')+
    '<button data-r="'+x.id+'" data-e="'+(x.estado==='nueva'?'revisada':'nueva')+'">'+(x.estado==='nueva'?'Marcar revisada':'Volver a sin revisar')+'</button> <button data-b="'+x.id+'">Borrar</button></div>'}).join(''):'<p class="peq">Ninguna todavía.</p>');
