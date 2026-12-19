@@ -15,6 +15,7 @@
 - [IA privada para empresas](https://mia-lab.app/projects/ia-privada): Inteligencia artificial a medida que funciona en los equipos de tu empresa, incluso sin internet: chatbots, respuestas a clientes, cálculos y documentos.
 - [Radio Porche](https://mia-lab.app/projects/radio-porche): Monta tu propia emisora con amigos desde el móvil: presentas, das paso a los invitados y la gente escucha y comenta en directo.
 - [M de Mal](https://mia-lab.app/projects/m-de-mal): Recorre Malgrat de Mar en 3D desde el navegador, crea tu propio cabezudo y juega con amigos. Prototipo en desarrollo.
+- [Ciutat de Barcelona](https://mia-lab.app/projects/ciutat-de-barcelona): Recreación del hundimiento del Ciutat de Barcelona en la playa de Malgrat de Mar: levantas el móvil y la historia aparece sobre el mar de verdad.
 - [Tutti](https://mia-lab.app/projects/tutti): Un cancionero con letra y acordes que avanza a la vez en el móvil de todos, cada uno con su instrumento.
 - [Elfos vs Trolls](https://mia-lab.app/projects/elfos-vs-trolls): Un juego de bandos ocultos para grupos: cada uno recibe una carta secreta en su móvil y toca descubrir quién miente.
 - [Apps de pedidos](https://mia-lab.app/projects/apps-de-pedidos): Desarrollamos la app de pedidos de tu restaurante o tienda: tus clientes ven la carta, eligen y piden desde el móvil, y tú lo recibes al momento.
