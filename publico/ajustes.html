@@ -41,13 +41,15 @@ details summary{cursor:pointer;color:#5eebff}
 #menu{display:flex;flex-direction:column;background:#1a1418;border:1px solid #3a2c34;border-radius:14px;margin:14px 0;overflow:hidden}
 #menu a{display:flex;align-items:center;gap:12px;padding:14px;color:#e8ecff;text-decoration:none;border-top:1px solid #2c2128}#menu a:first-child{border-top:0}
 #menu a[hidden]{display:none}
-#menu .ic{font-size:22px;width:28px;text-align:center}#menu span{flex:1}#menu small{display:block;color:#a9a3b8;font-size:14px}#menu i{font-style:normal;color:#5eebff;font-size:22px}
+#menu .ic{font-size:22px;width:44px;flex:none;text-align:center}#menu span{flex:1}#menu small{display:block;color:#a9a3b8;font-size:14px}#menu i{font-style:normal;color:#5eebff;font-size:22px}
 .pag{display:none}.pag>h2{display:none}body.en-pag .pag.on{display:block}body.en-pag #menu{display:none}
 .ene{background:#0e0a0e;border:1px solid #3a2c34;border-radius:10px;padding:10px;margin:8px 0}
 ul.capas{padding-left:0;list-style:none;margin:10px 0}ul.capas li{padding:6px 0;border-bottom:1px solid #2c2128}
+.blq{font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:#8fd8e4;font-weight:600;margin:20px 0 8px;padding-top:14px;border-top:1px solid #2c2128}.blq.pri{margin-top:4px;padding-top:0;border-top:0}
 details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
 </style>
-<style>html{touch-action:manipulation;-webkit-text-size-adjust:100%}</style></head>
+<style>html{touch-action:manipulation;-webkit-text-size-adjust:100%}</style><meta name="robots" content="noindex,nofollow">
+</head>
 <body>
 <main>
 <div id="cab"><a class="vuelta" id="volver" href="./"><img class="vi" src="iconos/volver.webp" alt="" draggable="false"><span>Volver a M.I.A.</span></a></div>
@@ -55,13 +57,13 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
 
 <nav id="menu">
  <a href="#cuenta"><span class="ic"><img class="mi" src="iconos/cuenta.webp" alt="" draggable="false"></span><span><b>Tu cuenta</b><small id="m-cuenta">Correo, sesión, contraseña</small></span><i>›</i></a>
- <a href="#plus"><span class="ic"><img class="mi" src="iconos/plus.webp" alt="" draggable="false"></span><span><b>Mía Plus</b><small id="m-plus">Más respuestas avanzadas · muy pronto</small></span><i>›</i></a>
+ <a href="#tu"><span class="ic"><img class="mi" src="iconos/personalizacion.webp" alt="" draggable="false"></span><span><b>Personalización</b><small>Voz, aspecto, tu nombre y lo que Mía sabe de ti</small></span><i>›</i></a>
+ <a href="#memoria"><span class="ic"><img class="mi" src="iconos/memoria.webp" alt="" draggable="false"></span><span><b>Memoria y datos</b><small>Modo privado, salud, copia y borrar</small></span><i>›</i></a>
  <a href="#cerebros"><span class="ic"><img class="mi" src="iconos/cerebros.webp" alt="" draggable="false"></span><span><b>Cerebros y energía</b><small id="m-cerebros">Quién contesta y cuánto queda hoy</small></span><i>›</i></a>
  <a href="#conectores"><span class="ic"><img class="mi" src="iconos/conectores.webp" alt="" draggable="false"></span><span><b>Conectores</b><small>Lo que M.I.A. mira por su cuenta</small></span><i>›</i></a>
- <a href="#tu"><span class="ic"><img class="mi" src="iconos/personalizacion.webp" alt="" draggable="false"></span><span><b>Personalización</b><small>Tu nombre, lo que sé de ti, cómo te hablo</small></span><i>›</i></a>
+ <a href="#plus"><span class="ic"><img class="mi" src="iconos/plus.webp" alt="" draggable="false"></span><span><b>Mía Plus</b><small id="m-plus">Más respuestas avanzadas · muy pronto</small></span><i>›</i></a>
  <a href="#creador" id="m-creador" hidden><span class="ic"><img class="mi" src="iconos/creador.webp" alt="" draggable="false"></span><span><b>Creador</b><small>Herramientas de este aparato (solo Marc)</small></span><i>›</i></a>
- <a href="#memoria"><span class="ic"><img class="mi" src="iconos/memoria.webp" alt="" draggable="false"></span><span><b>Memoria y datos</b><small>Tus conversaciones, copia y borrar</small></span><i>›</i></a>
- <a href="#ayuda"><span class="ic"><img class="mi" src="iconos/ayuda.webp" alt="" draggable="false"></span><span><b>Ayuda y denuncias</b><small>Denunciar una respuesta, contactar</small></span><i>›</i></a>
+ <a href="#ayuda"><span class="ic"><img class="mi" src="iconos/ayuda.webp" alt="" draggable="false"></span><span><b>Ayuda y denuncias</b><small>Tutorial, denunciar una respuesta, contactar</small></span><i>›</i></a>
 </nav>
 
 <div class="sec pag" id="s-cuenta" data-pag="cuenta">
@@ -88,7 +90,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
 
 <div class="sec pag" id="s-plus" data-pag="plus">
  <h2><img class="ii" src="iconos/plus.webp" alt="" draggable="false">Mía Plus</h2>
- <div class="ene"><b>⚡ Hoy:</b> <span id="plusHoy"></span></div>
+ <div class="ene"><b>✨ Respuestas avanzadas de hoy:</b> <span id="plusHoy"></span></div>
  <p><b>Gratis</b>, todo el mundo tiene <b>10 respuestas avanzadas al día</b> (las de su cerebro en la nube) y, sin límite, las respuestas básicas que Mía piensa dentro de tu aparato.</p>
  <p><b>Con Mía Plus</b> tendrás <b>150 respuestas avanzadas al día</b>, también los días en que Mía está muy solicitada.</p>
  <p class="peq">Todavía no está a la venta: el precio lo sabrás antes de que salga, y no se cobra nada sin que lo aceptes tú.</p>
@@ -98,7 +100,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
 
 <div class="sec pag" id="s-cerebros" data-pag="cerebros">
  <h2><img class="ii" src="iconos/cerebros.webp" alt="" draggable="false">Cerebros y energía</h2>
- <div class="ene"><b>⚡ Hoy:</b> <span id="energiaSimple"></span></div>
+ <div class="ene"><b>⚡ Energía de hoy:</b> <span id="energiaSimple"></span></div>
  <ul class="capas">
   <li><b>🐴 Pony</b> · siempre y gratis, dentro de tu aparato: hora, cuentas, recordatorios, conectores y tu memoria. Nunca se queda callada.</li>
   <li><b>🧠 Cerebro de M.I.A.</b> · <span id="regaloTxt">unas respuestas al día de regalo para charlas más difíciles.</span></li>
@@ -122,34 +124,39 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
 
 <div class="sec pag" id="s-tu" data-pag="tu">
  <h2><img class="ii" src="iconos/personalizacion.webp" alt="" draggable="false">Personalización</h2>
+ <h3 class="blq pri">Cómo es Mía</h3>
  <label for="vozSel"><img class="ii" src="iconos/voz.webp" alt="" draggable="false">Voz e idioma de Mía</label>
  <div class="fila"><select id="vozSel" style="flex:1;min-width:0;background:#0e0a0e;color:#e8ecff;border:1px solid #4a3a44;border-radius:10px;padding:10px;font-size:16px"></select></div>
  <div class="peq">Cada voz habla su idioma y Mía te contesta en él (te entiende igual en los tres). Mía es una IA y su voz es sintética. <b>★ Premium:</b> Rocío se activa con el pase premium (pronto). <span id="vozOk" class="ok"></span></div>
  <label for="aparSel" style="display:block;margin-top:14px"><img class="ii" src="iconos/apariencia.webp" alt="" draggable="false">Apariencia de Mía</label>
  <div class="fila"><select id="aparSel" style="flex:1;min-width:0;background:#0e0a0e;color:#e8ecff;border:1px solid #4a3a44;border-radius:10px;padding:10px;font-size:16px"><option value="maui">Maui · robot de cerámica y piedra turquesa</option><option value="mia">Mía · solo ojos de luz (la de antes)</option></select></div>
- <div class="peq">Es la misma Mía con otro cuerpo. Con Maui, la piedra del cuello se ilumina cuando habla, las orejas cuando te escucha y el logo del pecho va con la energía. Si la tocas en reposo, da un saltito; si la arrastras fuerte, da una vuelta entera y se despierta. Sus brazos giran si los coges por la punta y vuelven como un bumerán si los lanzas desde el centro. <span id="aparOk" class="ok"></span></div>
- <label class="sw" style="margin-top:14px"><input type="checkbox" id="privado"><span><b>🔒 Modo privado.</b> <span class="peq">Contesta solo Pony, dentro de este aparato: no pregunta a ningún cerebro de fuera y lo que habláis no se sube a tu cuenta. Sabe menos cosas.</span></span></label>
- <label class="sw" style="margin-top:14px"><input type="checkbox" id="avisosSw"><span><b>🔔 Avisos de recordatorios.</b> <span class="peq">Para que tus recordatorios suenen aunque cierres la app. Solo los que tú le pidas a Mía: nada de publicidad. El texto se queda en este aparato. <span id="avisosNota"></span></span></span></label>
- <label class="sw" id="sinMemW" hidden><input type="checkbox" id="sinMem"><span>Sin memoria: <span class="peq">en modo privado, tampoco guardo lo que hablamos en este aparato.</span></span></label>
- <hr style="border:0;border-top:1px solid #2c2128;margin:14px 0">
+ <div class="peq">Es la misma Mía con otro cuerpo. <span id="aparOk" class="ok"></span></div>
+ <details><summary>Qué hace Maui</summary><div class="peq">La piedra del cuello se ilumina cuando habla, las orejas cuando te escucha y el logo del pecho va con la energía. Si la tocas en reposo, da un saltito; si la arrastras fuerte, da una vuelta entera y se despierta. Sus brazos giran si los coges por la punta y vuelven como un bumerán si los lanzas desde el centro.</div></details>
+ <h3 class="blq">Sobre ti</h3>
  <label>¿Cómo te llamas? (o tu mote)</label>
  <div class="fila"><input type="text" id="nombre" maxlength="40" style="flex:1"><button id="gNombre">Guardar</button></div>
  <label style="display:block;margin-top:10px">Lo que quieres que Mía sepa siempre de ti</label>
  <textarea id="ficha" placeholder="Ej.: vivo en Girona, tengo un gato que se llama Lola, me gusta el rock…"></textarea>
  <div class="fila"><button id="gFicha">Guardar</button><span class="peq" id="fichaOk"></span></div>
  <div class="fila"><a class="bt" id="conocerte" href="./#conocerte">Responder unas preguntas para que Mía te conozca</a></div>
+ <h3 class="blq">Lo que Mía ha aprendido de ti</h3>
  <details open><summary><img class="ii" src="iconos/sabe.webp" alt="" draggable="false">Lo que sé de ti</summary><div class="peq">Lo apunta Mía sola o cuando dices «recuerda que…».</div><ul class="lista" id="hechos"></ul></details>
  <details><summary><img class="ii" src="iconos/temas.webp" alt="" draggable="false">Temas que no quieres que saque</summary><ul class="lista" id="vetos"></ul></details>
  <details><summary><img class="ii" src="iconos/trato.webp" alt="" draggable="false">Cómo prefieres que te hable</summary><ul class="lista" id="prefs"></ul></details>
  <details><summary><img class="ii" src="iconos/diario.webp" alt="" draggable="false">Diario y costumbres</summary><div class="res" id="diario"></div><div class="fila"><button id="reflex">Reflexionar ahora</button></div></details>
+ <h3 class="blq">Avisos</h3>
+ <label class="sw"><input type="checkbox" id="avisosSw"><span><b>🔔 Avisos de recordatorios.</b> <span class="peq">Para que tus recordatorios suenen aunque cierres la app. Solo los que tú le pidas a Mía: nada de publicidad. El texto se queda en este aparato. <span id="avisosNota"></span></span></span></label>
 </div>
 
 <div class="sec pag" id="s-memoria" data-pag="memoria">
  <h2><img class="ii" src="iconos/memoria.webp" alt="" draggable="false">Memoria y datos</h2>
  <div id="memInfo" class="peq"></div>
- <label class="sw"><input type="checkbox" id="permNube"><span><b>Dejar que Mía pregunte a la nube.</b> <span class="peq">Para lo que no sabe contestar sola, Mía envía tu mensaje, tu nombre y lo que sabe de ti a cerebros de IA de otras empresas (el suyo en Cloudflare y los que conectes: Gemini, Groq, OpenRouter, Pollinations). Apagado: contesta solo Pony, en este aparato (es lo mismo que el candado 🔒).</span></span></label>
+ <h3 class="blq">Permisos</h3>
+ <label class="sw"><input type="checkbox" id="privado"><span><b>🔒 Modo privado (el candado).</b> <span class="peq">Apagado: lo que Mía no sabe contestar sola lo pregunta a cerebros de IA de otras empresas (el suyo en Cloudflare y los que conectes: Gemini, Groq, OpenRouter, Pollinations), con tu mensaje, tu nombre y lo que sabe de ti. Encendido: contesta solo Pony, dentro de este aparato; nada va a cerebros de fuera y lo que habláis no se sube a tu cuenta. Sabe menos cosas. <span id="privNota" class="av"></span></span></span></label>
+ <label class="sw" id="sinMemW" hidden><input type="checkbox" id="sinMem"><span>Sin memoria: <span class="peq">en modo privado, tampoco guardo lo que hablamos en este aparato.</span></span></label>
  <label class="sw"><input type="checkbox" id="permSalud"><span><b>Guardar lo que le cuento de mi salud.</b> <span class="peq">Encendido: Mía guarda en tu cuenta lo que le cuentes de tu salud (física o mental) y lo puede preguntar a la nube para acompañarte mejor. Apagado (por defecto): eso se queda solo en este aparato, no va a ningún cerebro de fuera y no lo apunta en tu memoria. Puedes cambiarlo cuando quieras.</span></span></label>
  <label class="sw"><input type="checkbox" id="nube"><span><b>Usar mis recuerdos al contestar.</b> <span class="peq">Encendido (recomendado): M.I.A. pasa al cerebro que conteste 2–4 trozos de tus conversaciones pasadas que tengan que ver (con claves y contraseñas tapadas) y te responde como alguien que te conoce. Apagado: tus conversaciones pasadas no se envían a ningún cerebro; si preguntas «¿te acuerdas de…?», te lee lo que encuentra.</span></span></label>
+ <h3 class="blq">Tus datos</h3>
  <details><summary>Traer tus conversaciones de ChatGPT o Claude</summary>
   <div class="peq">Pide la exportación de tus datos en ChatGPT o en Claude (te llega un .zip por correo) y elígelo aquí. Se lee en este aparato y se guarda en tu cuenta, para que M.I.A. lo recuerde también en tus otros aparatos.</div>
   <div class="fila"><input type="file" id="zip" accept=".zip,.json,.txt,.md"></div>
@@ -171,6 +178,11 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
  <h2><img class="ii" src="iconos/ayuda.webp" alt="" draggable="false">Ayuda y denuncias</h2>
  <p><b>¿Cómo funciona Mía?</b> Maui te enseña cada botón de la pantalla en un momento.</p>
  <div class="fila"><a class="bt" id="verTuto" href="./#tutorial">Ver el tutorial otra vez</a></div>
+ <details id="ayIphone" hidden><summary>En iPhone: el micrófono y el sonido</summary>
+  <p><b>Que no pida el micrófono cada vez.</b> En Safari, toca el icono que hay a la izquierda de la dirección de la página, entra en «Ajustes del sitio web» y en «Micrófono» elige «Permitir».</p>
+  <div class="peq">Si tienes a Mía en la pantalla de inicio, el iPhone lo pregunta cada vez que la abres: es cosa del iPhone y no se puede cambiar desde la app.</div>
+  <p><b>Si oyes a Mía muy bajo o no la oyes.</b> Quita el modo silencio, sube el volumen mientras habla y dile «no te oigo»: prueba otra manera de sonar hasta dar con la buena.</p>
+ </details>
  <p><b>Denunciar una respuesta de Mía.</b> Si Mía te dice algo ofensivo, peligroso, falso o que no debería, <b>toca esa respuesta</b> en la conversación y pulsa <b>«⚑ Denunciar»</b>. Eliges el motivo y, si quieres, añades una nota.</p>
  <div class="peq">Solo se manda lo que eliges al denunciar: esa respuesta, tu pregunta de justo antes, el motivo y tu nota. Nada más de tu memoria. Lo revisa la persona responsable de M.I.A. para corregir a Mía, y se borra a los 180 días.</div>
  <p><b>Cómo cuida Mía.</b> Qué hace si lo estás pasando mal, qué no hace nunca y para qué no sirve: <a href="cuida.html">léelo aquí</a>.</p>

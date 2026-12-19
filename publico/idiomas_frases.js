@@ -2994,13 +2994,13 @@ window.IDIOMAS_FRASES = {
 "L'idioma es canvia a Ajustos ⚙ ▸ Personalització ▸ Idioma: castellano, català o English. (Para hablar en castellano: Ajustes ⚙ ▸ Idioma ▸ Español.)",
 "You change the language in Settings ⚙ ▸ Personalisation ▸ Language: castellano, català or English. (Para hablar en castellano: Ajustes ⚙ ▸ Idioma ▸ Español.)"
 ],
-"Lo entiendo, y haces bien en preguntar. Si quieres ir a lo seguro, pon el candado 🔒 (Ajustes ⚙ ▸ Personalización ▸ Modo privado): así nada sale de tu móvil.": [
-"Ho entenc, i fas bé de preguntar-ho. Si vols anar sobre segur, posa el cadenat 🔒 (Ajustos ⚙ ▸ Personalització ▸ Mode privat): així no surt res del teu mòbil.",
-"I understand, and you're right to ask. If you want to play it safe, turn on the padlock 🔒 (Settings ⚙ ▸ Personalisation ▸ Private mode): that way nothing leaves your phone."
+"Lo entiendo, y haces bien en preguntar. Si quieres ir a lo seguro, pon el candado 🔒 (Ajustes ⚙ ▸ Memoria y datos ▸ 🔒 Modo privado): así nada sale de tu móvil.": [
+"Ho entenc, i fas bé de preguntar-ho. Si vols anar sobre segur, posa el cadenat 🔒 (Ajustos ⚙ ▸ Memòria i dades ▸ 🔒 Mode privat): així no surt res del teu mòbil.",
+"I understand, and you're right to ask. If you want to play it safe, turn on the padlock 🔒 (Settings ⚙ ▸ Memory and data ▸ 🔒 Private mode): that way nothing leaves your phone."
 ],
-"Está en Ajustes ⚙ ▸ Personalización ▸ 🔒 Modo privado. Un toque y listo.": [
-"És a Ajustos ⚙ ▸ Personalització ▸ 🔒 Mode privat. Un toc i llest.",
-"It's in Settings ⚙ ▸ Personalisation ▸ 🔒 Private mode. One tap and done."
+"Está en Ajustes ⚙ ▸ Memoria y datos ▸ 🔒 Modo privado. Un toque y listo.": [
+"És a Ajustos ⚙ ▸ Memòria i dades ▸ 🔒 Mode privat. Un toc i llest.",
+"It's in Settings ⚙ ▸ Memory and data ▸ 🔒 Private mode. One tap and done."
 ],
 "Con el candado contesto solo yo, Pony, aquí en tu móvil: nada sale fuera. A cambio sé menos: ": [
 "Amb el cadenat contesto només jo, Pony, aquí al teu mòbil: no surt res. A canvi sé menys: ",

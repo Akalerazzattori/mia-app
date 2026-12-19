@@ -1,0 +1,10 @@
+# M.I.A. (Mía)
+
+> Mía es una IA con cara, voz y carácter propio: charla, recuerda lo que le cuentas (y tú lo ves y lo borras), pone recordatorios y avisos, habla castellano, català y English, y sigue contestando lo básico sin internet. No es una persona ni un servicio de salud.
+
+- [Conoce a Mía (castellano)](https://mia-lab.app/conoce-a-mia)
+- [Coneix la Mía (català)](https://mia-lab.app/coneix-la-mia)
+- [Meet Mía (English)](https://mia-lab.app/meet-mia)
+- [Cómo cuida Mía](https://mia-lab.app/cuida)
+- [Privacidad](https://mia-lab.app/privacidad)
+- [Abrir la app](https://mia-lab.app/)

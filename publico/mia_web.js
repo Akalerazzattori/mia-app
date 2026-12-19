@@ -82,7 +82,7 @@
       if (window.privMirar) window.privMirar();
     }
     var v = tarjeta({ id: 'mia-permisos', titulo: '¿Puedo usar la nube para contestarte?',
-      texto: 'Para lo que no sé contestar sola, pregunto a cerebros de IA de otras empresas: el mío en Cloudflare y, si los conectas, Google Gemini, Groq, OpenRouter o Pollinations. Les envío tu mensaje, tu nombre y lo que sé de ti (en algunos iPhone, también tu voz para pasarla a texto). Si prefieres que no, contesto solo yo aquí, en tu móvil: sé menos cosas, pero nada sale de aquí. Lo cambias cuando quieras con el candado 🔒 o en Ajustes ▸ Memoria y datos.',
+      texto: 'Para lo que no sé contestar sola, pregunto a cerebros de IA de otras empresas: el mío en Cloudflare y, si los conectas, Google Gemini, Groq, OpenRouter o Pollinations. Les envío tu mensaje, tu nombre y lo que sé de ti (en algunos iPhone, también tu voz para pasarla a texto). Si prefieres que no, contesto solo yo aquí, en tu móvil: sé menos cosas, pero nada sale de aquí. Lo cambias cuando quieras en Ajustes ▸ Memoria y datos ▸ 🔒 Modo privado.',
       extra: extra,
       botones: [{ t: 'Sí, usa la nube', pri: 1, fn: function () { poner(true); } }, { t: 'Solo en mi móvil', sec: 1, fn: function () { poner(false); } }] });
     if (v) { try { sessionStorage.setItem('mia_perm_visto', '1'); } catch (e) {} }
@@ -179,19 +179,45 @@
     AJF = document.createElement('iframe'); AJF.id = 'ajustesMarco'; AJF.title = 'Ajustes';
     AJF.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#050305';
     AJF.src = 'ajustes.html' + (h || '');
-    AJF.onload = function () {   // si dentro del marco se va a otra página (entrar, términos…), se abre en la ventana entera
-      try { var w = AJF.contentWindow.location; if (!/\/ajustes(\.html)?$/.test(w.pathname)) location.href = w.pathname + w.search + w.hash; } catch (e) {}
+    AJF.onload = function () {
+      // v170: Privacidad, Términos, Cookies, Créditos y «Cómo cuida Mía» se leen dentro del marco y su «Volver» vuelve a Ajustes
+      // (antes se abrían en la ventana entera: al volver se recargaba la app y el iPhone pedía otra vez el micrófono).
+      // El resto (entrar.html, la propia app) sí va a la ventana entera.
+      try {
+        var w = AJF.contentWindow.location;
+        if (/\/ajustes(\.html)?$/.test(w.pathname)) return;
+        if (/\/(privacidad|terminos|cookies|creditos|cuida)(\.html)?$/.test(w.pathname)) {
+          var d = AJF.contentDocument, tx = { es: '← Volver a Ajustes', ca: '← Tornar a Ajustos', en: '← Back to Settings' }[idioma()] || '← Volver a Ajustes';
+          Array.prototype.forEach.call(d.querySelectorAll('a[href="./"]'), function (a) {
+            a.textContent = tx;
+            a.addEventListener('click', function (ev) { ev.preventDefault(); if (AJF) AJF.src = 'ajustes.html'; });
+          });
+          return;
+        }
+        location.href = w.pathname + w.search + w.hash;
+      } catch (e) {}
     };
     document.body.appendChild(AJF);
   }
-  function cerrarAjustes() {
+  function idioma() { try { return (localStorage.getItem('mia_perfil') || 'es').slice(0, 2); } catch (e) { return 'es'; } }
+  function cerrarAjustes(ir) {
     if (!AJF) return; AJF.remove(); AJF = null;
-    if (fotoLS() !== AJ_LS) { location.reload(); return; }   // cambió algo que la cara solo lee al abrir (voz, idioma…): se recarga
+    var antes = {}, ahora = {}; try { antes = JSON.parse(AJ_LS); ahora = JSON.parse(fotoLS()); } catch (e) {}
+    var dif = Object.keys(antes).concat(Object.keys(ahora)).filter(function (k) { return antes[k] !== ahora[k]; });
+    // v170: si solo cambió la voz (mismo idioma), se relee sin recargar: en el iPhone cada recarga vuelve a pedir el micrófono
+    var soloVoz = dif.length && dif.every(function (k) { return /^mia_voz_/.test(k); }) && typeof window.refrescaVoz === 'function';
+    if (dif.length && !soloVoz) {   // cambió algo que la cara solo lee al abrir (idioma, cerebros…): se recarga
+      if (ir === 'tutorial' || ir === 'conocerte') { try { history.replaceState(null, '', location.pathname + location.search + '#' + ir); } catch (e) {} }
+      location.reload(); return;
+    }
+    if (soloVoz) { try { window.refrescaVoz(); } catch (e) {} }
     try { window.privMirar && privMirar(); } catch (e) {}   // modo privado: se aplica sin recargar
     try { window.aplicaApariencia && aplicaApariencia(); } catch (e) {}
+    // «Ver el tutorial otra vez» / «Responder unas preguntas», pedidos desde Ajustes
+    if (window.TUTO) { if (ir === 'tutorial') setTimeout(function () { TUTO.empezar(); }, 300); else if (ir === 'conocerte') setTimeout(function () { TUTO.conocerte(); }, 300); }
   }
   window.abrirAjustes = abrirAjustes;
-  window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.mia === 'cerrar-ajustes') cerrarAjustes(); });
+  window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.mia === 'cerrar-ajustes') cerrarAjustes(e.data.ir); });
   document.addEventListener('click', function (e) {   // los botones «Ver Mía Plus» de las tarjetas también abren el marco
     var a = e.target && e.target.closest && e.target.closest('a[href^="ajustes.html"]'); if (!a || AJF) return;
     e.preventDefault(); abrirAjustes(a.getAttribute('href').slice('ajustes.html'.length));

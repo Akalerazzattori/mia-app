@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url><loc>https://mia-lab.app/</loc></url>
+  <url>
+    <loc>https://mia-lab.app/conoce-a-mia</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://mia-lab.app/conoce-a-mia"/>
+    <xhtml:link rel="alternate" hreflang="ca" href="https://mia-lab.app/coneix-la-mia"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mia-lab.app/meet-mia"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mia-lab.app/conoce-a-mia"/>
+  </url>
+  <url>
+    <loc>https://mia-lab.app/coneix-la-mia</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://mia-lab.app/conoce-a-mia"/>
+    <xhtml:link rel="alternate" hreflang="ca" href="https://mia-lab.app/coneix-la-mia"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mia-lab.app/meet-mia"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mia-lab.app/conoce-a-mia"/>
+  </url>
+  <url>
+    <loc>https://mia-lab.app/meet-mia</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://mia-lab.app/conoce-a-mia"/>
+    <xhtml:link rel="alternate" hreflang="ca" href="https://mia-lab.app/coneix-la-mia"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mia-lab.app/meet-mia"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mia-lab.app/conoce-a-mia"/>
+  </url>
+  <url><loc>https://mia-lab.app/cuida</loc></url>
+  <url><loc>https://mia-lab.app/privacidad</loc></url>
+  <url><loc>https://mia-lab.app/terminos</loc></url>
+  <url><loc>https://mia-lab.app/cookies</loc></url>
+  <url><loc>https://mia-lab.app/creditos</loc></url>
+</urlset>

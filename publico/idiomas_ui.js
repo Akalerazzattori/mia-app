@@ -47,25 +47,13 @@ window.IDIOMAS_PANTALLAS = {
 "Personalització",
 "Personalisation"
 ],
-"Tu nombre, lo que sé de ti, cómo te hablo": [
-"El teu nom, el que sé de tu, com et parlo",
-"Your name, what I know about you, how I talk to you"
-],
 "Memoria y datos": [
 "Memòria i dades",
 "Memory and data"
 ],
-"Tus conversaciones, copia y borrar": [
-"Les teves converses, còpia i esborrar",
-"Your conversations, backup and delete"
-],
 "Ayuda y denuncias": [
 "Ajuda i denúncies",
 "Help and reports"
-],
-"Denunciar una respuesta, contactar": [
-"Denunciar una resposta, contactar",
-"Report an answer, get in touch"
 ],
 "M.I.A. es la misma en todos tus aparatos: lo que ves aquí se guarda en tu cuenta.": [
 "M.I.A. és la mateixa a tots els teus aparells: el que veus aquí es guarda al teu compte.",
@@ -126,10 +114,6 @@ window.IDIOMAS_PANTALLAS = {
 "Tu contraseña": [
 "La teva contrasenya",
 "Your password"
-],
-"⚡ Hoy:": [
-"⚡ Avui:",
-"⚡ Today:"
 ],
 "Gratis": [
 "Gratis",
@@ -250,18 +234,6 @@ window.IDIOMAS_PANTALLAS = {
 "Mía · solo ojos de luz (la de antes)": [
 "Mia · només ulls de llum (la d'abans)",
 "Mía · just eyes of light (the original)"
-],
-"Es la misma Mía con otro cuerpo. Con Maui, la piedra del cuello se ilumina cuando habla, las orejas cuando te escucha y el logo del pecho va con la energía. Si la tocas en reposo, da un saltito; si la arrastras fuerte, da una vuelta entera y se despierta. Sus brazos giran si los coges por la punta y vuelven como un bumerán si los lanzas desde el centro.": [
-"És la mateixa Mia amb un altre cos. Amb en Maui, la pedra del coll s'il·lumina quan parla, les orelles quan t'escolta i el logo del pit va amb l'energia. Si la toques en repòs, fa un saltet; si l'arrossegues fort, fa una volta sencera i es desperta. Els braços giren si els agafes per la punta i tornen com un bumerang si els llances des del centre.",
-"It's the same Mía with a different body. With Maui, the stone on the neck lights up when she speaks, the ears when she listens, and the chest logo follows the energy. Tap her while resting and she does a little hop; drag her hard and she spins all the way round and wakes up. Her arms turn if you grab them by the tip and come back like a boomerang if you flick them from the centre."
-],
-"🔒 Modo privado.": [
-"🔒 Mode privat.",
-"🔒 Private mode."
-],
-"Contesta solo Pony, dentro de este aparato: no pregunta a ningún cerebro de fuera y lo que habláis no se sube a tu cuenta. Sabe menos cosas.": [
-"Contesta només Pony, dins d'aquest aparell: no pregunta a cap cervell de fora i el que parleu no es puja al teu compte. Sap menys coses.",
-"Only Pony answers, inside this device: it doesn't ask any outside brain and what you talk about isn't uploaded to your account. It knows fewer things."
 ],
 "Sin memoria:": [
 "Sense memòria:",
@@ -962,6 +934,98 @@ window.IDIOMAS_PANTALLAS = {
 "Un segundo: compruebo que no eres un robot…": [
 "Un segon: comprovo que no ets un robot…",
 "One second: checking you're not a robot…"
+],
+"Es la misma Mía con otro cuerpo.": [
+"És la mateixa Mia amb un altre cos.",
+"It's the same Mía with a different body."
+],
+"La piedra del cuello se ilumina cuando habla, las orejas cuando te escucha y el logo del pecho va con la energía. Si la tocas en reposo, da un saltito; si la arrastras fuerte, da una vuelta entera y se despierta. Sus brazos giran si los coges por la punta y vuelven como un bumerán si los lanzas desde el centro.": [
+"La pedra del coll s'il·lumina quan parla, les orelles quan t'escolta i el logo del pit va amb l'energia. Si la toques en repòs, fa un saltet; si l'arrossegues fort, fa una volta sencera i es desperta. Els braços giren si els agafes per la punta i tornen com un bumerang si els llances des del centre.",
+"The stone on the neck lights up when she speaks, the ears when she listens, and the chest logo follows the energy. Tap her while resting and she does a little hop; drag her hard and she spins all the way round and wakes up. Her arms turn if you grab them by the tip and come back like a boomerang if you flick them from the centre."
+],
+"Voz, aspecto, tu nombre y lo que Mía sabe de ti": [
+"Veu, aspecte, el teu nom i el que la Mia sap de tu",
+"Voice, look, your name and what Mía knows about you"
+],
+"Tutorial, denunciar una respuesta, contactar": [
+"Tutorial, denunciar una resposta, contactar",
+"Tutorial, report an answer, get in touch"
+],
+"✨ Respuestas avanzadas de hoy:": [
+"✨ Respostes avançades d'avui:",
+"✨ Today's advanced answers:"
+],
+"⚡ Energía de hoy:": [
+"⚡ Energia d'avui:",
+"⚡ Today's energy:"
+],
+"Cómo es Mía": [
+"Com és la Mia",
+"What Mía is like"
+],
+"Qué hace Maui": [
+"Què fa en Maui",
+"What Maui does"
+],
+"Sobre ti": [
+"Sobre tu",
+"About you"
+],
+"Lo que Mía ha aprendido de ti": [
+"El que la Mia ha après de tu",
+"What Mía has learned about you"
+],
+"Permisos": [
+"Permisos",
+"Permissions"
+],
+"Tus datos": [
+"Les teves dades",
+"Your data"
+],
+"En iPhone: el micrófono y el sonido": [
+"A l'iPhone: el micròfon i el so",
+"On iPhone: microphone and sound"
+],
+"Que no pida el micrófono cada vez.": [
+"Que no demani el micròfon cada vegada.",
+"Stop it asking for the microphone every time."
+],
+"En Safari, toca el icono que hay a la izquierda de la dirección de la página, entra en «Ajustes del sitio web» y en «Micrófono» elige «Permitir».": [
+"A Safari, toca la icona que hi ha a l'esquerra de l'adreça de la pàgina, entra a «Configuració del lloc web» i a «Micròfon» tria «Permetre».",
+"In Safari, tap the icon to the left of the page address, open \"Website Settings\" and set \"Microphone\" to \"Allow\"."
+],
+"Si tienes a Mía en la pantalla de inicio, el iPhone lo pregunta cada vez que la abres: es cosa del iPhone y no se puede cambiar desde la app.": [
+"Si tens la Mia a la pantalla d'inici, l'iPhone ho pregunta cada vegada que l'obres: és cosa de l'iPhone i no es pot canviar des de l'app.",
+"If Mía is on your Home Screen, the iPhone asks every time you open her: that is the iPhone's doing and the app cannot change it."
+],
+"Si oyes a Mía muy bajo o no la oyes.": [
+"Si sents la Mia molt fluix o no la sents.",
+"If Mía sounds very quiet or you can't hear her."
+],
+"Quita el modo silencio, sube el volumen mientras habla y dile «no te oigo»: prueba otra manera de sonar hasta dar con la buena.": [
+"Treu el mode silenci, apuja el volum mentre parla i digues-li «no et sento»: prova una altra manera de sonar fins a trobar la bona.",
+"Turn off silent mode, turn the volume up while she speaks and tell her \"I can't hear you\": she tries another way of sounding until one works."
+],
+"🔒 Modo privado (el candado).": [
+"🔒 Mode privat (el cadenat).",
+"🔒 Private mode (the padlock)."
+],
+"Apagado: lo que Mía no sabe contestar sola lo pregunta a cerebros de IA de otras empresas (el suyo en Cloudflare y los que conectes: Gemini, Groq, OpenRouter, Pollinations), con tu mensaje, tu nombre y lo que sabe de ti. Encendido: contesta solo Pony, dentro de este aparato; nada va a cerebros de fuera y lo que habláis no se sube a tu cuenta. Sabe menos cosas.": [
+"Apagat: el que la Mia no sap contestar sola ho pregunta a cervells d'IA d'altres empreses (el seu a Cloudflare i els que connectis: Gemini, Groq, OpenRouter, Pollinations), amb el teu missatge, el teu nom i el que sap de tu. Encès: contesta només Pony, dins d'aquest aparell; res no va a cervells de fora i el que parleu no es puja al teu compte. Sap menys coses.",
+"Off: what Mía can't answer alone she asks AI brains of other companies (her own on Cloudflare and any you connect: Gemini, Groq, OpenRouter, Pollinations), sending your message, your name and what she knows about you. On: only Pony answers, inside this device; nothing goes to outside brains and what you talk about isn't uploaded to your account. It knows fewer things."
+],
+"Aún no has dicho si Mía puede usar la nube: te lo preguntará la primera vez que la necesite.": [
+"Encara no has dit si la Mia pot fer servir el núvol: t'ho preguntarà la primera vegada que el necessiti.",
+"You haven't said yet whether Mía may use the cloud: she'll ask the first time she needs it."
+],
+"Avisos": [
+"Avisos",
+"Alerts"
+],
+"Modo privado, salud, copia y borrar": [
+"Mode privat, salut, còpia i esborrar",
+"Private mode, health, backup and delete"
 ]
 };
 (function () {

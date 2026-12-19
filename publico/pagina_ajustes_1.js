@@ -18,9 +18,17 @@ function mostrar() {
 }
 function ir(h) { if (location.hash !== '#' + h) location.hash = h; else mostrar(); }
 window.addEventListener('hashchange', mostrar); mostrar();
+// v170: la ayuda del iPhone (micrófono y sonido) solo se enseña en iPhone y iPad
+if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('ayIphone').hidden = false;
 // v146: dentro del marco (abierto encima de la cara), «Volver a M.I.A.» cierra el marco en vez de cambiar de página
 var EN_MARCO = false; try { EN_MARCO = window.parent !== window && window.parent.location.origin === location.origin; } catch (e) {}
 $('volver').addEventListener('click', function (e) { if (EN_MARCO && $('volver').getAttribute('href') === './') { e.preventDefault(); parent.postMessage({ mia: 'cerrar-ajustes' }, location.origin); } });
+// v170: dentro del marco, «Ver el tutorial» y «Responder unas preguntas» cierran Ajustes y lo abren en la app de detrás
+// (antes se cargaba la app entera dentro del marco, se recargaba la de fuera y no salía nada)
+document.addEventListener('click', function (e) {
+  var a = e.target && e.target.closest && e.target.closest('a[href^="./#"]'); if (!a || !EN_MARCO) return;
+  e.preventDefault(); parent.postMessage({ mia: 'cerrar-ajustes', ir: a.getAttribute('href').slice(3) }, location.origin);
+});
 
 
 /* ---------- v95: voz e idioma (antes en la pantalla de Mía) ---------- */
@@ -76,8 +84,11 @@ function mirarRocio() { if (!window.VozPiper) { pintarVoces(); return Promise.re
 mirarRocio();
 
 /* ---------- v95: modo privado (antes era el botón 🔒 de la pantalla de Mía) ---------- */
-function pintarPrivado() { var p = MEM.get('privado', { local: false, sin_memoria: false }) || {}; $('privado').checked = !!p.local; $('sinMem').checked = !!p.sin_memoria; $('sinMemW').hidden = !p.local; }
-function ponerPrivado() { var on = $('privado').checked; MEM.set('privado', { local: on, sin_memoria: !!(on && $('sinMem').checked) }); if (!on && MEM.get('permiso_nube', null) === false) MEM.set('permiso_nube', true); pintarPrivado(); if (window.pintarPermisos) pintarPermisos(); }
+// v170: UN solo interruptor (antes había dos que eran el mismo al revés: «Modo privado» y «Dejar que Mía pregunte a la nube»).
+// Encendido = solo Pony en este aparato. Apagarlo aquí, leyendo lo que sale a la nube, es dar el permiso de nube (queda con la cuenta).
+function pintarPrivado() { var p = MEM.get('privado', { local: false, sin_memoria: false }) || {}, pn = MEM.get('permiso_nube', null); $('privado').checked = !!p.local || pn === false; $('sinMem').checked = !!p.sin_memoria; $('sinMemW').hidden = !$('privado').checked;
+  $('privNota').textContent = !$('privado').checked && pn !== true ? 'Aún no has dicho si Mía puede usar la nube: te lo preguntará la primera vez que la necesite.' : ''; }
+function ponerPrivado() { var on = $('privado').checked; MEM.set('privado', { local: on, sin_memoria: !!(on && $('sinMem').checked) }); if (!on) MEM.set('permiso_nube', true); pintarPrivado(); }
 $('privado').onchange = ponerPrivado; $('sinMem').onchange = ponerPrivado;
 MEM.listo.then(pintarPrivado);
 
@@ -217,9 +228,8 @@ function pintarMem() {
 }
 $('nube').onchange = function () { MEM.set('recuerdos_nube', this.checked); };
 // v150: permisos de nube y de salud (los pide la cara la primera vez; aquí se cambian)
-function pintarPermisos() { $('permNube').checked = MEM.get('permiso_nube', null) === true && !(MEM.get('privado', {}) || {}).local; $('permSalud').checked = MEM.get('permiso_salud', null) === true; }
+function pintarPermisos() { $('permSalud').checked = MEM.get('permiso_salud', null) === true; }
 MEM.listo.then(pintarPermisos);
-$('permNube').onchange = function () { var on = this.checked, p = MEM.get('privado', { local: false, sin_memoria: false }) || {}; MEM.set('permiso_nube', on); MEM.set('privado', { local: !on, sin_memoria: !on && !!p.sin_memoria }); pintarPrivado(); pintarPermisos(); };
 $('permSalud').onchange = function () { MEM.set('permiso_salud', this.checked); };
 $('zip').onchange = function () {
   var f = this.files[0]; if (!f) return; var t0 = Date.now();
