@@ -20,11 +20,17 @@ const CK_USUARIO = '__Host-mia', CK_ADMIN = '__Host-mia_adm';
 // «tope_global» queda como freno de seguridad en respuestas. «invitado_dia»: respuestas al día de quien prueba sin cuenta.
 const NEURONAS_GRATIS = 10000;   // lo que Cloudflare regala al día en Workers AI
 // v124: 10 respuestas avanzadas al día para todos (con o sin cuenta); Mía Plus, 150 (cuando salga)
-const AJUSTES_DEF = { prueba_dia: '10', plus_dia: '150', tope_global: '1500', neuronas_dia: '9000', invitado_dia: '10', registro: '1' };
+// Mía Plus, lote 1, SIN cobrar (número de versión: el que toque al publicar): «plus_mes_micro» = gasto máximo al mes por persona Plus en millonésimas de euro (1.200.000 = 1,20 €);
+// «plus_fondo_micro» = gasto máximo al mes de TODAS las personas Plus (0 = sin tope; el Panel avisa); «ritmo_min» = respuestas por minuto y persona;
+// «plus_pago» = 1 cuando Cloudflare esté en Workers Paid: entonces Plus ya no gasta de lo gratis. Mientras sea 0, todo se comporta como antes.
+const AJUSTES_DEF = { prueba_dia: '10', plus_dia: '150', tope_global: '1500', neuronas_dia: '9000', invitado_dia: '10', registro: '1',
+  plus_mes_micro: '1200000', plus_fondo_micro: '20000000', ritmo_min: '6', plus_pago: '0' };
+const MICRO_POR_NEURONA = 11;   // Workers AI de pago: 0,011 $ por 1.000 neuronas = 11 millonésimas por neurona (se toma 1 $ ≈ 1 €: va de más, no de menos)
+const mesActual = () => new Date().toISOString().slice(0, 7);
 // Precio de Gemma 4 26B en Workers AI (developers.cloudflare.com/workers-ai/platform/pricing, 13/12/2026): neuronas por millón de palabras-trozo (tokens)
 const NEU_ENTRADA = 9091, NEU_SALIDA = 27273;
 const CONVS_MAX = 3000, BYTES_MAX = 200 * 1024 * 1024;   // por cuenta: conversaciones guardadas y tamaño total (S7)
-const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad|conectores|conex_nombres|plus_aviso|permiso_nube|permiso_salud)$/;   // v150: permisos (constancia del consentimiento)
+const KV_PERMITIDAS = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conex_cifradas|recs|ciudad|conectores|conex_nombres|plus_aviso|permiso_nube|permiso_salud|permiso_mejora|permiso_entrenar|mejora_aviso)$/;   // v150: permisos (constancia del consentimiento)
 
 const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS usuarios(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, hash TEXT NOT NULL, sal TEXT NOT NULL,
@@ -51,11 +57,17 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS push_subs(id TEXT PRIMARY KEY, endpoint TEXT UNIQUE NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, t INTEGER)`,
   `CREATE TABLE IF NOT EXISTS push_avisos(sid TEXT NOT NULL, rid TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY(sid, rid))`,
   `CREATE INDEX IF NOT EXISTS push_avisos_t ON push_avisos(t)`,
+  // «Ayudar a mejorar a Mía»: copia de las charlas (normales y del modo Solo Mini Pony) de quien dio el permiso (permiso_mejora). Se borran solas a los 12 meses,
+  // al retirar el permiso con «borrar», al borrar la memoria y al borrar la cuenta. En el Panel se ven con un código, no con el correo.
+  `CREATE TABLE IF NOT EXISTS mejora(id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, uid TEXT NOT NULL, conv TEXT, rol TEXT, texto TEXT, ts REAL)`,
+  `CREATE INDEX IF NOT EXISTS mejora_uid ON mejora(uid, ts)`,
+  `CREATE TABLE IF NOT EXISTS pagos(uid TEXT PRIMARY KEY, sub TEXT, estado TEXT, hasta INTEGER, ocurrido INTEGER)`,   // Plus L2: la suscripción de cada persona (sin datos de pago: eso lo guarda Paddle)
+  `CREATE TABLE IF NOT EXISTS pagos_eventos(id TEXT PRIMARY KEY, t INTEGER NOT NULL)`,   // avisos de pago ya procesados (Paddle puede repetirlos)
   `CREATE TABLE IF NOT EXISTS denuncias(id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, uid TEXT NOT NULL, motivo TEXT, nota TEXT, respuesta TEXT, pregunta TEXT, cerebro TEXT, estado TEXT DEFAULT 'nueva')`
 ];
 // columnas añadidas después (una base ya creada no las tiene): se añaden una vez; si ya existen, falla y se ignora
 const COLUMNAS_NUEVAS = ['ALTER TABLE usuarios ADD COLUMN google TEXT', 'ALTER TABLE usuarios ADD COLUMN llave TEXT',
-  'ALTER TABLE usuarios ADD COLUMN peso INTEGER', 'ALTER TABLE usuarios ADD COLUMN nconvs INTEGER'];   // peso/nconvs: tope por cuenta (S7)
+  'ALTER TABLE usuarios ADD COLUMN peso INTEGER', 'ALTER TABLE usuarios ADD COLUMN nconvs INTEGER', 'ALTER TABLE usuarios ADD COLUMN plus_hasta INTEGER'];   // peso/nconvs: tope por cuenta (S7)
 let preparado = null;
 function preparar(env) {
   if (!preparado) preparado = env.DB.batch(ESQUEMA.map((s) => env.DB.prepare(s)))
@@ -147,9 +159,10 @@ async function abrirSesion(env, uid) {
 async function quienEs(env, req) {
   const tok = galletas(req)[CK_USUARIO];
   if (!tok || !/^[0-9a-f]{64}$/.test(tok)) return null;
-  const u = await env.DB.prepare("SELECT u.id, u.email, u.nombre, u.plan, u.bloqueado, u.visto, u.creado, u.hash <> '' AS hash, u.google FROM sesiones s JOIN usuarios u ON u.id = s.uid WHERE s.h = ? AND s.exp > ?")
+  const u = await env.DB.prepare("SELECT u.id, u.email, u.nombre, u.plan, u.bloqueado, u.visto, u.creado, u.hash <> '' AS hash, u.google, u.plus_hasta FROM sesiones s JOIN usuarios u ON u.id = s.uid WHERE s.h = ? AND s.exp > ?")
     .bind(await sha(tok), ahora()).first();
   if (!u || u.bloqueado) return null;
+  if (u.plan === 'plus' && u.plus_hasta && u.plus_hasta < ahora()) u.plan = 'prueba';   // Plus L2: la suscripción ha terminado (sin plus_hasta = Plus dado a mano, no caduca)
   if (!u.visto || ahora() - u.visto > 3600) await env.DB.prepare('UPDATE usuarios SET visto = ? WHERE id = ?').bind(ahora(), u.id).run();
   return u;
 }
@@ -255,7 +268,7 @@ const llaveNueva = () => btoa(String.fromCharCode(...crypto.getRandomValues(new 
 
 /* ---------- cuentas ---------- */
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
-function datosPublicos(u) { return { email: u.email, nombre: u.nombre, plan: u.plan, creado: u.creado, tieneClave: !!u.hash, google: !!u.google }; }
+function datosPublicos(u) { return { email: u.email, nombre: u.nombre, plan: u.plan, plus_hasta: u.plus_hasta || null, creado: u.creado, tieneClave: !!u.hash, google: !!u.google }; }
 
 async function registro(env, req) {
   const d = await leerJSON(req, 5000), ip = ipDe(req), aj = await ajustes(env);
@@ -369,14 +382,48 @@ async function borrarCuenta(env, req, u) {
     const g = await carneGoogle(env, d.credential);
     if (g.sub !== x.google) return json({ error: 'Esa no es la cuenta de Google de esta cuenta.' }, 401);
   } else if (!x.hash || !/^[0-9a-f]{64}$/.test(String(d.clave || '')) || !(await iguales(await sha(x.sal + d.clave), x.hash))) return json({ error: 'Contraseña incorrecta.' }, 401);
-  await env.DB.batch(['convs', 'kv', 'sesiones', 'uso', 'descargas_voz'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE uid = ?`).bind(u.id))
+  await env.DB.batch(['convs', 'kv', 'sesiones', 'uso', 'descargas_voz', 'mejora'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE uid = ?`).bind(u.id))
     .concat([env.DB.prepare('DELETE FROM usuarios WHERE id = ?').bind(u.id), env.DB.prepare("UPDATE denuncias SET uid = 'borrada' WHERE uid = ?").bind(u.id)]));   // las denuncias se quedan, pero ya sin saber de quién
   return json({ ok: 1 }, 200, { 'Set-Cookie': galleta(CK_USUARIO, '', 0) });
 }
 
 async function borrarMemoria(env, u) {
   await env.DB.batch([env.DB.prepare('DELETE FROM convs WHERE uid = ?').bind(u.id), env.DB.prepare('UPDATE usuarios SET peso = 0, nconvs = 0 WHERE id = ?').bind(u.id),
-    env.DB.prepare("DELETE FROM kv WHERE uid = ? AND k <> 'conex_cifradas'").bind(u.id)]);
+    env.DB.prepare("DELETE FROM kv WHERE uid = ? AND k <> 'conex_cifradas'").bind(u.id), env.DB.prepare('DELETE FROM mejora WHERE uid = ?').bind(u.id)]);
+  return json({ ok: 1 });
+}
+
+/* ---------- «Ayudar a mejorar a Mía» (permiso opcional, RGPD art. 6.1.a) ----------
+   Solo con el permiso dado (kv permiso_mejora = true, con su fecha): la app manda aquí una copia de cada turno (normal o del modo
+   Solo Mini Pony, que sin permiso nunca sale del aparato), también lo que contesta Pony sin pasar por «convs». Tope por petición y por día.
+   Sin permiso se responde 403 y no se guarda nada. Se borran solas a los 12 meses. */
+const MEJORA_DIA = 1500, MEJORA_SEG = 365 * 86400;
+async function permisoMejora(env, uid) {
+  const r = await env.DB.prepare("SELECT v FROM kv WHERE uid = ? AND k = 'permiso_mejora'").bind(uid).first();
+  return !!r && r.v === 'true';
+}
+async function mejoraSubir(env, req, u) {
+  if (u.plan === 'invitado') return json({ error: 'sin cuenta' }, 403);
+  const d = await leerJSON(req, 400000);
+  if (!(await permisoMejora(env, u.id))) return json({ error: 'sin permiso' }, 403);
+  const ms = (Array.isArray(d.msgs) ? d.msgs : []).filter((x) => x && typeof x.t === 'string' && x.t.trim() && (x.r === 'user' || x.r === 'assistant')).slice(0, 200);
+  if (!ms.length) return json({ ok: 1, n: 0 });
+  const dia = hoy(), k = 'mej:' + u.id, usado = (await env.DB.prepare('SELECT n FROM uso WHERE uid = ? AND dia = ?').bind(k, dia).first())?.n || 0;
+  if (usado >= MEJORA_DIA) return json({ ok: 1, n: 0, lleno: 1 });
+  const caben = ms.slice(0, MEJORA_DIA - usado), t = ahora();
+  const ps = caben.map((x) => env.DB.prepare('INSERT INTO mejora(t, uid, conv, rol, texto, ts) VALUES(?, ?, ?, ?, ?, ?)')
+    .bind(t, u.id, String(x.c || '').replace(/[^\w-]/g, '').slice(0, 40), x.r, x.t.slice(0, 2000), +x.s || t));
+  ps.push(env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, ?) ON CONFLICT(uid, dia) DO UPDATE SET n = n + ?').bind(k, dia, caben.length, caben.length));
+  if (Math.random() < 0.05) ps.push(env.DB.prepare('DELETE FROM mejora WHERE t < ?').bind(t - MEJORA_SEG));
+  await env.DB.batch(ps);
+  return json({ ok: 1, n: caben.length });
+}
+async function mejoraMio(env, u) {   // «Lo que Mía Lab guarda de mí»: cuántos mensajes y desde cuándo
+  const r = await env.DB.prepare('SELECT COUNT(*) AS n, MIN(t) AS desde FROM mejora WHERE uid = ?').bind(u.id).first();
+  return json({ n: r?.n || 0, desde: r?.desde || 0, permiso: await permisoMejora(env, u.id) });
+}
+async function mejoraBorrar(env, u) {
+  await env.DB.prepare('DELETE FROM mejora WHERE uid = ?').bind(u.id).run();
   return json({ ok: 1 });
 }
 
@@ -551,6 +598,81 @@ async function webLeer(env, url, u) {
   return json({ u: d.toString(), titulo, desc, texto: ps.join('\n').slice(0, 4000) });
 }
 
+/* ---------- v172: búsqueda en 🔒 modo privado. SIN cuenta ni cookies: el aparato manda solo una consulta corta ya limpiada.
+   Primero Wikipedia (fuente fija); si no está, el buscador abierto (DuckDuckGo). No se guarda la consulta. Tope diario por IP convertida. ---------- */
+async function wikiServidor(env, tema, lg) {
+  const dom = prueba(env, 'WIKI_PRUEBA') || ('https://' + (/^(ca|en)$/.test(lg) ? lg : 'es') + '.wikipedia.org'), palabras = tema.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter((w) => w.length >= 3);
+  const cab = { 'User-Agent': 'MIA-asistente/1.0', Accept: 'application/json' };
+  const a = await fetch(dom + '/w/api.php?action=query&list=search&srlimit=3&format=json&srsearch=' + encodeURIComponent(tema), { headers: cab }).then((r) => r.ok ? r.json() : null).catch(() => null);
+  const hs = ((a && a.query && a.query.search) || []).filter((h) => { const ti = h.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return palabras.some((w) => ti.includes(w)); });
+  if (!hs.length) return null;
+  const b = await fetch(dom + '/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&format=json&titles=' + encodeURIComponent(hs[0].title), { headers: cab }).then((r) => r.ok ? r.json() : null).catch(() => null);
+  const pg = b && b.query && b.query.pages, p = pg && pg[Object.keys(pg)[0]], ex = String((p && p.extract) || '').replace(/\s*\([^)]{0,80}\)/g, '').replace(/\s+/g, ' ').trim();
+  if (!ex || /puede referirse a|may refer to|pot referir-se/.test(ex)) return null;
+  const mira = (hs[0].title + ' ' + ex.slice(0, 300)).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (!palabras.every((w) => mira.includes(w))) return null;   // «Marc Font» no es «Font Vella»
+  const fr = ex.match(/[^.!?]+[.!?]+/g) || [ex]; let o = ''; for (let i = 0; i < fr.length && i < 2 && (o + fr[i]).length < 400; i++) o += fr[i];
+  return { fuente: 'wikipedia', titulo: hs[0].title.slice(0, 120), texto: (o || fr[0]).trim().slice(0, 400) };
+}
+async function privadaBuscar(env, req, url) {
+  const q = String(url.searchParams.get('q') || '').trim().replace(/\s+/g, ' ').slice(0, 80), lg = /^(es|ca|en)$/.test(url.searchParams.get('lg') || '') ? url.searchParams.get('lg') : 'es';
+  // red de seguridad: la app ya limpia la consulta; si aun así llega algo personal, no se busca
+  if (q.length < 2 || /@|\d{6,}|https?:\/\//i.test(q) || q.split(' ').length > 10) return json({ error: 'consulta' }, 400);
+  const inv = await invitado(env, req), w = await wikiServidor(env, q, lg);
+  if (w) return json({ ...w, q, host: lg + '.wikipedia.org' }, 200, { 'Cache-Control': 'no-store' });
+  const r = await webBuscar(env, url, { id: inv.id + ':privada' }), d = await r.json().catch(() => ({}));
+  if (r.status === 429) return json({ error: 'cupo' }, 429);
+  const it = (d.items || [])[0];
+  if (!it) return json({ error: 'nada', q }, 404);
+  let host = ''; try { host = new URL(it.u).hostname.replace(/^www\./, ''); } catch (e) {}   // la fuente la pone el servidor
+  return json({ fuente: 'web', titulo: it.t, texto: String(it.s || it.t || '').slice(0, 300), host, q }, 200, { 'Cache-Control': 'no-store' });
+}
+
+/* ---------- Plus L2: avisos de pago de Paddle (APAGADO mientras no exista el secreto PADDLE_WEBHOOK_SECRET) ----------
+   Paddle avisa aquí de cada cambio de una suscripción. Se comprueba la firma («Paddle-Signature: ts=…;h1=…», HMAC-SHA256 de «ts:cuerpo»
+   con la clave de ese destino de avisos), se descartan los repetidos (event_id) y los antiguos (occurred_at), y se pone el plan de la persona
+   que viene en custom_data.uid (el pago se ata a la cuenta, nunca a un correo). Los campos de la suscripción (status, current_billing_period,
+   custom_data) son los de la documentación de Paddle Billing y SE DEBEN COMPROBAR EN EL ENTORNO DE PRUEBAS (sandbox) antes de encenderlo.
+   Se contesta 200 enseguida; Paddle reintenta durante 2 días si no. Aquí no se guarda ningún dato de tarjeta ni de facturación. */
+const PAGO_CORTESIA = 2 * DIA_SEG, PAGO_VENTANA = 300;
+async function firmaPaddleOk(secreto, cab, cuerpo) {
+  const m = {}, hs = [];
+  String(cab || '').split(';').forEach((t) => { const [k, v] = t.split('='); if (k === 'h1') hs.push(String(v || '')); else if (k) m[k.trim()] = String(v || '').trim(); });
+  const ts = parseInt(m.ts, 10);
+  if (!ts || Math.abs(ahora() - ts) > PAGO_VENTANA || !hs.length) return false;
+  const llave = await crypto.subtle.importKey('raw', enc.encode(secreto), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const esperado = hex(await crypto.subtle.sign('HMAC', llave, enc.encode(ts + ':' + cuerpo)));
+  let bien = false; for (const h of hs) if (await iguales(h, esperado)) bien = true;
+  return bien;
+}
+async function pagoPaddle(env, req) {
+  if (!env.PADDLE_WEBHOOK_SECRET) return json({ error: 'no existe' }, 404);
+  const cuerpo = await req.text();
+  if (cuerpo.length > 200000) return json({ error: 'grande' }, 413);
+  if (!(await firmaPaddleOk(env.PADDLE_WEBHOOK_SECRET, req.headers.get('Paddle-Signature'), cuerpo))) return json({ error: 'firma' }, 401);
+  let d; try { d = JSON.parse(cuerpo); } catch { return json({ error: 'json' }, 400); }
+  const id = String(d.event_id || ''), tipo = String(d.event_type || ''), sub = d.data || {};
+  if (!id || !/^subscription\./.test(tipo)) return json({ ok: 1, ignorado: 1 });
+  const nuevo = await env.DB.prepare('INSERT OR IGNORE INTO pagos_eventos(id, t) VALUES(?, ?)').bind(id, ahora()).run();
+  if (!nuevo.meta || !nuevo.meta.changes) return json({ ok: 1, repetido: 1 });
+  if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM pagos_eventos WHERE t < ?').bind(ahora() - 30 * DIA_SEG).run();
+  const uid = String(sub.custom_data && sub.custom_data.uid || ''), usuario = uid && await env.DB.prepare('SELECT id FROM usuarios WHERE id = ?').bind(uid).first();
+  if (!usuario) { await registrarAdmin(env, 'pago: ' + tipo + ' sin cuenta conocida (' + id.slice(0, 20) + ')'); return json({ ok: 1, sin_cuenta: 1 }); }
+  const occ = Math.floor(Date.parse(d.occurred_at || '') / 1000) || ahora();
+  const previo = await env.DB.prepare('SELECT ocurrido FROM pagos WHERE uid = ?').bind(uid).first();
+  if (previo && previo.ocurrido > occ) return json({ ok: 1, antiguo: 1 });
+  const estado = String(sub.status || ''), fin = Math.floor(Date.parse(sub.current_billing_period && sub.current_billing_period.ends_at || sub.next_billed_at || '') / 1000);
+  const vivo = estado === 'active' || estado === 'trialing' || estado === 'past_due';   // past_due: Paddle reintenta el cobro; se mantiene hasta que acabe el periodo
+  const hasta = vivo ? (fin > 0 ? fin : ahora() + 35 * DIA_SEG) + PAGO_CORTESIA : 0;
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO pagos(uid, sub, estado, hasta, ocurrido) VALUES(?, ?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET sub = excluded.sub, estado = excluded.estado, hasta = excluded.hasta, ocurrido = excluded.ocurrido')
+      .bind(uid, String(sub.id || '').slice(0, 60), estado.slice(0, 20), hasta, occ),
+    vivo ? env.DB.prepare("UPDATE usuarios SET plan = 'plus', plus_hasta = ? WHERE id = ?").bind(hasta, uid)
+         : env.DB.prepare("UPDATE usuarios SET plan = 'prueba', plus_hasta = NULL WHERE id = ? AND plus_hasta IS NOT NULL").bind(uid)]);
+  await registrarAdmin(env, 'pago: ' + tipo + ' → ' + (vivo ? 'Plus hasta ' + new Date(hasta * 1000).toISOString().slice(0, 10) : 'sin Plus') + ' (cuenta ' + uid.slice(0, 4) + '…)');
+  return json({ ok: 1 });
+}
+
 /* ---------- cerebro de prueba (Gemma 4 en Workers AI, cuenta de Mía) ---------- */
 const topeDe = (u, aj) => parseInt(u.plan === 'invitado' ? aj.invitado_dia : u.plan === 'plus' ? aj.plus_dia : aj.prueba_dia, 10) || 0;
 // quien prueba sin cuenta: se le reconoce por su IP convertida (no se guarda la IP tal cual)
@@ -572,14 +694,29 @@ async function pensar(env, req, u) {
   const usos = (await env.DB.prepare("SELECT uid, n FROM uso WHERE dia = ? AND uid IN (?, '*', 'neu:*')").bind(dia, u.id).all()).results;
   const mio = usos.find((x) => x.uid === u.id)?.n || 0, todos = usos.find((x) => x.uid === '*')?.n || 0, neu = usos.find((x) => x.uid === 'neu:*')?.n || 0;
   if (mio >= tope) return json({ error: 'cupo_usuario', tope, quedan: 0 }, 429);
+  // Plus L1: Plus, topes en dinero. Gasto del mes por persona y de todas (tabla «uso»: uid «eur:…», «dia» = el mes), y ritmo por minuto
+  const esPlus = u.plan === 'plus', mes = mesActual(), kEur = 'eur:' + u.id;
+  let gastoMes = 0, topeMes = 0;
+  if (esPlus) {
+    topeMes = parseInt(aj.plus_mes_micro, 10) || 0;
+    const fondo = parseInt(aj.plus_fondo_micro, 10) || 0;
+    const e = (await env.DB.prepare("SELECT uid, n FROM uso WHERE dia = ? AND uid IN (?, 'eur:*')").bind(mes, kEur).all()).results;
+    gastoMes = e.find((x) => x.uid === kEur)?.n || 0;
+    if (topeMes && gastoMes >= topeMes) return json({ error: 'cupo_mes', mes: 100 }, 429);
+    if (fondo && (e.find((x) => x.uid === 'eur:*')?.n || 0) >= fondo) return json({ error: 'cupo_global_plus' }, 429);
+  }
+  const ritmo = parseInt(aj.ritmo_min, 10) || 0;
+  if (ritmo && await frenado(env, 'pen:' + u.id, ritmo, 60)) return json({ error: 'ritmo' }, 429);
+  const pagaPlus = esPlus && aj.plus_pago === '1';   // con Workers Paid, Plus no gasta de lo gratis (y no la para el tope gratis)
   // quien no tiene cuenta solo usa hasta el 60 % de lo del día: así a las personas con cuenta siempre les queda cerebro
-  if (todos >= global || neu >= (u.plan === 'invitado' ? presu * 0.6 : presu)) return json({ error: 'cupo_global' }, 429);
+  if (!pagaPlus && (todos >= global || neu >= (u.plan === 'invitado' ? presu * 0.6 : presu))) return json({ error: 'cupo_global' }, 429);
   // v106: menos texto por respuesta = más respuestas al día con lo gratis (lo que más gasta es lo que se manda, no lo que contesta)
   const sistema = String(d.sistema || '').slice(0, 9000);
   const hist = (Array.isArray(d.hist) ? d.hist : []).slice(-8).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content || '').slice(0, 1500) }));
   if (!hist.length || hist[hist.length - 1].role !== 'user') return json({ error: 'sin pregunta' }, 400);
   const ps = [u.id, '*'].map((k) => env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, 1) ON CONFLICT(uid, dia) DO UPDATE SET n = n + 1').bind(k, dia));
   if (Math.random() < 0.02) ps.push(env.DB.prepare("DELETE FROM uso WHERE (uid LIKE 'inv:%' OR uid LIKE 'den:inv:%') AND dia < ?").bind(new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)));   // lo de quien no tiene cuenta, fuera a los 30 días
+  if (ritmo) ps.push(env.DB.prepare('INSERT INTO intentos(clave, t) VALUES(?, ?)').bind('pen:' + u.id, ahora()), env.DB.prepare('DELETE FROM intentos WHERE clave LIKE ? AND t < ?').bind('pen:%', ahora() - 3600));
   await env.DB.batch(ps);
   const entrada = { messages: [{ role: 'system', content: sistema }, ...hist], max_tokens: 400, temperature: 0.9, chat_template_kwargs: { enable_thinking: false } };
   let r;
@@ -591,9 +728,16 @@ async function pensar(env, req, u) {
     else return json({ error: 'cerebro', detalle: m.slice(0, 200) }, 502);
   }
   const txt = typeof r === 'string' ? r : (r?.response ?? r?.choices?.[0]?.message?.content ?? '');
-  await apuntarNeuronas(env, dia, neuronas(entrada, r, txt));
+  const gastoNeu = neuronas(entrada, r, txt);
+  if (!pagaPlus) await apuntarNeuronas(env, dia, gastoNeu);   // las de Plus de pago no cuentan en lo gratis
+  let pctMes = 0;
+  if (esPlus) {   // se apunta lo que costó esta respuesta, para la persona y para el fondo de Plus
+    const micro = gastoNeu * MICRO_POR_NEURONA;
+    await env.DB.batch([kEur, 'eur:*'].map((k) => env.DB.prepare('INSERT INTO uso(uid, dia, n) VALUES(?, ?, ?) ON CONFLICT(uid, dia) DO UPDATE SET n = n + excluded.n').bind(k, mes, micro)));
+    pctMes = topeMes ? Math.min(100, Math.round(100 * (gastoMes + micro) / topeMes)) : 0;
+  }
   if (!String(txt).trim()) return json({ error: 'cerebro', detalle: 'respuesta vacía' }, 502);
-  return json({ reply: String(txt), quedan: Math.max(0, tope - mio - 1), tope });
+  return json({ reply: String(txt), quedan: Math.max(0, tope - mio - 1), tope, ...(esPlus ? { mes: pctMes } : {}) });
 }
 
 /* ---------- v106: denunciar una respuesta de Mía ----------
@@ -835,7 +979,7 @@ async function adminApi(env, req, url) {
       env.DB.prepare("SELECT dia, clave, n FROM visitas WHERE tipo = 'cuidado' AND dia >= ?").bind(hace7).all()]);   // v148
     const cuidado = { hoy: {}, siete: {} }; (cui.results || []).forEach((x) => { cuidado.siete[x.clave] = (cuidado.siete[x.clave] || 0) + x.n; if (x.dia === dia) cuidado.hoy[x.clave] = x.n; });
     return json({ usuarios: us.n, activos_hoy: act.n, activos_7: act7.n, nuevos_hoy: nue.n, nuevos_7: nue7.n, conversaciones: cv.n, mensajes: cv.m,
-      cerebro_hoy: uso?.n || 0, neuronas_hoy: neu?.n || 0, denuncias_nuevas: den?.n || 0, plus_avisar: plus?.n || 0, oido_hoy: oido?.n || 0, visitas_hoy: vis?.n || 0, visitas_7: vis7?.n || 0, cuidado, ajustes: aj, registro: reg.results });
+      plus: await resumenPlus(env, aj), cerebro_hoy: uso?.n || 0, neuronas_hoy: neu?.n || 0, denuncias_nuevas: den?.n || 0, plus_avisar: plus?.n || 0, oido_hoy: oido?.n || 0, visitas_hoy: vis?.n || 0, visitas_7: vis7?.n || 0, cuidado, ajustes: aj, registro: reg.results });
   }
   if (req.method === 'GET' && p === 'visitas') {
     const dias = Math.min(90, Math.max(1, parseInt(q.get('dias') || '14', 10))), desde = new Date(Date.now() - (dias - 1) * 864e5).toISOString().slice(0, 10);
@@ -857,7 +1001,7 @@ async function adminApi(env, req, url) {
     const b = '%' + String(q.get('q') || '').toLowerCase().replace(/[%_]/g, '') + '%';
     const r = await env.DB.prepare(`SELECT u.id, u.email, u.nombre, u.plan, u.bloqueado, u.creado, u.visto,
         (SELECT COUNT(*) FROM convs c WHERE c.uid = u.id) AS convs, (SELECT n FROM uso WHERE uid = u.id AND dia = ?) AS hoy,
-        (SELECT v FROM kv WHERE uid = u.id AND k = 'conex_nombres') AS cerebros, u.google IS NOT NULL AS con_google
+        (SELECT v FROM kv WHERE uid = u.id AND k = 'conex_nombres') AS cerebros, (SELECT v FROM kv WHERE uid = u.id AND k = 'permiso_mejora') AS mejora, u.google IS NOT NULL AS con_google
         FROM usuarios u WHERE lower(u.email) LIKE ? OR lower(u.nombre) LIKE ? ORDER BY u.visto DESC LIMIT 200`).bind(hoy(), b, b).all();
     return json({ usuarios: r.results });
   }
@@ -885,6 +1029,22 @@ async function adminApi(env, req, url) {
     await registrarAdmin(env, 'cambió el usuario ' + id + ': ' + JSON.stringify({ plan: d.plan, bloqueado: d.bloqueado }));
     return json({ ok: 1 });
   }
+  if (req.method === 'GET' && p === 'mejora') {   // charlas de Solo Mini Pony de quien dio el permiso; se enseñan con un código, no con el correo
+    const cod = String(q.get('cod') || '').replace(/[^0-9a-f]/g, '').slice(0, 10);
+    const perm = (await env.DB.prepare("SELECT uid FROM kv WHERE k = 'permiso_mejora' AND v = 'true'").all()).results;
+    const entr = new Set((await env.DB.prepare("SELECT uid FROM kv WHERE k = 'permiso_entrenar' AND v = 'false'").all()).results.map((x) => x.uid));
+    const cods = {};
+    for (const x of perm) cods[x.uid] = (await sha('mia-mejora:' + x.uid)).slice(0, 10);
+    const cuenta = (await env.DB.prepare('SELECT uid, COUNT(*) AS n, MAX(ts) AS ult FROM mejora GROUP BY uid').all()).results;
+    const personas = perm.map((x) => { const c = cuenta.find((y) => y.uid === x.uid); return { cod: cods[x.uid], n: c?.n || 0, ult: c?.ult || 0, entrenar: !entr.has(x.uid) }; });
+    let msgs = [];
+    if (cod) {
+      const uid = Object.keys(cods).find((k) => cods[k] === cod);
+      if (uid) msgs = (await env.DB.prepare('SELECT conv, rol, texto, ts FROM mejora WHERE uid = ? ORDER BY ts DESC LIMIT 400').bind(uid).all()).results.reverse();
+      await registrarAdmin(env, 'leyó charlas de mejora del código ' + cod);
+    }
+    return json({ personas, msgs });
+  }
   if (req.method === 'GET' && p === 'denuncias') {
     const r = (await env.DB.prepare(`SELECT d.id, d.t, d.motivo, d.nota, d.respuesta, d.pregunta, d.cerebro, d.estado, COALESCE(u.email, CASE WHEN d.uid LIKE 'inv:%' THEN 'sin cuenta' ELSE 'cuenta borrada' END) AS quien
       FROM denuncias d LEFT JOIN usuarios u ON u.id = d.uid ORDER BY d.estado = 'nueva' DESC, d.t DESC LIMIT 200`).all()).results;
@@ -902,7 +1062,7 @@ async function adminApi(env, req, url) {
     const d = await leerJSON(req, 2000), ps = [];
     Object.keys(AJUSTES_DEF).forEach((k) => {
       if (!(k in d)) return;
-      const v = k === 'registro' ? (d[k] ? '1' : '0') : String(Math.max(0, Math.min(k === 'neuronas_dia' ? NEURONAS_GRATIS : 100000, parseInt(d[k], 10) || 0)));   // v113: más de 10.000 neuronas costaría dinero
+      const v = (k === 'registro' || k === 'plus_pago') ? (d[k] && d[k] !== '0' ? '1' : '0') : String(Math.max(0, Math.min(k === 'neuronas_dia' ? NEURONAS_GRATIS : /_micro$/.test(k) ? 1e9 : 100000, parseInt(d[k], 10) || 0)));   // v113: más de 10.000 neuronas costaría dinero
       ps.push(env.DB.prepare('INSERT INTO ajustes(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, v));
     });
     if (ps.length) await env.DB.batch(ps);
@@ -914,6 +1074,13 @@ async function adminApi(env, req, url) {
 
 /* v113: revisión de la configuración (pestaña «Configuración» del panel). Solo dice SI cada cosa está puesta, nunca su valor.
    Sirve para ver de un vistazo lo que se puede haber desconfigurado en Cloudflare o en Google. */
+async function resumenPlus(env, aj) {   // Plus L2: para el Panel (cuántas personas Plus y cuánto llevan gastado este mes)
+  const mes = mesActual(), t = ahora();
+  const [n, g] = await Promise.all([env.DB.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE plan = 'plus' AND (plus_hasta IS NULL OR plus_hasta > ?)").bind(t).first(),
+    env.DB.prepare("SELECT n FROM uso WHERE uid = 'eur:*' AND dia = ?").bind(mes).first()]);
+  const fondo = parseInt(aj.plus_fondo_micro, 10) || 0;
+  return { personas: n?.n || 0, gasto_micro: g?.n || 0, fondo_micro: fondo, pct: fondo ? Math.min(100, Math.round(100 * (g?.n || 0) / fondo)) : 0, pagos_activos: env.PADDLE_WEBHOOK_SECRET ? 1 : 0 };
+}
 async function revisarConfig(env, origen) {
   const c = [], pon = (grupo, nombre, estado, nota) => c.push({ grupo, nombre, estado, nota });   // estado: ok | aviso | mal
   const lista = segundaLlave(env), aj = await ajustes(env);
@@ -1173,6 +1340,7 @@ export default {
       // vuelta de Google (modo «ir y volver»): Google envía aquí el carné con un formulario desde accounts.google.com.
       // No se entra aquí: solo se devuelve el carné a la página (tras #, que no viaja a ningún servidor) y ella lo comprueba (nonce) y lo manda a /api/google.
       if (p === '/api/google/vuelta' && m === 'POST') return await vueltaGoogle(req);
+      if (p === '/api/pagos/paddle' && m === 'POST') { await preparar(env); return await pagoPaddle(env, req); }   // Plus L2: lo llama Paddle (no lleva «Origin»; se protege con la firma)
       if (p === '/api/admin/google' && m === 'POST') { await preparar(env); if (!(await paseAccess(env, req))) return new Response('Sin permiso', { status: 403 }); return await adminGoogle(env, req); }   // vuelta de Google al panel (v103)
       if (m !== 'GET' && m !== 'HEAD') { const o = req.headers.get('Origin'); if (!o || o !== url.origin) return json({ error: 'origen' }, 403); }
       // freno por IP (gratis, de Cloudflare, si está «LIMITE_PUBLICO») para lo que se puede llamar sin cuenta y escribe en la base de datos
@@ -1193,13 +1361,16 @@ export default {
       if (p === '/api/admin/entrar' && m === 'POST') return await adminEntrar(env, req);
       if (p === '/api/admin/salir' && m === 'POST') return await adminSalir(env, req);
       if (p.startsWith('/api/admin/')) { if (!(await esAdmin(env, req))) return json({ error: 'sin permiso' }, 401); return await adminApi(env, req, url); }
+      if (p === '/api/privada/buscar' && m === 'GET') return await privadaBuscar(env, req, url);   // v172: sin sesión (modo privado)
+      if (p === '/api/privada/noticias' && m === 'GET') return await noticias(env, url);
       let u = await quienEs(env, req);
       // v106: sin cuenta también se puede probar a Mía (unas pocas respuestas del cerebro al día) y denunciar una respuesta
       if (!u && m === 'POST' && (p === '/api/pensar' || p === '/api/denuncia')) u = await invitado(env, req);
       if (!u) return json({ error: 'sin sesión' }, 401);
       if (p === '/api/yo' && m === 'GET') { const aj = await ajustes(env), us = await env.DB.prepare('SELECT n FROM uso WHERE uid = ? AND dia = ?').bind(u.id, hoy()).first();
         const tope = parseInt(u.plan === 'plus' ? aj.plus_dia : aj.prueba_dia, 10) || 0;
-        return json({ uid: u.id, ...datosPublicos(u), cerebro: { tope, usadas: us?.n || 0 } }); }
+        let mes; if (u.plan === 'plus') { const tm = parseInt(aj.plus_mes_micro, 10) || 0, g = (await env.DB.prepare('SELECT n FROM uso WHERE uid = ? AND dia = ?').bind('eur:' + u.id, mesActual()).first())?.n || 0; mes = tm ? Math.min(100, Math.round(100 * g / tm)) : 0; }
+        return json({ uid: u.id, ...datosPublicos(u), cerebro: { tope, usadas: us?.n || 0, ...(mes === undefined ? {} : { mes }) } }); }
       if (p.startsWith('/api/voz/') && m === 'GET') return await vozUsuario(env, req, u, url);
       if (p === '/api/sync' && m === 'GET') return await bajar(env, url, u);
       if (p === '/api/noticias' && m === 'GET') return await noticias(env, url);
@@ -1208,6 +1379,9 @@ export default {
       if (p === '/api/sync' && m === 'POST') return await subir(env, req, u);
       if (p === '/api/pensar' && m === 'POST') return await pensar(env, req, u);
       if (p === '/api/denuncia' && m === 'POST') return await denunciar(env, req, u);
+      if (p === '/api/mejora' && m === 'POST') return await mejoraSubir(env, req, u);
+      if (p === '/api/mejora' && m === 'GET') return await mejoraMio(env, u);
+      if (p === '/api/mejora/borrar' && m === 'POST') return await mejoraBorrar(env, u);
       if (u.plan === 'invitado') return json({ error: 'sin sesión' }, 401);
       if (p === '/api/oir' && m === 'POST') return await oir(env, req, u, url);
       if (p === '/api/borrar-memoria' && m === 'POST') return await borrarMemoria(env, u);

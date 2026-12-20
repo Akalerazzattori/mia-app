@@ -121,11 +121,17 @@ var CONEX = (function () {
   /* ---------- cerebro de M.I.A. (servidor propio, con tope por persona) ---------- */
   function mia(sistema, hist, op) {
     return pedir('/api/pensar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sistema: sistema, hist: hist }) }, op.ms || 25000)
-      .then(function (d) { if (window.CUENTA) CUENTA.usoCerebro(d.tope, d.quedan); return d.reply; }, function (e) {
+      .then(function (d) { if (window.CUENTA) CUENTA.usoCerebro(d.tope, d.quedan, d.mes); return d.reply; }, function (e) {
+        if (e.http === 429 && /"ritmo"/.test(e.cuerpo || '')) { var r = new Error('cupo agotado (minuto)'); r.cuota = 1; r.motivo = 'minuto'; r.hasta = Date.now() / 1000 + 60; throw r; }   // Plus L1: demasiado seguido: un minuto
+        if (e.http === 429 && /cupo_mes/.test(e.cuerpo || '')) {   // Plus L1: Plus gastó su cupo del mes: vuelve el día 1 (Pony mientras tanto)
+          var n = new Date(), s1 = Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, 1) / 1000 + 10;
+          if (window.CUENTA) CUENTA.usoCerebro(null, 0, 100);
+          var m = new Error('cupo agotado (dia)'); m.cuota = 1; m.motivo = 'dia'; m.hasta = s1; throw m;
+        }
         if (e.http === 429) {   // tope del día (de la persona o de todos): vuelve a medianoche UTC (01:00 en España)
           var x = new Date(), seg = 86400 - (x.getUTCHours() * 3600 + x.getUTCMinutes() * 60 + x.getUTCSeconds()) + 10;
           if (window.CUENTA && /cupo_usuario/.test(e.cuerpo || '')) CUENTA.usoCerebro(null, 0);
-          else if (/cupo_global/.test(e.cuerpo || '')) { try { window.dispatchEvent(new Event('mia-cupo-global')); } catch (x) {} }   // v124: hoy se ha gastado lo de todos
+          else if (/cupo_global/.test(e.cuerpo || '')) /* (incluye cupo_global_plus) */ { try { window.dispatchEvent(new Event('mia-cupo-global')); } catch (x) {} }   // v124: hoy se ha gastado lo de todos
           var c = new Error('cupo agotado (dia)'); c.cuota = 1; c.motivo = 'dia'; c.hasta = Date.now() / 1000 + seg; throw c;
         }
         throw e;

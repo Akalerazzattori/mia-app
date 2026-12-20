@@ -21,7 +21,7 @@ pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font
 </style><style>html{touch-action:manipulation;-webkit-text-size-adjust:100%}</style></head>
 <body>
 <header><h1><img src="/icono_creador.png" alt="">Panel del Creador</h1><span class="peq" id="hora"></span><button id="salir">Salir</button></header>
-<nav><button data-v="resumen" class="on">Resumen</button><button data-v="visitas">Visitas</button><button data-v="usuarios">Usuarios</button><button data-v="uso">Cerebros y gasto</button><button data-v="voces">Voces</button><button data-v="servicio">Servicio</button><button data-v="denuncias">Denuncias</button><button data-v="registro">Registro</button><button data-v="config" id="bconfig">Configuración</button></nav>
+<nav><button data-v="resumen" class="on">Resumen</button><button data-v="visitas">Visitas</button><button data-v="usuarios">Usuarios</button><button data-v="uso">Cerebros y gasto</button><button data-v="voces">Voces</button><button data-v="servicio">Servicio</button><button data-v="denuncias">Denuncias</button><button data-v="mejora">Mejora</button><button data-v="registro">Registro</button><button data-v="config" id="bconfig">Configuración</button></nav>
 <main>
 <p class="peq">Solo para el Creador de M.I.A. Lo de cada persona (voz, cerebros propios, memoria) lo gestiona ella en sus <b>Ajustes ⚙</b>. Aquí nunca se ven claves ni contraseñas.<br>Las herramientas de <b>cada aparato</b> («espera al callarte», probar emociones) están en la app de Mía: <b>Ajustes → toca 5 veces el número de versión de abajo</b> y escribe esta misma clave. Van ahí porque en el iPhone cada app instalada guarda sus cosas aparte.</p>
  <section id="v-resumen"></section>
@@ -34,6 +34,7 @@ pre{white-space:pre-wrap;background:var(--c);padding:10px;border-radius:9px;font
  <section id="v-voces" class="oculto"></section>
  <section id="v-servicio" class="oculto"></section>
  <section id="v-denuncias" class="oculto"></section>
+ <section id="v-mejora" class="oculto"></section>
  <section id="v-registro" class="oculto"></section>
  <section id="v-config" class="oculto"></section>
 </main>
@@ -46,7 +47,7 @@ function fecha(t){if(!t)return '—';var d=new Date(t*1000);return d.toLocaleDat
 function api(p,cuerpo){return fetch('/api/admin/'+p,cuerpo?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)}:{}).then(function(r){if(r.status===401){location.reload();throw new Error('sesión')}return r.json()})}
 function caja(t,n,sub){return '<div class="caja">'+esc(t)+'<b>'+esc(n)+'</b>'+(sub?'<span class="peq">'+esc(sub)+'</span>':'')+'</div>'}
 var NOMBRE_CER={gemini:'Gemini',groq:'Groq',openrouter:'OpenRouter',pollinations:'Pollinations'};
-var VISTAS={resumen:resumen,visitas:visitas,usuarios:usuarios,uso:uso,voces:voces,servicio:servicio,denuncias:denuncias,registro:registro,config:config};
+var VISTAS={resumen:resumen,visitas:visitas,usuarios:usuarios,uso:uso,voces:voces,servicio:servicio,denuncias:denuncias,mejora:mejora,registro:registro,config:config};
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.classList.toggle('on',x===b)});
  Object.keys(VISTAS).forEach(function(v){$('v-'+v).classList.toggle('oculto',v!==b.dataset.v)});VISTAS[b.dataset.v]()}});
 $('salir').onclick=function(){fetch('/api/admin/salir',{method:'POST'}).then(function(){location.reload()})};
@@ -67,7 +68,7 @@ function resumen(){api('resumen').then(function(d){var a=d.ajustes,pc=Math.min(1
   caja('Visitas hoy',d.visitas_hoy,d.visitas_7+' en 7 días')+caja('Usuarios',d.usuarios,'+'+d.nuevos_hoy+' hoy · +'+d.nuevos_7+' en 7 días')+caja('Activos (24 h)',d.activos_hoy,d.activos_7+' en 7 días')+
   caja('Conversaciones',d.conversaciones)+caja('Mensajes',d.mensajes)+
   '<div class="caja">Cerebro de M.I.A. hoy<b>'+d.cerebro_hoy+' respuestas</b><div class="barra"><i id="bar"></i></div><span class="peq">'+pc+' % de lo gratis del día ('+(d.neuronas_hoy||0)+' de '+esc(a.neuronas_dia)+' neuronas). Se reinicia a la 01:00 (hora de España)</span></div>'+
-  caja('Denuncias sin revisar',d.denuncias_nuevas||0,'en la pestaña Denuncias')+caja('Quieren Mía Plus',d.plus_avisar||0,'pulsaron «Avisarme cuando salga»')+
+  (d.plus?caja('Mía Plus este mes',d.plus.personas+' personas',(d.plus.gasto_micro/1e6).toFixed(2)+' € gastados'+(d.plus.fondo_micro?' de '+(d.plus.fondo_micro/1e6).toFixed(0)+' € ('+d.plus.pct+' %)':'')+(d.plus.pct>=80?' ⚠':'')+(d.plus.pagos_activos?'':' · avisos de pago apagados')):'')+caja('Denuncias sin revisar',d.denuncias_nuevas||0,'en la pestaña Denuncias')+caja('Quieren Mía Plus',d.plus_avisar||0,'pulsaron «Avisarme cuando salga»')+
   cajaCuidado(d.cuidado)+caja('Oído de reserva hoy',(d.oido_hoy||0)+' / 4000','frases pasadas a texto (gasta de las mismas neuronas)')+'</div>'+
   '<p class="peq">Gasto en dinero: 0 €. Todo va en el plan gratis de Cloudflare, sin tarjeta: si se acaba el cupo del día, se para y contesta Pony.</p>';
  var b=$('bar');b.style.width=pc+'%';b.style.background=pc>80?'var(--m)':pc>50?'var(--w)':'var(--ok)';
@@ -79,8 +80,8 @@ function visitas(){api('visitas?dias=14').then(function(d){var dias=ultimos(14);
  barras($('gv'),dias,dias.map(function(x){return d.por_dia[x]||0}))})}
 
 function usuarios(){api('usuarios?q='+encodeURIComponent($('buscar').value||'')).then(function(d){
- $('lista').innerHTML='<table><tr><th>Correo</th><th>Nombre</th><th>Plan</th><th>Cerebros propios</th><th>Conv.</th><th>Hoy</th><th>Último uso</th></tr>'+d.usuarios.map(function(u){var c=[];try{c=JSON.parse(u.cerebros||'[]')}catch(e){}
-  return '<tr class="fila" data-id="'+esc(u.id)+'"><td>'+esc(u.email)+(u.con_google?' <span class="peq">G</span>':'')+(u.bloqueado?' ⛔':'')+'</td><td>'+esc(u.nombre)+'</td><td>'+esc(u.plan)+'</td><td>'+(c.length?c.map(function(x){return '<span class="chip">'+esc(NOMBRE_CER[x]||x)+'</span>'}).join(''):'<span class="peq">ninguno</span>')+'</td><td>'+u.convs+'</td><td>'+(u.hoy||0)+'</td><td class="peq">'+fecha(u.visto)+'</td></tr>'}).join('')+'</table>'+(d.usuarios.length?'':'<p class="peq">No hay usuarios todavía.</p>');
+ $('lista').innerHTML='<table><tr><th>Correo</th><th>Nombre</th><th>Plan</th><th>Cerebros propios</th><th>Conv.</th><th>Mejora</th><th>Hoy</th><th>Último uso</th></tr>'+d.usuarios.map(function(u){var c=[];try{c=JSON.parse(u.cerebros||'[]')}catch(e){}
+  return '<tr class="fila" data-id="'+esc(u.id)+'"><td>'+esc(u.email)+(u.con_google?' <span class="peq">G</span>':'')+(u.bloqueado?' ⛔':'')+'</td><td>'+esc(u.nombre)+'</td><td>'+esc(u.plan)+'</td><td>'+(c.length?c.map(function(x){return '<span class="chip">'+esc(NOMBRE_CER[x]||x)+'</span>'}).join(''):'<span class="peq">ninguno</span>')+'</td><td>'+u.convs+'</td><td>'+(u.mejora==='true'?'✓':'')+'</td><td>'+(u.hoy||0)+'</td><td class="peq">'+fecha(u.visto)+'</td></tr>'}).join('')+'</table>'+(d.usuarios.length?'':'<p class="peq">No hay usuarios todavía.</p>');
  document.querySelectorAll('tr.fila').forEach(function(tr){tr.onclick=function(){ficha(tr.dataset.id)}})})}
 $('bbuscar').onclick=usuarios;$('buscar').onkeydown=function(e){if(e.key==='Enter')usuarios()};
 
@@ -153,6 +154,11 @@ function servicio(){api('resumen').then(function(d){var a=d.ajustes,regalo=+a.pr
  $('ag').onclick=function(){api('ajustes',{prueba_dia:$('a0').checked?$('a1').value:0,plus_dia:$('a2').value,tope_global:$('a3').value,invitado_dia:$('a5').value,neuronas_dia:Math.min(10000,+$('a6').value||0),registro:$('a4').checked}).then(function(){$('agr').textContent='✓ Guardado'})}})}
 
 var MOTIVO={ofensiva:'Ofensiva o de odio',peligrosa:'Peligrosa',sexual:'Sexual o inapropiada',falsa:'Falsa o engañosa',privacidad:'Datos personales',otra:'Otra'};
+function mejora(cod){api('mejora'+(cod?'?cod='+encodeURIComponent(cod):'')).then(function(d){var p=d.personas||[],m=d.msgs||[];
+ $('v-mejora').innerHTML='<h3>Ayudar a mejorar a Mía</h3><p class="peq">Personas que han dado el permiso «Ayudar a mejorar a Mía». Aquí están sus charlas, normales y del modo Solo Mini Pony (el nombre de la conversación empieza por «mia-» o «priv-»), también las respuestas de Mini Pony que no se guardan en la cuenta. Se ven con un código, no con el correo. Nunca llega lo de salud sin su permiso ni las frases de crisis. Se borran solas a los 12 meses, o antes si la persona lo pide. Cada lectura queda en el Registro. «Entrenar: no» significa que deja revisar pero no entrenar con sus charlas.</p>'+
+  '<table><tr><th>Código</th><th>Mensajes</th><th>Último</th><th>Entrenar</th><th></th></tr>'+(p.map(function(x){return '<tr><td>'+esc(x.cod)+'</td><td>'+x.n+'</td><td class="peq">'+fecha(x.ult)+'</td><td>'+(x.entrenar?'sí':'no')+'</td><td>'+(x.n?'<button data-cod="'+esc(x.cod)+'">Leer</button>':'')+'</td></tr>'}).join('')||'<tr><td class="peq">Nadie ha dado el permiso todavía.</td></tr>')+'</table>'+
+  (cod?'<div class="caja sep"><h3 class="arriba">Charlas del código '+esc(cod)+' (últimos '+m.length+' mensajes)</h3>'+(m.map(function(x){return '<p><span class="peq">'+fecha(x.ts)+' · '+(/^priv-/.test(x.conv)?'🔒 ':'')+(x.rol==='user'?'persona':'Mía')+'</span><br>'+esc(x.texto)+'</p>'}).join('')||'<p class="peq">Nada.</p>')+'</div>':'');
+ $('v-mejora').querySelectorAll('button[data-cod]').forEach(function(b){b.onclick=function(){mejora(b.dataset.cod)}})})}
 function denuncias(){api('denuncias').then(function(d){var l=d.denuncias||[];
  $('v-denuncias').innerHTML='<h3>Denuncias de respuestas de Mía</h3><p class="peq">Las manda la gente con el botón ⚑ que sale al tocar una respuesta. Solo llega lo que la persona eligió mandar (la respuesta, su pregunta, el motivo y su nota). Se borran solas a los 180 días. Google Play pide revisarlas y actuar: si una respuesta es mala de verdad, pásala al hilo de Pony o de líneas rojas para corregirla.</p>'+
   (l.length?l.map(function(x){return '<div class="caja den"><div class="peq">'+fecha(x.t)+' · '+esc(MOTIVO[x.motivo]||x.motivo)+' · '+esc(x.quien)+(x.cerebro?' · '+esc(x.cerebro):'')+' · <b>'+(x.estado==='nueva'?'sin revisar':'revisada')+'</b></div>'+

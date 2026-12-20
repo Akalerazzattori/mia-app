@@ -12,7 +12,7 @@
 var CUENTA = (function () {
   'use strict';
   var VUELTAS = 300000, YO = null, CEREBRO = null, INVITADO = false;
-  var SINCRO_KV = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conectores|conex_nombres|plus_aviso|permiso_nube|permiso_salud)$/;   // v150: los permisos van con la cuenta (y queda constancia de cuándo se dieron, RGPD art. 7.1)
+  var SINCRO_KV = /^(perfil|ficha|hechos|vetos|prefs|diario|reflex|recuerdos_nube|conectores|conex_nombres|plus_aviso|permiso_nube|permiso_salud|permiso_mejora|permiso_entrenar|mejora_aviso)$/;   // v150: los permisos van con la cuenta (y queda constancia de cuándo se dieron, RGPD art. 7.1)
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
   function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
@@ -68,11 +68,12 @@ var CUENTA = (function () {
         return empezar(d, cl || { cifra: d.llave }, prestada).then(function (x) {
           if (cl && op.nueva) marcar('kv', 'conex_cifradas');   // contraseña nueva: se vuelven a subir las claves con la llave nueva
           if (d.nueva_cuenta && d.nombre && window.PONY && PONY.ponerNombre(d.nombre)) marcar('kv', 'perfil');
+          if (d.nueva_cuenta) mejoraAlta(op.mejora);
           return x; }); }); });
   }
-  function registrar(email, pass, nombre, acepto, robot) {
+  function registrar(email, pass, nombre, acepto, robot, mejora) {
     return derivar(email, pass).then(function (cl) { return api('/api/registro', { email: cl.email, clave: cl.acceso, nombre: nombre, acepto: !!acepto, robot: robot || undefined }).then(function (d) {
-      return empezar(d, cl).then(function (x) { if (nombre && window.PONY && PONY.ponerNombre(nombre)) marcar('kv', 'perfil'); return x; }); }); });
+      return empezar(d, cl).then(function (x) { if (nombre && window.PONY && PONY.ponerNombre(nombre)) marcar('kv', 'perfil'); mejoraAlta(mejora); return x; }); }); });
   }
   function olvidarAparato() {
     ['mia_uid', 'mia_cifra', 'mia_cifra_g', 'mia_sesion', 'mia_sync_rev', 'mia_sync_sucio'].forEach(function (k) { lsSet(k, null); });
@@ -86,12 +87,48 @@ var CUENTA = (function () {
     var p = cred ? Promise.resolve({ credential: cred }) : derivar(YO.email, pass).then(function (cl) { return { clave: cl.acceso }; });
     return p.then(function (b) { return api('/api/borrar-cuenta', b); }).then(olvidarAparato);
   }
+  /* ---------- «Ayudar a mejorar a Mía» (permiso opcional; apagado si la persona no lo enciende) ----------
+     permiso_mejora = true: Mía Lab puede guardar y revisar las conversaciones (también las del modo Solo Mini Pony).
+     permiso_entrenar = false: «revisad, pero no entrenéis». mejora_aviso: cuántas veces se ha preguntado y cuándo toca (como mucho 3).
+     Nunca a menores de 18 ni sin cuenta. Las charlas de Solo Mini Pony se mandan a /api/mejora desde una cola de este aparato. */
+  function esMenor() { var e = lsGet('mia_edad', null) || {}; return !!(e.n && e.n < 18 && Date.now() - (e.ts || 0) < 365 * 864e5); }
+  function mejoraOn() { return !INVITADO && !!lsGet('mia_uid', null) && !esMenor() && MEM.get('permiso_mejora', null) === true; }
+  function mejoraPoner(si, entrenar) {
+    MEM.set('permiso_mejora', !!si); marcar('kv', 'permiso_mejora');
+    if (entrenar !== undefined || si) { MEM.set('permiso_entrenar', entrenar === undefined ? MEM.get('permiso_entrenar', true) !== false : !!entrenar); marcar('kv', 'permiso_entrenar'); }
+    var a = MEM.get('mejora_aviso', null) || {}; a.resp = Date.now(); if (!a.t) a.t = a.resp; if (!si) a.nunca = 1; MEM.set('mejora_aviso', a); marcar('kv', 'mejora_aviso');
+    if (!si) lsSet('mia_mejora_cola', null);
+    try { window.dispatchEvent(new Event('mia-mejora')); } catch (e) {}
+  }
+  function mejoraAlta(si) {   // al crear la cuenta: la casilla opcional (sin marcar de fábrica). Si no se marcó, queda apuntado cuándo se preguntó
+    if (si) return mejoraPoner(true, true);
+    if (MEM.get('mejora_aviso', null)) return;
+    MEM.set('mejora_aviso', { n: 0, t: Date.now(), visto: si === false ? 1 : 0 }); marcar('kv', 'mejora_aviso');
+  }
+  var MEJ_T = 0, MEJ_OCUPADO = false;
+  function mejoraApunta(conv, rol, texto, ts) {   // la llama PONY.mejoraTurno, solo con el permiso dado
+    if (!mejoraOn() || !texto) return;
+    var c = lsGet('mia_mejora_cola', null) || []; c.push({ c: conv, r: rol, t: String(texto).slice(0, 2000), s: ts || Date.now() / 1000 });
+    if (c.length > 400) c = c.slice(-400); lsSet('mia_mejora_cola', c);
+    clearTimeout(MEJ_T); MEJ_T = setTimeout(mejoraSubir, 15000);
+  }
+  function mejoraSubir() {
+    var c = lsGet('mia_mejora_cola', null) || [];
+    if (!c.length || MEJ_OCUPADO || !mejoraOn()) return Promise.resolve();
+    MEJ_OCUPADO = true; var envio = c.slice(0, 200);
+    return subir().catch(function () {}).then(function () { return api('/api/mejora', { msgs: envio }, 30000); }).then(function () {
+      var q = lsGet('mia_mejora_cola', null) || []; lsSet('mia_mejora_cola', q.slice(envio.length).length ? q.slice(envio.length) : null);
+    }, function () {}).then(function () { MEJ_OCUPADO = false; });
+  }
+  function mejoraMio() { return api('/api/mejora'); }
+  function mejoraBorrar() { lsSet('mia_mejora_cola', null); return api('/api/mejora/borrar', {}); }
+  try { document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible') mejoraSubir(); }); } catch (e) {}
   function borrarMemoria() { return api('/api/borrar-memoria', {}).then(function () { lsSet('mia_sync_sucio', null); }); }
 
   /* ---------- ¿hay sesión? (si no, a entrar.html) ---------- */
   function yo() {
     return api('/api/yo', undefined, 12000).then(function (d) {
-      YO = d; CEREBRO = { tope: d.cerebro.tope, usadas: d.cerebro.usadas, dia: new Date().toISOString().slice(0, 10) };
+      YO = d; CEREBRO = { tope: d.cerebro.tope, usadas: d.cerebro.usadas, mes: d.cerebro.mes, dia: new Date().toISOString().slice(0, 10) };
       // otra cuenta en este aparato, o falta la llave de cifrado: mejor volver a entrar (con la contraseña se recupera todo)
       if (lsGet('mia_uid', null) !== d.uid || !lsGet('mia_cifra', null)) return api('/api/salir', {}).catch(function () {}).then(olvidarAparato).then(function () { var e = new Error('volver a entrar'); e.http = 401; throw e; });
       return d;
@@ -116,7 +153,7 @@ var CUENTA = (function () {
     if (CEREBRO.dia !== new Date().toISOString().slice(0, 10)) { CEREBRO.dia = new Date().toISOString().slice(0, 10); CEREBRO.usadas = 0; }
     return CEREBRO;
   }
-  function usoCerebro(tope, quedan) { if (!CEREBRO) return; if (tope !== null && tope !== undefined) CEREBRO.tope = tope; if (quedan !== undefined) CEREBRO.usadas = Math.max(0, CEREBRO.tope - quedan);
+  function usoCerebro(tope, quedan, mes) { if (!CEREBRO) return; if (mes !== undefined && mes !== null) CEREBRO.mes = mes; if (tope !== null && tope !== undefined) CEREBRO.tope = tope; if (quedan !== undefined) CEREBRO.usadas = Math.max(0, CEREBRO.tope - quedan);
     if (INVITADO) lsSet('mia_inv_uso', { dia: CEREBRO.dia, n: CEREBRO.usadas });
     try { window.dispatchEvent(new CustomEvent('mia-cupo', { detail: { tope: CEREBRO.tope, usadas: CEREBRO.usadas, invitado: INVITADO } })); } catch (e) {} }   // v124: para los avisos
 
@@ -218,7 +255,7 @@ var CUENTA = (function () {
 
   return { derivar: derivar, entrar: entrar, registrar: registrar, google: google, emailDe: emailDe, clavesPrestadas: function () { return !!lsGet('mia_cifra_g', null); }, salir: salir, yo: yo, exigir: exigir, datos: function () { return YO; },
     cerebro: cerebro, usoCerebro: usoCerebro, invitado: function () { return INVITADO; }, sincronizar: sincronizar, ultima: function () { return ULTIMA; },
-    borrarCuenta: borrarCuenta, borrarMemoria: borrarMemoria, olvidarAparato: olvidarAparato };
+    borrarCuenta: borrarCuenta, borrarMemoria: borrarMemoria, mejora: { on: mejoraOn, poner: mejoraPoner, apunta: mejoraApunta, subir: mejoraSubir, mio: mejoraMio, borrar: mejoraBorrar, menor: esMenor }, olvidarAparato: olvidarAparato };
 })();
 
 /* sin zoom: iOS ignora user-scalable=no, así que se frena el pellizco y el doble toque */

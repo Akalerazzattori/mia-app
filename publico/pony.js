@@ -342,6 +342,18 @@ var PONY = (function () {
     if (TURNO_SALUD) conv = String(conv).replace(/^mia-/, 'priv-');   // v150: lo de salud sin permiso no se sube a la cuenta
     if (!PRIV().sin_memoria) return MEM.guardar('mia', conv, rol, texto); return Promise.resolve(0);
   }
+  /* «Ayudar a mejorar a Mía»: con ese permiso dado (CUENTA.mejora.on), cada turno se apunta para Mía Lab, también los del candado y los que
+     contesta Pony sin pasar por la memoria. NUNCA: lo de salud sin el permiso de salud, las frases de riesgo o crisis (ni su respuesta),
+     ni en «sin memoria». Lo sensible (claves, tarjetas…) va tapado. Sin el permiso, de aquí no sale nada. */
+  function mejoraTurno(tu, mia, turno) {
+    var C = window.CUENTA; if (!C || !C.mejora || !C.mejora.on() || PRIV().sin_memoria) return;
+    turno = turno || {};
+    if (tu) turno._mejNo = saludSinPermiso(tu) || !!(window.RIESGO && RIESGO.nivel(tu));
+    if (turno._mejNo || esSalud(mia) && !permisoSalud()) return;
+    var conv = hoyConv(), tapa = function (x) { return window.SENS ? SENS.tapar(x) : x; };
+    if (tu) C.mejora.apunta(conv, 'user', tapa(tu));
+    if (mia && mia !== '…') C.mejora.apunta(conv, 'assistant', tapa(mia));
+  }
   function recuerdosNube() { return MEM.get('recuerdos_nube', true) !== false; }   // por defecto sí: la memoria es parte de M.I.A. (se puede apagar en Ajustes)
   function orden(solo, texto, web) {
     if (solo) return CONEX.activo(solo) ? [solo] : [];
@@ -569,6 +581,6 @@ var PONY = (function () {
   function olvidarEsperas() { var e = EST(); e.cool = {}; e.motivo = {}; e.sondeo = {}; guardarEst(); }
 
   return { permisoNube: permisoNube, permisoSalud: permisoSalud, esSalud: esSalud, saludSinPermiso: saludSinPermiso, preguntar: preguntar, energia: energia, estado: estado, olvidarEsperas: olvidarEsperas, reflexionar: reflexionar,
-    nombre: nombre, ponerNombre: ponerNombre, contradice: contradice, memoriaMedida: memoriaMedida, _vigila: vigilaRecuerdos, ponerPreferencia: ponerPreferencia, hechos: hechos, _ordenColada: ordenColada, _dichoPorElla: dichoPorElla, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, hoyConv: hoyConv,
+    nombre: nombre, ponerNombre: ponerNombre, contradice: contradice, memoriaMedida: memoriaMedida, _vigila: vigilaRecuerdos, ponerPreferencia: ponerPreferencia, hechos: hechos, _ordenColada: ordenColada, _dichoPorElla: dichoPorElla, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, hoyConv: hoyConv, mejoraTurno: mejoraTurno,
     _t: { persona: persona, hechoMalo: hechoMalo, P2: P2, P3: P3, esPreferencia: esPreferencia, esCorreccion: esCorreccion, analizar429: analizar429, apuntarCorrigiendo: apuntarCorrigiendo, otraPersona: otraPersona, confirmarNombre: confirmarNombre, ordenesMemoria: ordenesMemoria } };
 })();

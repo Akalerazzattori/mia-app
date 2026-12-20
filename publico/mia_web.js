@@ -125,6 +125,34 @@
       texto: TX('Las respuestas avanzadas de hoy se han repartido entre mucha gente antes de que gastaras las tuyas. Mía sigue contigo con sus respuestas básicas, y a la 01:00 vuelven.', 'Les respostes avançades d\'avui s\'han repartit entre molta gent abans que gastessis les teves. La Mia segueix amb tu amb les seves respostes bàsiques, i a la 01:00 tornen.', 'Today\'s advanced answers were shared out among lots of people before you used yours. Mía stays with you with her basic answers, and they come back at 01:00.') + (inv ? '' : TX(' Con Mía Plus no te pasará.', ' Amb Mía Plus no et passarà.', ' With Mía Plus this won\'t happen to you.')),
       botones: inv ? [{ t: TX('Vale', 'D\'acord', 'OK'), pri: 1 }] : [{ t: TX('Vale', 'D\'acord', 'OK'), pri: 1 }, { t: TX('Ver Mía Plus', 'Veure Mía Plus', 'See Mía Plus'), href: 'ajustes.html#plus', sec: 1 }] }); }, 1200);
   });
+  /* «Ayudar a mejorar a Mía»: recordatorio respetuoso a quien no lo tiene encendido. Como mucho 3 veces en total (a los 14, 90 y 180 días
+     de crear la cuenta; quien no vio la casilla al registrarse, la primera a los 2 días). Solo al abrir la app y antes de empezar a hablar,
+     de día, nunca a menores ni sin cuenta. «No volver a preguntar» vale para siempre. Insistir más invalidaría el permiso (RGPD). */
+  var HABLADO = false, MEJ_DIAS = [14, 90, 180];
+  function mejoraAviso() {
+    try {
+      var C = window.CUENTA; if (!C || !C.mejora || C.invitado() || !C.datos() || C.mejora.menor() || HABLADO) return;
+      if (navigator.webdriver && !ls('mia_mejora_prueba')) return;
+      if (MEM.get('permiso_mejora', null) === true) return;
+      var a = MEM.get('mejora_aviso', null), h = new Date().getHours(), ahora = Date.now();
+      if (!a || !a.t) { MEM.set('mejora_aviso', { n: 0, t: ahora, visto: 0 }); return; }
+      if (a.nunca || (a.n || 0) >= 3 || h < 9 || h >= 21) return;
+      var dias = a.n === 0 && !a.visto ? 2 : MEJ_DIAS[a.n || 0], ult = a.ult || 0;
+      if (ahora < a.t + dias * 864e5 || ahora - ult < 14 * 864e5) return;
+      function guarda(x) { var b = MEM.get('mejora_aviso', null) || a; for (var k in x) b[k] = x[k]; MEM.set('mejora_aviso', b); }
+      var t = tarjeta({ id: 'aviso-mejora', titulo: TX('¿Me ayudas a mejorar?', 'M\'ajudes a millorar?', 'Will you help me improve?'),
+        texto: TX('Si quieres, el equipo de Mía Lab puede guardar y revisar tus conversaciones, también las del modo Solo Mini Pony, para enseñarme a hablar mejor. No salen de Mía Lab. Lo puedes apagar y borrar cuando quieras en Ajustes.',
+          'Si vols, l\'equip de Mía Lab pot desar i revisar les teves converses, també les del mode Només Mini Pony, per ensenyar-me a parlar millor. No surten de Mía Lab. Ho pots apagar i esborrar quan vulguis a Ajustos.',
+          'If you like, the Mía Lab team can save and review your conversations, including Mini Pony only mode, to teach me to talk better. They never leave Mía Lab. You can turn it off and delete them any time in Settings.'),
+        botones: [{ t: TX('Sí, quiero ayudar', 'Sí, vull ajudar', 'Yes, I want to help'), pri: 1, clase: 'si', fn: function () { C.mejora.poner(true, true); } },
+          { t: TX('Ahora no', 'Ara no', 'Not now'), sec: 1, clase: 'ahora' },
+          { t: TX('No volver a preguntar', 'No tornar a preguntar', 'Don\'t ask again'), clase: 'nunca', fn: function () { guarda({ nunca: 1 }); } },
+          { t: TX('Más información', 'Més informació', 'More information'), href: 'privacidad.html#mejora' }] });
+      if (t !== null) guarda({ n: (a.n || 0) + 1, ult: ahora });
+    } catch (e) {}
+  }
+  window.MIA_MEJORA_AVISO = mejoraAviso;
+  window.addEventListener('load', function () { setTimeout(mejoraAviso, 9000); });
   window.addEventListener('mia-invitado', function () { if (document.body) bienvenida(); else window.addEventListener('load', bienvenida); });
   var real = window.fetch.bind(window);
   function J(o, st) { return new Response(JSON.stringify(o), { status: st || 200, headers: { 'Content-Type': 'application/json' } }); }
@@ -134,7 +162,7 @@
   var seqE = 0;
   var R = {
     'POST /ask': function (d) { return PONY.preguntar(d.text, d.lang, d.tono, { test: d.test, solo: d.solo }); },
-    'POST /charla': function (d) { var c = PONY.hoyConv(); return Promise.all([PONY.guardarCharla(c, 'user', String(d.tu || '')), PONY.guardarCharla(c, 'assistant', String(d.mia || ''))]).then(function () { return { ok: 1 }; }); },
+    'POST /charla': function (d) { HABLADO = true; var c = PONY.hoyConv(); return Promise.all([PONY.guardarCharla(c, 'user', String(d.tu || '')), PONY.guardarCharla(c, 'assistant', String(d.mia || ''))]).then(function () { return { ok: 1 }; }); },
     // v95: la conversación de un día (hoy si no se dice) y cuál es el día anterior con conversación
     'GET /historial': function (d, u) {
       var m = /[?&]dia=(\d{8})/.exec(u || ''), h = new Date(), hoy = h.getFullYear() + ('0' + (h.getMonth() + 1)).slice(-2) + ('0' + h.getDate()).slice(-2), dia = m ? m[1] : hoy;

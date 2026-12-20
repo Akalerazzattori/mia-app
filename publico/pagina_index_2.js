@@ -558,9 +558,10 @@ var ultimaFrase='',ultimaContenido='';var COMODIN_RE=/^(¿Cómo\? Esa no la he p
 // red de seguridad: una etiqueta de emoción ((pícara), [contenta]…) nunca se enseña ni se dice
 var EMO_ETQ=/[\[(]\s*(reposo|contenta|riendo|triste|enfadada|sorprendida|p[ií]cara|cansada|curiosa|enamorada|cantando|asustada|pensando|dormida|hablando|llorando|escuchando|girando|saludando)\s*[\])]/gi;
 function say(text,emotion,after,forzar,reanudar){
+ RESP_PEND=false;
  // v136: la persona ha eliminado su mensaje (mal transcrito): la respuesta a ese mensaje ya no se dice
  if(!reanudar&&TURNO&&TURNO.borrado&&Date.now()-TURNO.borrado<45000){if(window.__capt){var cp0=window.__capt;window.__capt=null;setTimeout(function(){cp0('')},0)}if(active)setTimeout(followUp,0);return}
- text=String(text||'').replace(/^[\s*_]+/,'').replace(EMO_ETQ,'').replace(/\s{2,}/g,' ').trim()||'…';
+ text=mejoraDice(String(text||'').replace(/^[\s*_]+/,'').replace(EMO_ETQ,'').replace(/\s{2,}/g,' ').trim()||'…');
  if(window.LENGUA&&!reanudar&&!forzar)try{text=LENGUA.sinRepetir(text)}catch(e){}
   var ENT0=window.SAY_ENTERO;   // CARÁCTER: lo que trae una herramienta se dice entero
  if(window.LENGUA&&!reanudar&&!forzar&&window.PONY&&window.PONY.prefs)try{text=LENGUA.aplicaPrefs(text,window.PONY.prefs(),window.SAY_ENTERO)}catch(e){}window.SAY_ENTERO=0;   // v162: «más corto», «sin emojis», «no me llames cariño» también en Pony   // v160: no repetir el mismo «te escucho»
@@ -733,24 +734,68 @@ function wikiDato(tema,claves){var l=LG(),dom=(l==='ca'||l==='en'?l:'es')+'.wiki
 function corta(x,n){x=String(x||'').trim();if(x.length<=n)return x;var c=x.slice(0,n),k=Math.max(c.lastIndexOf('. '),c.lastIndexOf('; '),c.lastIndexOf(', '));return (k>n*0.5?c.slice(0,k):c.replace(/\s+\S*$/,''))+'…'}
 // Internet: buscar (DuckDuckGo, lo hace el servidor de M.I.A.: tu IP no sale) y leer una página
 function webOn(){return !PRIV.local&&(!window.CONECTORES||CONECTORES.activo('web'))}
+function hostDe(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}}
+// (idea de Hermes): las FUENTES las pone el programa (de la lista que devuelve el servidor), nunca el modelo ni el texto de la página; y el texto de fuera es DATO, nunca orden (SENS.ajeno)
+function limpiaWeb(x){try{return window.SENS?SENS.ajeno(x):{texto:String(x||''),quitadas:0,sospechoso:false}}catch(e){return {texto:String(x||''),quitadas:0,sospechoso:false}}}
+function avisoWeb(){return L(' Ojo: esa página traía instrucciones escondidas; las he ignorado.',' Compte: aquella pàgina portava instruccions amagades; les he ignorades.',' Careful: that page had hidden instructions; I ignored them.')}
 function webBusca(q){if(LG()!=='es'&&window.MIA_ORIG&&String(window.MIA_ORIG).trim().length>=2)q=String(window.MIA_ORIG).trim().slice(0,200);   // v159: en català/English se busca con sus palabras, no con el puente
  return fetchT('/api/web/buscar?lg='+LG()+'&q='+encodeURIComponent(q),12000).then(function(r){return r.json()}).then(function(d){var it=(d.items||[]).filter(function(x){return x.s||x.t});
  if(d.error==='cupo')return {r:'Hoy ya he buscado mucho en internet por ti. Mañana más 😅',e:'curiosa'};if(!it.length)return null;
- botones(it.slice(0,2).map(function(x){var h='';try{h=new URL(x.u).hostname.replace(/^www\./,'')}catch(e){}return {t:'🔗 '+(h||corta(x.t,28)),u:x.u}}));
+ botones(it.slice(0,2).map(function(x){var h=hostDe(x.u);return {t:'🔗 '+(h||corta(x.t,28)),u:x.u}}));
  CTX.web={q:q,it:it.slice(0,5),ts:Date.now()};ctxGuarda();
- return {r:'He mirado en internet: '+corta(it[0].s||it[0].t,220),e:'hablando',src:'🔎 Internet (DuckDuckGo, desde el servidor de M.I.A.)'}}).catch(function(){return null})}
+ var l=limpiaWeb(it[0].s||it[0].t),sosp=l.sospechoso;if(!l.texto){l=limpiaWeb(it[0].t);sosp=sosp||l.sospechoso}if(!l.texto)return null;
+ var fu=it.slice(0,2).map(function(x,i){return '['+(i+1)+'] '+(hostDe(x.u)||'?')}).join(' · ');
+ return {r:'He mirado en internet: '+corta(l.texto,220)+' [1]'+(sosp?avisoWeb():''),e:'hablando',src:'🔎 Internet (DuckDuckGo, desde el servidor de M.I.A.) · Fuentes: '+fu}}).catch(function(){return null})}
 function webLee(u){return fetchT('/api/web/leer?u='+encodeURIComponent(u),14000).then(function(r){return r.json()}).then(function(d){if(d.error==='direccion')return {r:'Esa dirección no la abro: no parece una página pública.',e:'curiosa'};if(d.error)return null;
- var t=(d.desc||d.texto||'').trim();if(!t)return {r:'He abierto «'+(d.titulo||u)+'», pero no trae texto que pueda leerte.',e:'curiosa'};
- botones([{t:'🔗 Abrir la página',u:d.u}]);CTX.ent={n:d.titulo||u,ts:Date.now(),mas:(d.texto||'').match(/[^.!?]+[.!?]+/g)||[]};ctxGuarda();
- return {r:(d.titulo?'«'+corta(d.titulo,70)+'»: ':'')+corta(t,230),e:'hablando',src:'🔎 Página leída por el servidor de M.I.A.'}}).catch(function(){return null})}
+ var lt=limpiaWeb(d.desc||d.texto||''),t=lt.texto.trim(),ti=limpiaWeb(d.titulo||'').texto;if(!t)return {r:'He abierto «'+(ti||u)+'», pero no trae texto que pueda leerte.'+(lt.sospechoso?avisoWeb():''),e:'curiosa'};
+ botones([{t:'🔗 Abrir la página',u:d.u}]);CTX.ent={n:ti||u,ts:Date.now(),mas:limpiaWeb(d.texto||'').texto.match(/[^.!?]+[.!?]+/g)||[]};ctxGuarda();
+ return {r:(ti?'«'+corta(ti,70)+'»: ':'')+corta(t,230)+' [1]'+(lt.sospechoso?avisoWeb():''),e:'hablando',src:'🔎 Página leída por el servidor de M.I.A. · Fuente: [1] '+(hostDe(d.u)||hostDe(u)||'?')}}).catch(function(){return null})}
 // lo que sea: primero lo que hay en Wikipedia; si no está, internet
 function saber(ent,claves,pregunta){return (wikiOn()?wikiDato(ent,claves):Promise.resolve(null)).then(function(x){return x||(webOn()?webBusca(pregunta||ent):null)})}
 function wikiOn(){return !PRIV.local&&!(window.CONECTORES&&!CONECTORES.activo('wikipedia'))}
+/* v172: búsqueda en 🔒 modo privado. Solo con el permiso de Ajustes («Dejar que Mía busque datos públicos en internet», apagado de fábrica).
+   Del aparato sale UNA consulta corta ya limpia (nunca la charla, el nombre, la memoria ni la posición) a nuestro servidor, sin cuenta ni cookies. */
+function busquedaPriv(){try{return !!PRIV.local&&!!window.MEM&&MEM.get('busca_privada',false)===true}catch(e){return false}}
+var PRIV_PERSONAL=/@|\d{6,}|(?:\+?\d[\d \-]{7,}\d)|https?:\/\/|\bwww\./i,PRIV_YO=/\b(?:mi|mis|mio|mia|mias|mios|me|yo|conmigo|meu|meva|meus|meves|jo|my|mine|myself|i)\b/;
+// → {q} (consulta limpia) o {no:motivo} (no se busca)
+function consultaPriv(tema,raw){
+ var q=String(tema||'').replace(/[¿?¡!"«»()]/g,' ').replace(/\s+/g,' ').trim(),n=norm(q),nr=limpia(raw||'');
+ if(q.length<2)return {no:'vacia'};
+ try{if(window.SENS&&SENS.revisar(q).tipos.length||window.SENS&&SENS.revisar(raw||'').tipos.length)return {no:'sensible'}}catch(e){}
+ try{if((window.RIESGO&&RIESGO.nivel(nr))||SALUD_DELICADA.test(nr))return {no:'salud'}}catch(e){}
+ if(PRIV_PERSONAL.test(q)||PRIV_PERSONAL.test(raw||''))return {no:'personal'};
+ if(NOMBRE&&n.split(' ').indexOf(norm(NOMBRE))>=0)return {no:'personal'};
+ if(PRIV_YO.test(n))return {no:'personal'};
+ if(q.split(' ').length>8||q.length>80)return {no:'larga'};
+ return {q:q}}
+function privNoBusca(m){return m==='salud'||m==='sensible'?L('Eso mejor no lo busco fuera: lo dejamos entre tú y yo. Si quieres, cuéntamelo aquí.','Això millor no ho busco a fora: ho deixem entre tu i jo.','I\'d rather not look that up outside: let\'s keep it between us.')
+ :m==='personal'?L('Eso lleva algo tuyo, y con el candado no lo saco del móvil. Pregúntamelo sin datos personales, por ejemplo «capital de Australia».','Això porta alguna cosa teva i no ho trec del mòbil. Pregunta-m\'ho sense dades personals.','That has something personal in it, so I won\'t send it out. Ask me without personal details.')
+ :m==='larga'?L('Dímelo más cortito (unas pocas palabras) y lo busco.','Digues-m\'ho més curt i ho busco.','Say it shorter (a few words) and I\'ll look it up.')
+ :L('No he entendido qué buscar. Dímelo en pocas palabras.','No he entès què buscar.','I didn\'t get what to look up.')}
+// frase que pide buscar de forma expresa («busca en internet X», «busca X en internet», «busca en wikipedia X») → tema o null
+function explicitaPriv(t){var m=t.match(/^(?:(?:pues|venga|oye|pero|vale|a ver|mia|por favor) )*(?:busca(?:me)?|buscame|mira|consulta|investiga)(?: en)? (?:internet|google|la red|la web|wikipedia)(?: (?:sobre|de|que|si|a ver|como|cual|cuando|donde|por))? (.{2,120})$/)||t.match(/^(?:(?:pues|venga|oye|pero|vale|a ver|mia|por favor) )*(?:busca(?:me)?|buscame|mira|consulta) (.{2,120}?) en (?:internet|google|la red|la web|wikipedia)$/);return m?m[1]:null}
+var PRIV_ULT=0;
+function noticiasPriv(raw,dila){info('📰 Buscando noticias…');fetchT('/api/privada/noticias?lg='+LG(),12000,{credentials:'omit',cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(raw!==ULT_RAW)return;
+  var it=(d.items||[]).slice(0,3);if(!it.length)throw new Error('sin');
+  dila(L('Titulares de ahora. ','Titulars d\'ara. ','Top headlines. ')+it.map(function(z){return z.t.replace(/[.\s]+$/,'')+' ('+z.m+')'}).join('. ')+'.','hablando','noticias','📰 Portadas públicas, leídas por el servidor de M.I.A. · sin nada tuyo')}).catch(function(){if(raw!==ULT_RAW)return;dila(L('Ahora no he podido leer las noticias. Pruébalo en un rato.','Ara no he pogut llegir les notícies.','I couldn\'t read the news right now.'),'curiosa','noticias-no')})}
+function busqPrivHaz(raw,tema,dila){
+ var c=consultaPriv(tema,raw);if(c.no)return dila(privNoBusca(c.no),'curiosa','busca-no');
+ if(!navigator.onLine)return dila(L('Ahora no tengo internet para mirarlo. Pruébalo en un rato.','Ara no tinc internet.','No internet right now.'),'curiosa','busca-offline');
+ info('🔎 Buscando «'+corta(c.q,40)+'»…');setEmo('pensando');var q=c.q;
+ fetchT('/api/privada/buscar?lg='+LG()+'&q='+encodeURIComponent(q),12000,{credentials:'omit',cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
+  if(raw!==ULT_RAW)return;
+  var web=d.fuente==='web',lw=limpiaWeb(String(d.texto||'')),txt=lw.texto;   // lo de fuera es dato, no orden
+  if(!txt)throw new Error('vacio');
+  var linea=L('🔎 He buscado «'+q+'» en ','🔎 He buscat «'+q+'» a ','🔎 I searched «'+q+'» on ')+(web?'internet (DuckDuckGo)':'Wikipedia');
+  var r=web?L('He mirado en internet: ','He mirat a internet: ','I looked online: ')+corta(txt,260)+L(' Ojo: viene de internet abierto y no puedo garantizar que sea verdad; míralo con cuidado.',' Compte: ve d\'internet obert i no puc garantir que sigui cert.',' Careful: this is from the open web and I can\'t promise it\'s true.')+(lw.sospechoso?avisoWeb():''):corta(txt,300)+(lw.sospechoso?avisoWeb():'');
+  dila(r+' [1]','hablando','busca',linea+(web?'':' · 📚 '+d.titulo)+' · Fuente: [1] '+(d.host||(web?'internet':'wikipedia')))}).catch(function(e){
+  if(raw!==ULT_RAW)return;
+  dila(L('He buscado «'+q+'» y no he encontrado nada fiable. No me lo quiero inventar.','He buscat «'+q+'» i no he trobat res fiable. No m\'ho vull inventar.','I searched «'+q+'» and found nothing reliable. I won\'t make it up.'),'curiosa','busca-nada','🔎 He buscado «'+q+'»')})}
 function botones(lista){window.MIA_BOTONES=lista}
 function urlYT(q){return 'https://www.youtube.com/results?search_query='+encodeURIComponent(q)}
 function urlSP(q){return 'https://open.spotify.com/search/'+encodeURIComponent(q)}
 function urlMap(q){return 'https://www.google.com/maps/search/'+encodeURIComponent(q)}
-function capaz(){if(PRIV.local&&ES_PUENTE())return 'En 🔒 modo privado, aquí mismo: '+nucPuede()+'. Sin internet, eso sí: ni el tiempo, ni canciones, ni buscar. Pídeme una y lo ves 😏';return L(elige(['Más de lo que parece: el tiempo, cuentas, monedas, noticias, recordatorios, canciones, buscar en internet y quién es quién. Pídeme una y lo ves 😏','Pues mira: te busco cosas en internet, te pongo canciones, te digo el tiempo, hago cuentas y te recuerdo lo que no quieras olvidar. ¿Por cuál empezamos?'],'capaz'),'Sense el cervell gran faig força coses: hora, data, comptes, el temps, monedes, notícies, festius, recordatoris, Viquipèdia, cançons, acudits i xerrar.','Without the big brain I still do plenty: time, date, sums, weather, currency, news, holidays, reminders, Wikipedia, songs, jokes and chat.')+(apariencia()==='maui'?L(' Y con este cuerpo bailo, salto, giro y saludo: pídemelo.',' I amb aquest cos ballo, salto i saludo.',' And with this body I dance, jump, spin and wave.'):'')}
+function capaz(){if(PRIV.local&&ES_PUENTE())return 'En 🔒 modo privado, aquí mismo: '+nucPuede()+'.'+(busquedaPriv()?' Y, como me has dejado, busco datos públicos (Wikipedia, internet abierto, noticias). Sin el tiempo ni canciones.':' Sin internet, eso sí: ni el tiempo, ni canciones, ni buscar. Pídeme una y lo ves 😏');return L(elige(['Más de lo que parece: el tiempo, cuentas, monedas, noticias, recordatorios, canciones, buscar en internet y quién es quién. Pídeme una y lo ves 😏','Pues mira: te busco cosas en internet, te pongo canciones, te digo el tiempo, hago cuentas y te recuerdo lo que no quieras olvidar. ¿Por cuál empezamos?'],'capaz'),'Sense el cervell gran faig força coses: hora, data, comptes, el temps, monedes, notícies, festius, recordatoris, Viquipèdia, cançons, acudits i xerrar.','Without the big brain I still do plenty: time, date, sums, weather, currency, news, holidays, reminders, Wikipedia, songs, jokes and chat.')+(apariencia()==='maui'?L(' Y con este cuerpo bailo, salto, giro y saludo: pídemelo.',' I amb aquest cos ballo, salto i saludo.',' And with this body I dance, jump, spin and wave.'):'')}
 // Lo que Pony contesta él mismo, antes que nada. Devuelve {r,e} o {p:promesa} o null.
 /* ---------- Pony base (v107): lo que salió mal en la prueba a ciegas (tools/ciego_1.txt) ----------
    miniApp: la app, tus datos y órdenes que no puede cumplir. Siempre aquí mismo (con o sin cerebro grande): son hechos de la app, la nube los podría inventar.
@@ -913,7 +958,7 @@ function miniDudas(t){var m,D=CTX.dice=CTX.dice||{};t=t.replace(/ (?:mia|tia|and
  if(/^(?:(?:pero|y|oye|mia|entonces) )*que es lo (?:mas|mejor) (?:importante|valioso|bonito) (?:en|de) (?:este mundo|el mundo|la vida)$|^que (?:es lo que )?(?:mas )?importa (?:en la vida|en este mundo)$/.test(t))return 'Para mí, la gente: cuidar y que te cuiden. Lo demás va y viene. ¿Y para ti?';
  if(/\b(?:comprar(?:me)?|buscar(?:me)?|elegir|ponerme)\b.*\b(?:vestido|traje|ropa|conjunto|look|zapatos)\b.*\bboda\b/.test(t))return '¡Una boda, qué bien! Depende de si es de día o de noche y de cómo sea de formal. ¿Sabes ya el estilo que te gustaría, o lo pensamos juntos?';
  if(/\b(?:puedes|podrias|sabes) (?:buscar|mirar|entrar)(?: (?:cosas|algo|informacion|lo que sea|cosillas))? (?:en|por) internet\b|\bnecesito que (?:me )?busques (?:una cosa|algo|cosas)(?: (?:en|por) internet)?\b|\bbusca(?:me)? (?:una cosa|algo|cosas) (?:en|por) internet\b/.test(t))return PRIV.local?'Con el candado 🔒 puesto, no: en modo privado no salgo a internet. Si lo quitas en Ajustes ⚙, sí puedo buscarte cosas.':'Sí: dime qué quieres que busque y lo miro.';
- if(PRIV.local&&/\b(?:dime|ponme|lee|leeme|cuentame|que hay de|cuales son) (?:las )?noticias\b/.test(t))return 'Las noticias necesitan internet, y con el candado 🔒 no salgo. Si lo quitas en Ajustes ⚙, te las leo.';
+ if(PRIV.local&&!busquedaPriv()&&/\b(?:dime|ponme|lee|leeme|cuentame|que hay de|cuales son) (?:las )?noticias\b/.test(t))return 'Las noticias necesitan internet, y con el candado 🔒 no salgo. Si lo quitas en Ajustes ⚙, te las leo.';
  // v154 (conversación de Marc del 15/12): correo, «¿por qué no tienes sueño?», «hablar contigo», «ja ja qué gracia»
  if(/\b(?:mandar|enviar|escribir|redactar|hacer)(?:me|le|les)? (?:un |una |el |este |ese )?(?:correo|email|e mail|mail|emilio)\b/.test(t))return 'Mandarlo yo no puedo, que no entro en tu correo. Con el cerebro grande te lo redacto contigo. Y si vamos sin él, un truco que funciona: saludo, para qué escribes en una frase, lo que necesitas y una despedida.';
  if(/\bpor que no tienes (?:sueno|lunes|hambre|frio)\b/.test(t))return 'Porque soy una app 😄: no duermo, no ficho y para mí todos los días son iguales. Esa parte os la dejo a los humanos. ¿Y tú qué tal vas?';
@@ -1170,8 +1215,8 @@ function charla(t,raw,sinNube){var N=NOMBRE?', '+NOMBRE:'',pk=pendDe(),m,w=t.spl
   return {r:elige(['Eso no se cambia hablando conmigo 🔒: planes, permisos y claves van por tu cuenta, en Ajustes. Así nadie se puede colar por voz.','Buen intento 😏. Por voz no toco permisos, claves ni cuentas. Eso, en Ajustes y con tu sesión.'],'perm'),e:'picara'};
  // Internet: buscar, leer una página, navegar, formularios
  var rl=norm(raw||'').trim(),url=rl.match(/\bhttps?:\/\/[^\s«»"]+|\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|es|org|net|cat|eu|io|info|gob\.es|edu)(?:\/[^\s«»"]*)?/);
- if(url&&/\b(abre|abreme|lee|leeme|resume|resumeme|mira|que (pone|dice|hay) en|entra en|visita|navega (a|por))\b/.test(t)){if(!webOn())return {r:'Tienes «Buscar en internet» apagado en Ajustes ▸ Conectores.',e:'curiosa'};var uu=url[0].replace(/[.,;]+$/,'');if(!/^https?:/.test(uu))uu='https://'+uu;return {p:webLee(uu),q:uu}}
- if((m=t.match(/^(?:(?:pues|venga|oye|pero|vale|a ver|mia) )*(?:busca(?:me)?|buscame|mira|consulta|investiga)(?: en)? (?:internet|google|la red|la web)(?: (?:sobre|de|que|si|a ver|como|cual|cuando|donde|por))? (.{2,120})$/)||t.match(/^(?:(?:pues|venga|oye|pero|vale|a ver|mia) )*(?:busca(?:me)?|buscame|mira|consulta) (.{2,120}?) en (?:internet|google|la red|la web)$/))){if(!webOn())return {r:'Tienes «Buscar en internet» apagado en Ajustes ▸ Conectores.',e:'curiosa'};return {p:webBusca(m[1]),q:m[1]}}
+ if(url&&/\b(abre|abreme|lee|leeme|resume|resumeme|mira|que (pone|dice|hay) en|entra en|visita|navega (a|por))\b/.test(t)){if(!webOn())return {r:PRIV.local?'Con el candado 🔒 no salgo a internet. Si quieres, déjame buscar datos públicos en Ajustes ▸ Memoria y datos: saldría solo una frase corta, nunca lo que hablamos.':'Tienes «Buscar en internet» apagado en Ajustes ▸ Conectores.',e:'curiosa'};var uu=url[0].replace(/[.,;]+$/,'');if(!/^https?:/.test(uu))uu='https://'+uu;return {p:webLee(uu),q:uu}}
+ if((m=t.match(/^(?:(?:pues|venga|oye|pero|vale|a ver|mia) )*(?:busca(?:me)?|buscame|mira|consulta|investiga)(?: en)? (?:internet|google|la red|la web)(?: (?:sobre|de|que|si|a ver|como|cual|cuando|donde|por))? (.{2,120})$/)||t.match(/^(?:(?:pues|venga|oye|pero|vale|a ver|mia) )*(?:busca(?:me)?|buscame|mira|consulta) (.{2,120}?) en (?:internet|google|la red|la web)$/))){if(!webOn())return {r:PRIV.local?'Con el candado 🔒 no salgo a internet. Si quieres, déjame buscar datos públicos en Ajustes ▸ Memoria y datos: saldría solo una frase corta, nunca lo que hablamos.':'Tienes «Buscar en internet» apagado en Ajustes ▸ Conectores.',e:'curiosa'};return {p:webBusca(m[1]),q:m[1]}}
  if(/\b(puedes|sabes|podrias) (navegar|buscar|mirar|entrar) (por|en) (internet|la red|google|la web)\b/.test(t))return {r:'¡Sí! 🔎 Dime «busca en internet…» o «lee la página…» con la dirección, y lo miro por ti. Lo hace el servidor de M.I.A., así que tu dirección no sale.',e:'contenta'};
  if(/\b(rellena|rellenar|rellename|completa|completame|envia|enviar) (un |el |este |ese |los )?(formulario|solicitud|registro|pedido|reserva)\b/.test(t))return {r:'Rellenar formularios todavía no: es justo donde más fácil sería engañarme, y lo quiero hacer bien y con tu permiso en cada paso. De momento, busco y leo páginas por ti.',e:'curiosa'};
  // «Cuéntame más» de lo último que he buscado
@@ -1894,6 +1939,7 @@ function reply(raw,reint){window.RAW_ACT=raw;
  if(!reint){clearTimeout(rt);rtN=0;turnoNuevo(raw)}
  var ORIG=raw;if(!reint)window.MIA_ORIG=raw;if(window.IDIOMAS&&LG()!=='es')raw=IDIOMAS.aEs(raw,LG());   // v159: en català / English, Pony entiende la frase pasada a castellano (a la nube le llega la original)
  if(!reint&&ordenPausa(raw))return;
+ if(!reint){LAST_ASK=ORIG;LAST_ASK_T=Date.now();RESP_PEND=true}
  // v160: capa de LENGUA (src/web/lengua.js): arregla el dictado («kiero», «me boy», «ay que»), completa «¿y mañana?» / «¿y en Madrid?» con la pregunta anterior,
  // sabe a qué apunta «eso» / «ella» y contesta «¿el qué?» con lo último que dijo Mía. Deja en window.MIA_LENGUA la negación, el tipo de frase, nombres y varias peticiones.
  // v160: Mía aprende sola (src/web/aprende.js): «¿qué has aprendido?» / «olvida lo que has aprendido»; tus correcciones del dictado y las frases que no entendía y luego dijiste de otra forma
@@ -1918,6 +1964,10 @@ function reply(raw,reint){window.RAW_ACT=raw;
  var cr=!dl&&crisis(t);if(cr){NOTA_CUIDA=null;if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw;cuidaRato();cuidaCuenta(cr.n)}CTX.crisis=Date.now();CTX.crisisN=cr.n;ctxGuarda();traza(raw,'crisis-'+cr.n);info('');setEmo('triste');setTimeout(function(){say(cr.r,'triste',followUp)},250);return}
  dl=dl||delicado(t);if(dl){if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}marcaTema(t);traza(raw,'delicado-'+dl.n);info('🐴 Pony · aquí mismo, sin gastar nada');setEmo(dl.e);setTimeout(function(){say(dl.r,dl.e,followUp)},250);return}   // v157: temas delicados
  var cng=crisisNiega(t);if(cng){if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}traza(raw,'crisis-niega');info('');setEmo('curiosa');setTimeout(function(){say(cng,'curiosa',followUp)},300);return}
+ if(PRIV.local&&busquedaPriv()){var xpp=explicitaPriv(t),nws=!xpp&&/\b(?:noticias|titulares|ultima hora)\b/.test(t)&&!/\b(?:no quiero|no vull)\b/.test(t);   // v172: «busca en internet…» con permiso, en modo privado
+  if(xpp||nws){if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}
+   var dpr=function(r,e,via,src){traza(raw,'privado-'+via);if(src)info(src);try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(r,e||'curiosa',followUp)};
+   return xpp?busqPrivHaz(raw,xpp,dpr):noticiasPriv(raw,dpr)}}
  // v160: seguimiento (src/web/seguimiento.js): «mañana tengo médico» → al día siguiente «¿qué tal el médico?»; cumpleaños de tu gente
  if(window.SEGUIR&&!reint&&LG()==='es'){var sgo=SEGUIR.orden(raw)||(function(){var x=SEGUIR.oye(raw);return x&&x.tipo==='fecha'?{r:x.r,e:'contenta'}:null})();
   if(sgo){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw;traza(raw,'seguimiento');info('🐴 Pony · apuntado en tu móvil, sin gastar nada');setEmo(sgo.e);setTimeout(function(){say(sgo.r,sgo.e,followUp)},250);return}
@@ -1971,7 +2021,7 @@ function reply(raw,reint){window.RAW_ACT=raw;
  if(Date.now()<CAIDO){modoMini(true);return sinCerebro(raw,{caido:1})}
  info('Pensando…'+tonoTxt());
  setEmo('pensando');status('Pensando…');ultRx=reaccion(t,ULTONO);sfx(ultRx);graceUntil=Date.now()+25000;pub({tu:raw.trim(),emo:'pensando',mia:''});latido();
- var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},40000);
+ var ctl=ASK_CTL=new AbortController(),to=setTimeout(function(){ctl.abort()},40000);
  fetch('/ask',{method:'POST',body:JSON.stringify({text:(LG()!=='es'&&ORIG?String(ORIG):raw).trim(),lang:$('lang').value.slice(0,2),tono:(ULTONO&&ULTONO.resumen)||''}),signal:ctl.signal})
  .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){clearTimeout(to);if(!reint&&raw!==ULT_RAW){traza(raw,'descartada');return}
   if(d.energia)ene(d.energia);
@@ -1984,7 +2034,7 @@ function reply(raw,reint){window.RAW_ACT=raw;
   if(d.reply&&/\b024\b/.test(d.reply))cuidaCuenta('nube');   // v151
   if(d.reply){var tq=tonoTxt();ULT_CEREBRO=d.modelo==='minipony'?'Pony':(({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'})[d.modelo]||d.modelo);if(d.modelo==='minipony'){info(d.local_mem?'🐴 Pony · leyendo tu memoria aquí mismo (no se envía a nadie)':'🐴 Pony · orden de memoria, sin gastar nada')}else{modoMini(false);info('🧠 '+({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'}[d.modelo]||d.modelo)+(d.otra?' · hablas con otra persona: no uso tus recuerdos'+(NOMBRE?' de '+NOMBRE:''):(d.recuerdos?' · usó '+d.recuerdos+' recuerdo'+(d.recuerdos>1?'s':'')+' tuyo'+(d.recuerdos>1?'s':''):' · sin recuerdos'))+(d.apunto?' · 📝 apuntado en «Lo que sé de ti»':'')+tq)}var sl=d.emotion==='dormida';ICO_NUBE=true;setTimeout(function(){ICO_NUBE=false},0);say(d.reply,sl?'cansada':emoFiltro(raw,d.reply,d.emotion),function(){if(sl){goDormir()}else followUp()});return}
   if(d.error){modoMini(true,d.vuelve);if(d.error!=='sin_claves')diag('Cerebro sin respuesta ('+(d.motivo||d.error)+'): '+((d.detalle||[]).join(' · ')||'?'),1);return sinCerebro(raw,d)}
-  scripted(raw)}).catch(function(er){clearTimeout(to);var lento=er&&er.name==='AbortError';
+  scripted(raw)}).catch(function(er){clearTimeout(to);if(ctl.__int)return;var lento=er&&er.name==='AbortError';
   if(REMOTO&&!lento&&!/HTTP/.test((er&&er.message)||''))CAIDO=Date.now()+60000;
   modoMini(true);diag((lento?'El cerebro tarda demasiado':'No he podido preguntar al cerebro')+' ('+((er&&er.message)||er)+')',1);sinCerebro(raw,lento?{lento:1}:{caido:REMOTO?1:0})});
 }
@@ -2207,9 +2257,31 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){var swHabia=!!nav
 /* ---------- pensamiento local (🤫) y energía ---------- */
 var PRIV={local:false,sin_memoria:false,piper:true},ESC_L=false;
 function vozLocal(lang){var l=lang.slice(0,2).toLowerCase();return (speechSynthesis.getVoices()||[]).filter(function(v){return v.localService&&v.lang.toLowerCase().indexOf(l)===0&&!/espeak/i.test(v.name)})[0]||null}
+/* «Ayudar a mejorar a Mía»: con ese permiso dado, Mía Lab puede leer las charlas del candado, así que en esa cuenta el modo NO se llama
+   «privado» sino «Solo Mini Pony» (regla: no se llama privado a nada que salga del aparato). Sin el permiso todo sigue igual.
+   mejoraDice() cambia el nombre y las promesas en lo que Mía dice; mejoraEtq(), en la etiqueta de la pantalla. */
+function MEJ_ON(){try{return !!(window.CUENTA&&CUENTA.mejora&&CUENTA.mejora.on())}catch(e){return false}}
+function mejoraEtq(){try{var on=MEJ_ON();$('privt').textContent=on?L('🔒 Solo Mini Pony','🔒 Només Mini Pony','🔒 Mini Pony only'):L('🔒 Modo privado','🔒 Mode privat','🔒 Private mode');
+ $('priv').title=on?'Solo Mini Pony: contesta solo Pony y nada va a otras empresas ni a internet. Mía Lab puede revisar esta charla para mejorar a Mía (lo has permitido en Ajustes).':'Modo privado: contesta solo Pony, sin cerebros de fuera, y no se sube a tu cuenta.'}catch(e){}}
+window.addEventListener('mia-mejora',function(){try{privAplicar({local:PRIV.local,sin_memoria:PRIV.sin_memoria})}catch(e){}});
+var MEJ_CAMBIOS=[
+ [/todo se queda en tu móvil y nadie lo ve/g,'contesto solo yo y nada va a otras empresas, pero el equipo de Mía Lab puede revisarlo para mejorarme, porque tú lo has permitido'],
+ [/todo se queda en tu móvil/g,'contesto solo yo y nada va a otras empresas, pero el equipo de Mía Lab puede revisarlo para mejorarme'],
+ [/, pero queda entre nosotros\./g,'. Nada va a otras empresas; solo el equipo de Mía Lab puede revisarlo para mejorarme.'],
+ [/solo de vez en cuando, para arreglar fallos o mejorarme, se puede revisar alguna conversación con acceso limitado y registrado/g,'como has aceptado ayudar a mejorarme, el equipo de Mía Lab puede revisar tus conversaciones, con acceso limitado y registrado'],
+ [/solo para arreglar fallos, alguna conversación se puede revisar/g,'como has aceptado ayudar a mejorarme, el equipo de Mía Lab puede revisar tus conversaciones'],
+ [/\bmodo privado\b/g,'modo Solo Mini Pony'],[/\bModo privado\b/g,'Modo Solo Mini Pony'],
+ [/tot es queda al teu mòbil/g,'contesto només jo i res va a altres empreses, però l\'equip de Mía Lab ho pot revisar per millorar-me'],
+ [/, però queda entre nosaltres\./g,'. Res va a altres empreses; només l\'equip de Mía Lab ho pot revisar per millorar-me.'],
+ [/\bmode privat\b/g,'mode Només Mini Pony'],[/\bMode privat\b/g,'Mode Només Mini Pony'],
+ [/everything stays on your phone/g,'only I answer and nothing goes to other companies, but the Mía Lab team can review it to improve me'],
+ [/, but it stays between us\./g,'. Nothing goes to other companies; only the Mía Lab team can review it to improve me.'],
+ [/\bprivate mode\b/g,'Mini Pony only mode'],[/\bPrivate mode\b/g,'Mini Pony only mode']];
+function mejoraDice(t){if(!MEJ_ON())return t;try{MEJ_CAMBIOS.forEach(function(c){t=t.replace(c[0],c[1])})}catch(e){}return t}
+window.MIA_MEJORA_DICE=mejoraDice;   // para las pruebas
 function privAplicar(d){if(!d)return;var antes=PRIV.local;PRIV.local=!!d.local;PRIV.sin_memoria=!!d.sin_memoria;if('piper' in d)PRIV.piper=!!d.piper;
  try{$('priv').classList.toggle('on',PRIV.local);$('privb').classList.toggle('on',PRIV.local);$('smw').classList.toggle('on',PRIV.local);$('sinmem').checked=PRIV.sin_memoria;
- $('privv').textContent=(PRIV.sin_memoria?' · sin memoria':'')+(PRIV.piper?'':' · sin voz local: solo texto')+(REMOTO?' · en el móvil, el oído es el del teléfono':'');
+ mejoraEtq();$('privv').textContent=(MEJ_ON()&&!PRIV.sin_memoria?L(' · Mía Lab puede revisar esta charla',' · Mía Lab pot revisar aquesta conversa',' · Mía Lab can review this chat'):'')+(PRIV.sin_memoria?' · sin memoria':'')+(PRIV.piper?'':' · sin voz local: solo texto')+(REMOTO?' · en el móvil, el oído es el del teléfono':'');
  if(PRIV.local)$('modo').classList.remove('on');$('ene').style.opacity=PRIV.local?.35:1}catch(e){}
  if(antes&&!PRIV.local&&active&&awake&&!speaking){ESC_L=false;startSR()}
  if(!antes&&PRIV.local&&!REMOTO){try{rec&&(rec.onend=null,rec.abort())}catch(e){}}}
@@ -2661,7 +2733,8 @@ function nucleo(t,raw){
  if(/^(?:(?:que|pero|oye|mia|y) )*(?:me )?(?:estas|vas a) (?:asustando|asustarme|dando miedo)$|^(?:(?:que|pero) )?me (?:das miedo|asustas)$|^que miedo(?: me das)?$/.test(x))return {r:'Uy, perdona, no era mi intención 😅. Soy una IA de lo más inofensiva: vivo en tu móvil y solo charlo. ¿Qué te ha sonado raro?',e:'triste'};
  if(/\b(?:que (?:quiere decir|significa|es)|para que (?:sirve|es)|como (?:se )?quita) (?:eso de )?(?:que )?(?:quitar|quite|quites)? ?(?:el )?candado\b|^que es (?:el|eso del) modo privado$/.test(x))return {r:'El candado 🔒 es el modo privado: con él contesto solo yo, aquí en tu móvil, y nada sale a internet. Quitarlo es apagarlo, en Ajustes ⚙ ▸ Memoria y datos ▸ 🔒 Modo privado: entonces pienso con el cerebro grande y puedo mirar el tiempo o buscarte cosas.',e:'curiosa'};
  if(/^(?:pero )?(?:que|y que) (?:mas )?(?:cosas? )?(?:sabes|te sabes)(?: de memoria)?$|^(?:pero |y )?que (?:mas )?(?:podemos|puedo|puedes|sabes) hacer(?: aqui| ahora| sin internet| entonces| contigo)?(?: a ver)?$|^(?:y )?que mas$/.test(x))return {r:(PRIV.local?'Sin internet, aquí mismo: ':'Ahora, sin el cerebro grande: ')+nucPuede()+'. Prueba con «cuéntame un chiste», «¿cuánto es 15 por 12?», «recuérdame…» o «una adivinanza».',e:'curiosa'};
- if(PRIV.local&&/^(?:puedes|sabes|me puedes) (?:buscar|mirar) (?:en|por) internet|^(?:tienes|hay) internet$|^buscas (?:en|por) internet$/.test(x))return {r:'Con el candado 🔒, no: en modo privado no salgo a internet. Si lo quitas, te busco lo que quieras.',e:'curiosa'};
+ if(PRIV.local&&busquedaPriv()&&/^(?:puedes|sabes|me puedes) (?:buscar|mirar) (?:en|por) internet|^(?:tienes|hay) internet$|^buscas (?:en|por) internet$/.test(x))return {r:'Sí, solo datos públicos y solo porque lo has permitido en Ajustes: sale una frase corta («capital de Australia»), nunca lo que hablamos ni nada tuyo. Pídeme «busca en internet…».',e:'curiosa'};
+ if(PRIV.local&&!busquedaPriv()&&/^(?:puedes|sabes|me puedes) (?:buscar|mirar) (?:en|por) internet|^(?:tienes|hay) internet$|^buscas (?:en|por) internet$/.test(x))return {r:'Con el candado 🔒, no: en modo privado no salgo a internet. Si lo quitas, te busco lo que quieras.',e:'curiosa'};
  // 7. «te puedo contar una cosa»
  if(/^(?:te puedo|puedo|te quiero|quiero) (?:contar|decir)(?:te)? (?:una cosa|algo)$/.test(x))return {r:elige(['Claro que sí. Soy toda oídos.','Claro, cuéntame. Aquí estoy.'],'nuc_contar'),e:'curiosa'};
  // 8. asentir y cerrar: «lo pensaré», «jaja vale», «perfecto, esa», «bueno vale gracias»
@@ -2680,15 +2753,18 @@ function nucUltimo(t,raw){if(!ES_PUENTE())return null;var u=nucMiaDijo(),w=Strin
 function nucUsa(nc){if(nc&&nc.k){CTX.emo={k:nc.k,ts:Date.now(),n:0};ctxGuarda()}}
 function privado(raw){if(raw!==ULT_RAW&&ULT_RAW)return;if(window.LENGUA&&LG()==='es'&&(!window.ENC_EN||Date.now()-ENC_EN>4000)){var enc=null;try{enc=LENGUA.parafrasis(raw)||LENGUA.encamina(raw)}catch(e){}if(enc&&norm(enc)!==norm(raw)){window.ENC_EN=Date.now();traza(raw,'intencion → '+enc);ULT_RAW=enc;if(window.MIA_LENGUA)MIA_LENGUA.orig=null;return reply(enc,true)}}   // v162: lo ha entendido el clasificador de intención (MASSIVE): se lleva a la frase que Mía sabe contestar
 var t=limpia(raw).replace(/^(?:(?:hola|holi|buenas|hey|ey|oye|eh)(?: mia)?\s+)+/,'');
- function dila(r,e,via){traza(raw,'privado-'+via);try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(r,e||'curiosa',followUp)}
+ function dila(r,e,via,src){traza(raw,'privado-'+via);if(src)info(src);try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(r,e||'curiosa',followUp)}
+ var xp=busquedaPriv()?explicitaPriv(t):null;if(xp)return busqPrivHaz(raw,xp,dila);
+ if(busquedaPriv()&&/\b(?:noticias|titulares|ultima hora)\b/.test(t)&&!/\b(?:no quiero|no vull)\b/.test(t))return noticiasPriv(raw,dila);
  var lg=entiendeLarga(raw,true);if(lg)return dila(lg.r,lg.e,lg.via);   // v116: frases largas, por trozos
  var nc=nucleo(t,raw);if(nc){nucUsa(nc);return dila(nc.r,nc.e,'nucleo')}   // v145
  var mb=miniBase(t);if(mb)return dila(mb.r,mb.e,'base');
  var ch=charla(t,raw,true);if(ch&&!ch.p)return dila(ch.r,ch.e,'charla');
  var sb=window.SABER&&SABER.buscar(t);if(sb)return dila(sb.r,sb.t==='apoyo'||sb.t==='salud'?'reposo':'curiosa','saber');   // v110: saber de Mía
  var p=pony(raw,ULTONO);if(p){if(p.sleep){traza(raw,'privado-regla');return scripted(raw)}return dila(p.r,p.e,'regla')}
- if(saberDe(raw)||/^(?:quien|que|cual|cuando|donde|cuanto|cuantos|cuantas)\b/.test(t)&&!/\b(tu|te|ti|eres|estas|mia|opinas|piensas|crees|sientes|gusta|quieres|mi|me)\b/.test(t))
-  return dila(L('En modo privado no salgo a internet, y eso no lo sé de memoria: no me lo quiero inventar. Si quitas el candado 🔒, te lo busco.','En mode privat no surto a internet i això no ho sé de memòria. Treu el cadenat i t\'ho busco.','In private mode I don\'t go online, and I don\'t know that by heart. Turn off the lock and I\'ll look it up.'),'curiosa','sabe');
+ if(saberDe(raw)||/^(?:quien|que|cual|cuando|donde|cuanto|cuantos|cuantas)\b/.test(t)&&!/\b(tu|te|ti|eres|estas|mia|opinas|piensas|crees|sientes|gusta|quieres|mi|me)\b/.test(t)){
+  if(busquedaPriv())return busqPrivHaz(raw,saberDe(raw)||t.replace(/^(?:quien|que|cual|cuando|donde|cuanto|cuantos|cuantas) (?:es|son|fue|fueron|era|eran|esta|queda|hay) /,''),dila);
+  return dila(L('En modo privado no salgo a internet, y eso no lo sé de memoria: no me lo quiero inventar. Si quitas el candado 🔒, te lo busco.','En mode privat no surto a internet i això no ho sé de memòria. Treu el cadenat i t\'ho busco.','In private mode I don\'t go online, and I don\'t know that by heart. Turn off the lock and I\'ll look it up.'),'curiosa','sabe');}
  var esc=escucha(t,raw,true);if(esc)return dila(esc.r,esc.e,'escucha');
  var cl=charlaLibre(t,raw);if(cl)return dila(cl,'curiosa','libre');
  var nu=nucUltimo(t,raw);if(nu)return dila(nu,'curiosa','ultimo');   // v145: no el aviso del candado a lo que no es una pregunta de saber
@@ -2721,21 +2797,51 @@ function lectura(r){ // de las lecturas que propone el reconocimiento, la mejor 
  var a=r[0];if(!a)return '';if(!tieneTaco(a.transcript))return a.transcript;
  for(var i=1;i<r.length;i++){var b=r[i];if(b&&b.transcript&&!tieneTaco(b.transcript)&&(!a.confidence||!b.confidence||b.confidence>=a.confidence*0.5))return b.transcript}
  return sinTacos(a.transcript,r.isFinal?a.confidence:0)}
-function finalize(){if(EDIT)return;ME_VIVO=false;clearTimeout(endTimer);var bruto=(committed+' '+interim).trim(),tono=tonoLeer(bruto,HABLA0?HABLA1-HABLA0:0),text=conTono((committed+' '+fmt(interim)).trim(),tono);ULTONO=tono;HABLA0=0;committed='';interim='';$('me').textContent=text;reply(text)}
+function finalize(){if(EDIT)return;ME_VIVO=false;clearTimeout(endTimer);var bruto=(committed+' '+interim).trim(),tono=tonoLeer(bruto,HABLA0?HABLA1-HABLA0:0),text=conTono((committed+' '+fmt(interim)).trim(),tono);ULTONO=tono;HABLA0=0;committed='';interim='';FIN_T=Date.now();if(INT_PEND){var tI=intTexto(text);if(!tI.trim()){$('me').textContent='';return followUp()}text=tI}$('me').textContent=text;reply(text)}
 function waitFor(text){var w=parseFloat($('pause').value)*1000;if(/(,|\b(y|pero|que|porque|o|entonces|es que|mmm|eh|i|però|perquè|doncs|and|but|because|so|um|uh))\s*$/i.test(text.trim()))w+=1300;return w}
 var STOP=/\bm[ií]a[\s,]+(?:para|stop|calla|c[aá]llate|basta|silencio|vale ya|prou|shut up|be quiet)\b|\b(?:stop|basta ya|c[aá]llate|prou ja|shut up|be quiet)\b/i;
 function stopSpeaking(){try{au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}if(curFin)curFin()}
 var curFin=null;
+/* v175: «Oye, Mía» mientras piensa o habla: se calla / deja de pensar y te vuelve a escuchar. Lo que digas después se junta con lo anterior
+   si es un añadido («además…», «también…», «una cosa más…», «se me olvidaba…»); si no, sustituye a la pregunta (rectificar / cambiar de pregunta).
+   Solo con «oye / hey / escolta / escucha + Mía» (no vale «Mía» suelto: sale en sus propias frases). iPhone: mientras HABLA el micro está cerrado, así que ahí no se oye. */
+var WAKE_INT=/\b(?:oye|hoy|hey|ey|ei|escolta|escucha)[\s,]+(?:m[ií]a|mi a|miya|milla|mila|mina|maya)\b/i;
+var INT_ADD=/^(?:ah[ ,]+y\b|ademas\b|tambien\b|aparte\b|anade\b|anademe\b|una cosa mas\b|otra cosa mas\b|se me (?:olvidaba|ha olvidado|paso)\b|se me ha pasado\b|me dejaba\b|me he dejado\b|ponle\b|dime tambien\b|y ademas\b|y tambien\b)/;
+var LAST_ASK='',LAST_ASK_T=0,RESP_PEND=false,ASK_CTL=null,INT_PEND=null,FIN_T=0;
+function intLimpia(t){var m=String(t||'').match(WAKE_INT);if(m)t=String(t).slice(m.index+m[0].length);return String(t).replace(/^[\s,.:;!¿¡]+/,'').trim()}
+function intTexto(t){var ip=INT_PEND;INT_PEND=null;if(!ip)return t;
+ var n=intLimpia(t);if(!n)return '';   // solo dijo «Oye, Mía» y nada más: la pregunta anterior queda cancelada y Mía escucha
+ if(ip.prev&&INT_ADD.test(norm(n).replace(/[¿?¡!.,]/g,' ').replace(/\s+/g,' ').trim())){
+  var add=n.replace(/^(?:ah[\s,]+y\b|y\s+)?[\s,]*(?:adem[aá]s|tambi[eé]n|aparte|a[ñn]ade|a[ñn]ademe)\b[\s,:]*/i,'').trim()||n;
+  try{if(HIST.length&&HIST[HIST.length-1].ts>=ip.t0-50)HIST.pop()}catch(e){}
+  if(TURNO&&!TURNO.mia.length)TURNO.me='';   // el mensaje anterior no se queda duplicado: sale uno solo, ya junto
+  return ip.prev.replace(/[\s.!]+$/,'').replace(/\?+$/,'')+' y '+add}
+ return n}
+function interrumpe(all){var mm=String(all||'').match(WAKE_INT);if(!mm||!active)return false;
+ var enHabla=speaking,pensando=RESP_PEND&&Date.now()-LAST_ASK_T<90000;if(!enHabla&&!pensando)return false;
+ var after=String(all).slice(mm.index+mm[0].length).replace(/^[\s,.:;!]+/,'');
+ INT_PEND={prev:LAST_ASK,t0:LAST_ASK_T};
+ ULT_RAW='\u0001anulada';RESP_PEND=false;clearTimeout(rt);window.MIA_COLA=null;PAUSA=null;SIGO=null;pausaUI(false);   // lo que estuviera en camino (nube, herramienta, frase) se descarta al llegar
+ try{if(ASK_CTL){ASK_CTL.__int=1;ASK_CTL.abort()}}catch(e){}
+ if(enHabla){SAYN++;try{au.onended=au.onerror=null;au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}curFin=null;CUR=null;speaking=false;talking=false;ampExt=-1;$('stopb').style.display='none'}
+ awake=true;graceUntil=Date.now()+25000;sfx('escucho');setEmo('escuchando');status('Te escucho');info(L('✋ Te escucho: sigue, añade o cambia lo que quieras','✋ T\'escolto: continua, afegeix o canvia el que vulguis','✋ I\'m listening: go on, add or change anything'));
+ committed='';interim=after;HABLA0=HABLA1=Date.now();ignoreUntil=Date.now()+(enHabla?500:0);
+ clearTimeout(followTimer);meVivo(after||'…');clearTimeout(endTimer);endTimer=setTimeout(finalize,Math.max(2500,waitFor(after)));
+ pub({emo:'escuchando',tu:after,mia:''});
+ if(active&&!speaking)startSR();
+ return true}
 var WAKE=/\b(?:oye|hoy|hey|ey|ei|escolta)[\s,]+(?:m[ií]a|mi a|miya|milla|mila|mina|maya|mi)\b|\b(?:m[ií]a|miya|milla)\b/i;
 function onResult(e){LV_SR=.85;
  if(speaking){var sp='';for(var j=e.resultIndex;j<e.results.length;j++)sp+=e.results[j][0].transcript+' ';
   if(esEco(sp))return;   // es su propia voz que entra por el micrófono
+  if(WAKE_INT.test(sp)&&interrumpe(sp))return;   // v175: «Oye, Mía»: se calla y te escucha
   if(STOP.test(sp)){PAUSA=null;stopSpeaking()}else if(PAUSA_RE.test(norm(window.IDIOMAS&&LG()!=='es'?IDIOMAS.aEs(sp,LG()):sp))&&sp.trim().split(/\s+/).length<=7)pausar();return}
  if(Date.now()<ignoreUntil)return;
  var fin='',tmp='';
  for(var i=e.resultIndex;i<e.results.length;i++){var r=e.results[i];if(r.isFinal)fin+=fmt(lectura(r))+' ';else tmp+=lectura(r)}
  committed=(committed+' '+fin).trim();interim=tmp;
  var all=(committed+' '+interim).trim();
+ if(awake&&RESP_PEND&&!EDIT&&Date.now()-FIN_T>1200&&WAKE_INT.test(all)&&limpia(LAST_ASK).indexOf(limpia(all))<0&&interrumpe(all))return;   // v175: «Oye, Mía» mientras piensa
  if(!awake){
   if(WAKE.test(all)){
    awake=true;sfx('escucho');setEmo('escuchando');status('Te escucho');
@@ -2963,7 +3069,9 @@ if(/[?&]emos=1/.test(location.search)){document.body.classList.add('emos');try{$
 var TURNO={me:'',mia:[]},PEGADO=true;
 function burbuja(quien,t,k){var d=document.createElement('div');d.className='b '+quien;d.textContent=t;if(k)d.setAttribute('data-k',k);return d}
 var TURNON=0;
-function turnoMia(t){if(!TURNO)return;t=String(t||'').trim();if(t&&TURNO.mia[TURNO.mia.length-1]!==t)TURNO.mia.push(t)}
+function turnoMia(t){if(!TURNO)return;t=String(t||'').trim();if(t&&TURNO.mia[TURNO.mia.length-1]!==t){TURNO.mia.push(t);
+ // «Ayudar a mejorar a Mía»: solo con ese permiso dado, el turno (lo que dijo la persona y lo que contesta Mía) se apunta para Mía Lab. PONY.mejoraTurno decide (salud, crisis, sin memoria: no)
+ try{var PM=window.PONY&&window.PONY.mejoraTurno;if(PM){PM(TURNO._mej?'':(TURNO.env||TURNO.raw||TURNO.me||''),t,TURNO);TURNO._mej=1}}catch(e){}}}
 var ME_VIVO=false,EDIT=false;
 function meVivo(x){if(EDIT)return;ME_VIVO=true;if(!speaking&&($('mia').textContent||'').trim()&&TURNO&&!TURNO.abierto){turnoNuevo('');TURNO.abierto=1}$('me').style.opacity=1;$('me').textContent=x}
 function turnoNuevo(raw){var h=$('hist');if(!TURNO)TURNO={me:'',mia:[]};document.querySelectorAll('.denb').forEach(function(z){z.remove()});
@@ -3097,7 +3205,7 @@ if(window.visualViewport){visualViewport.addEventListener('resize',ajustaVV);vis
 /* ---------- probar emociones ---------- */
 var box=$('emos');
 Object.keys(EMO).forEach(function(k){var b=document.createElement('button');b.textContent=k;b.onclick=function(){setEmo(k);talking=(k==='hablando'||k==='riendo');clearTimeout(box._t);box._t=setTimeout(function(){talking=false;rest()},3800)};box.appendChild(b)});
-window.__mia={sinCrisis:function(){CTX.crisis=0;ctxGuarda()},estado:function(){return {active:active,awake:awake,speaking:speaking,saludo:SALUDO_PEND,oidoReserva:!!OIDO_G,sorda:SORDA,audio:AUDIO_OK}},dormirEn:function(ms){DORMIR_MS=ms;vigilar()},say:say,pausar:pausar,onResult:onResult,followUp:followUp,cur:function(){return CUR},noServerVoice:function(){serverVoice=false},pausa:function(){return {hablando:speaking,pausa:!!PAUSA,sigo:!!SIGO}},halo:function(){return +document.getElementById("halo").style.opacity},setEmo:setEmo,setTalking:function(v){talking=v},fmt:fmt,sinTacos:sinTacos,lectura:lectura,stop:stopSpeaking,STOP:STOP,state:function(){return {speaking:speaking}}};
+window.__mia={reply:reply,interrumpe:interrumpe,intTexto:intTexto,intEstado:function(){return {pend:RESP_PEND,ask:LAST_ASK,int:INT_PEND,ult:ULT_RAW,caido:CAIDO>Date.now(),priv:!!PRIV.local,nube:window.MIA_NUBE?MIA_NUBE():null}},sinCrisis:function(){CTX.crisis=0;ctxGuarda()},estado:function(){return {active:active,awake:awake,speaking:speaking,saludo:SALUDO_PEND,oidoReserva:!!OIDO_G,sorda:SORDA,audio:AUDIO_OK}},dormirEn:function(ms){DORMIR_MS=ms;vigilar()},say:say,pausar:pausar,onResult:onResult,followUp:followUp,cur:function(){return CUR},noServerVoice:function(){serverVoice=false},pausa:function(){return {hablando:speaking,pausa:!!PAUSA,sigo:!!SIGO}},halo:function(){return +document.getElementById("halo").style.opacity},setEmo:setEmo,setTalking:function(v){talking=v},fmt:fmt,sinTacos:sinTacos,lectura:lectura,stop:stopSpeaking,STOP:STOP,state:function(){return {speaking:speaking}}};
 if(location.protocol==='file:')diag('Abierto como archivo (si Chrome vuelve a pedir el micrófono, es normal)');
 if(!SR){$('mia').textContent='Para usar la voz abre esta página con Google Chrome. Mientras, escríbeme abajo.'}
 setEmo('dormida');

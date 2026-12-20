@@ -4,10 +4,13 @@
   var $ = function (i) { return document.getElementById(i); }, crear = false;
   function modo(c) {
     crear = c; $('tEntrar').classList.toggle('on', !c); $('tCrear').classList.toggle('on', c);
-    ['filaNombre', 'filaRep', 'filaAcepto'].forEach(function (i) { $(i).classList.toggle('oculto', !c); });
+    ['filaNombre', 'filaRep', 'filaAcepto', 'filaMejora'].forEach(function (i) { $(i).classList.toggle('oculto', !c); });
     $('boton').textContent = c ? 'Crear cuenta' : 'Entrar'; $('pass').autocomplete = c ? 'new-password' : 'current-password'; $('msg').textContent = '';
     $('olvido').classList.toggle('oculto', c);
   }
+  // «Ayudar a mejorar a Mía»: casilla opcional y sin marcar. Con Google se sale de la página y se vuelve: se recuerda solo durante este registro
+  function mejoraMarcada() { try { return sessionStorage.getItem('mia_mejora_reg') === '1'; } catch (e) { return false; } }
+  $('mejora').onchange = function () { try { sessionStorage.setItem('mia_mejora_reg', this.checked ? '1' : '0'); } catch (e) {} };
   function irA() { return CUENTA.sincronizar().then(function () { location.replace('./'); }); }
   // Google: entrar o crear la cuenta en un paso
   ACCESO.botonGoogle($('gbtn'), 'entrar').then(function (si) { $('conGoogle').classList.toggle('oculto', !si); });
@@ -48,7 +51,7 @@
   else if (V) {
     // v130: pantalla propia de «Entrando…» (antes salía el mismo panel con una frase y parecía que había que volver a pulsar)
     $('principal').classList.add('oculto'); $('entrando').classList.remove('oculto');
-    CUENTA.google(V.cred, { acepto: true }).then(irA).catch(function (e) {
+    CUENTA.google(V.cred, { acepto: true, mejora: mejoraMarcada() || undefined }).then(function (x) { try { sessionStorage.removeItem('mia_mejora_reg'); } catch (e) {} return irA(x); }).catch(function (e) {
       $('entrando').classList.add('oculto');
       if (e.datos && e.datos.unir) { $('msg').textContent = ''; return unir(V.cred, e.message); }
       $('principal').classList.remove('oculto');
@@ -70,7 +73,7 @@
       if (!$('acepto').checked) { m.textContent = 'Para crear la cuenta tienes que tener 14 años o más y aceptar los Términos y la Política de privacidad.'; return; }
     }
     $('boton').disabled = true; $('boton').textContent = crear ? 'Creando tu cuenta…' : 'Entrando…';
-    function intentar(robot) { return crear ? CUENTA.registrar(email, pass, $('nombre').value.trim(), true, robot) : CUENTA.entrar(email, pass, robot); }
+    function intentar(robot) { return crear ? CUENTA.registrar(email, pass, $('nombre').value.trim(), true, robot, $('mejora').checked) : CUENTA.entrar(email, pass, robot); }
     // «no soy un robot»: al crear cuenta siempre; al entrar, solo si el servidor lo pide (tras varios fallos)
     (crear ? ACCESO.robot($('robot')).then(intentar) : intentar()).catch(function (e) {
       if (e.http !== 428) throw e;

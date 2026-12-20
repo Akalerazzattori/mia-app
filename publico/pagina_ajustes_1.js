@@ -86,9 +86,32 @@ mirarRocio();
 /* ---------- v95: modo privado (antes era el botón 🔒 de la pantalla de Mía) ---------- */
 // v170: UN solo interruptor (antes había dos que eran el mismo al revés: «Modo privado» y «Dejar que Mía pregunte a la nube»).
 // Encendido = solo Pony en este aparato. Apagarlo aquí, leyendo lo que sale a la nube, es dar el permiso de nube (queda con la cuenta).
-function pintarPrivado() { var p = MEM.get('privado', { local: false, sin_memoria: false }) || {}, pn = MEM.get('permiso_nube', null); $('privado').checked = !!p.local || pn === false; $('sinMem').checked = !!p.sin_memoria; $('sinMemW').hidden = !$('privado').checked;
+function pintarPrivado() { var p = MEM.get('privado', { local: false, sin_memoria: false }) || {}, pn = MEM.get('permiso_nube', null); $('privado').checked = !!p.local || pn === false; $('sinMem').checked = !!p.sin_memoria; $('sinMemW').hidden = !$('privado').checked; pintarBuscaPriv();
   $('privNota').textContent = !$('privado').checked && pn !== true ? 'Aún no has dicho si Mía puede usar la nube: te lo preguntará la primera vez que la necesite.' : ''; }
+function pintarBuscaPriv() { var on = $('privado').checked; $('buscaPrivW').hidden = !on; if (!on) $('buscaPrivAviso').hidden = true; if ($('buscaPrivAviso').hidden) $('buscaPriv').checked = MEM.get('busca_privada', false) === true; }
+// v172: apagado de fábrica; al encender se explica y solo vale con «Sí, activar»
+$('buscaPriv').onchange = function () { if (this.checked) { $('buscaPrivAviso').hidden = false; } else { MEM.set('busca_privada', false); $('buscaPrivAviso').hidden = true; } };
+$('buscaPrivSi').onclick = function () { MEM.set('busca_privada', true); $('buscaPrivAviso').hidden = true; pintarBuscaPriv(); };
+$('buscaPrivNo').onclick = function () { $('buscaPrivAviso').hidden = true; $('buscaPriv').checked = false; };
 function ponerPrivado() { var on = $('privado').checked; MEM.set('privado', { local: on, sin_memoria: !!(on && $('sinMem').checked) }); if (!on) MEM.set('permiso_nube', true); pintarPrivado(); }
+// «Ayudar a mejorar a Mía»: un interruptor (apagado de fábrica). Con él encendido, el candado se llama «Solo Mini Pony» (no «privado»: Mía Lab puede leerlo)
+function pintarMejora() {
+  var inv = CUENTA.invitado(), menor = CUENTA.mejora.menor(), on = !inv && !menor && MEM.get('permiso_mejora', null) === true;
+  $('permMejora').checked = on; $('permMejora').disabled = inv || menor; $('mejoraMas').hidden = !on;
+  $('permEntrenar').checked = MEM.get('permiso_entrenar', true) !== false;
+  $('mejoraNo').hidden = !(inv || menor); $('mejoraNo').textContent = menor ? 'Esta ayuda es solo para mayores de 18 años.' : inv ? 'Para ayudar a mejorar a Mía hace falta una cuenta.' : '';
+  $('privTit').textContent = on ? '🔒 Solo Mini Pony (el candado).' : '🔒 Modo privado (el candado).';
+  $('privMej').textContent = on ? 'Mía Lab puede revisar estas charlas para mejorar a Mía (lo permites en «Ayudar a mejorar a Mía»). No van a otras empresas ni a internet.' : '';
+  if (on) CUENTA.mejora.mio().then(function (d) { $('mejoraInfo').textContent = 'Mía Lab guarda ahora ' + (d.n || 0) + ' mensajes tuyos para mejorar a Mía (se borran solos a los 12 meses).'; }, function () { $('mejoraInfo').textContent = ''; });
+}
+$('permMejora').onchange = function () {
+  var on = this.checked;
+  if (!on && confirm('Mía Lab deja de guardar tus conversaciones desde ahora.\n\n¿Quieres borrar también lo que ya guarda?')) CUENTA.mejora.borrar().catch(function () {});
+  CUENTA.mejora.poner(on, on ? true : undefined); pintarMejora();
+};
+$('permEntrenar').onchange = function () { MEM.set('permiso_entrenar', this.checked); };
+$('mejoraBorrar').onclick = function () { if (!confirm('¿Borrar lo que Mía Lab guarda de ti para mejorar a Mía? No se puede deshacer.')) return; var b = this; b.disabled = true; CUENTA.mejora.borrar().then(function () { b.disabled = false; pintarMejora(); }, function (e) { b.disabled = false; alert('No se ha podido: ' + e.message); }); };
+window.addEventListener('mia-mejora', function () { try { pintarMejora(); } catch (e) {} });
 $('privado').onchange = ponerPrivado; $('sinMem').onchange = ponerPrivado;
 MEM.listo.then(pintarPrivado);
 
@@ -338,6 +361,7 @@ function pintarMenu() {
 function pintarPlus() {
   var c = CUENTA.cerebro(), inv = CUENTA.invitado(), ya = MEM.get('plus_aviso', null);
   $('plusHoy').textContent = c && c.tope ? 'te quedan ' + Math.max(0, c.tope - c.usadas) + ' de ' + c.tope + ' respuestas avanzadas.' : 'no consta.';
+  if (c && c.mes !== undefined && c.mes !== null) $('plusHoy').textContent += ' Este mes llevas el ' + c.mes + ' % de tu cupo de Plus' + (c.mes >= 100 ? ': contesta Pony hasta el día 1.' : '.');   // Plus L1
   $('plusAvisar').textContent = inv ? 'Crea tu cuenta primero' : ya ? '✓ Te avisaremos' : 'Avisarme cuando salga';
   $('plusAvisar').disabled = !inv && !!ya;
 }
@@ -348,6 +372,7 @@ $('plusAvisar').onclick = function () {
 function pintarTodo() { pintarMenu(); pintarPlus(); pintarCuenta(); pintarCuentaGoogle(); pintarConectores(); pintarCerebros(); pintarEstado(); pintarTu(); pintarMem(); }
 var VG = ACCESO.vuelta();
 MEM.listo.then(CUENTA.exigir).then(function () {
+  try { pintarMejora(); } catch (e) {}
   setTimeout(function () { vueltaGoogle(VG); }, 0);
   var q = new URLSearchParams(location.search), code = q.get('code');
   if (code) {   // vuelta de OpenRouter
