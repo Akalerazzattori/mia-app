@@ -70,7 +70,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
  <h2><img class="ii" src="iconos/cuenta.webp" alt="" draggable="false">Tu cuenta</h2>
  <div class="peq">M.I.A. es la misma en todos tus aparatos: lo que ves aquí se guarda en tu cuenta.</div>
  <div id="cuentaInfo" class="res"></div>
- <div class="fila"><button id="sincro">Sincronizar ahora</button><button id="salir">Cerrar sesión en este aparato</button><a class="bt" id="entrarInv" href="entrar.html#crear" hidden>Crear cuenta o entrar</a></div>
+ <div class="fila"><button id="sincro">Sincronizar ahora</button><button id="salir">Cerrar sesión en este aparato</button><button id="salirTodas">Cerrar sesión en todos</button><a class="bt" id="entrarInv" href="entrar.html#crear" hidden>Crear cuenta o entrar</a></div>
  <div class="peq av" id="avisoPrestada" hidden>En este aparato entraste con Google y tu cuenta tiene contraseña: tus claves de cerebros guardadas no se pueden abrir aquí. Para traerlas, cierra sesión y entra con tu contraseña.</div>
  <details id="detClave" hidden><summary>Ponerle contraseña a mi cuenta</summary>
   <div class="peq">Tu cuenta entra con Google. Si le pones contraseña, podrás entrar también con tu correo y tus claves de cerebros irán cifradas con ella (nadie más las podrá abrir). Se cerrará la sesión en tus otros aparatos.</div>
@@ -181,7 +181,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
  </details>
  <details><summary><img class="ii" src="iconos/borrar.webp" alt="" draggable="false">Borrar toda mi memoria</summary>
   <div class="peq">Se borran tus conversaciones, lo que sé de ti y tus preferencias, en tu cuenta y en todos tus aparatos. Tus cerebros conectados se quedan.</div>
-  <div class="fila"><button class="rojo" id="borrar">Borrar toda mi memoria</button></div>
+  <div class="fila"><input type="password" id="passMem" autocomplete="current-password" placeholder="Tu contraseña (para confirmar)" style="flex:1" hidden><button class="rojo" id="borrar">Borrar toda mi memoria</button></div>
  </details>
 </div>
 
@@ -198,14 +198,14 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
  <div class="peq">Solo se manda lo que eliges al denunciar: esa respuesta, tu pregunta de justo antes, el motivo y tu nota. Nada más de tu memoria. Lo revisa la persona responsable de M.I.A. para corregir a Mía, y se borra a los 180 días.</div>
  <p><b>Cómo cuida Mía.</b> Qué hace si lo estás pasando mal, qué no hace nunca y para qué no sirve: <a href="cuida.html">léelo aquí</a>.</p>
  <p><b>Si estás pasando un mal momento</b>, llama al <a href="tel:024">024</a> (atención a la conducta suicida, gratis y a cualquier hora) o al <a href="tel:112">112</a> si es una emergencia.</p>
- <p><b>Contacto.</b> Para cualquier otra cosa (un fallo, una duda, tus datos): <a href="mailto:akale.razzattori@gmail.com?subject=M.I.A.">akale.razzattori@gmail.com</a>.</p>
+ <p><b>Contacto.</b> Para cualquier otra cosa (un fallo, una duda, tus datos): <a href="mailto:hola@mia-lab.app?subject=M.I.A.">hola@mia-lab.app</a>.</p>
 </div>
 
 <div class="sec pag" id="s-creador" data-pag="creador">
  <h2><img class="ii" src="iconos/creador.webp" alt="" draggable="false">Creador</h2>
  <div id="crCerrado">
-  <div class="peq">Herramientas que actúan solo en <b>este aparato</b>. Escribe la clave del Creador (la del Panel del Creador).</div>
-  <div class="fila"><input type="password" id="crClave" autocomplete="current-password" placeholder="Clave del Creador" style="flex:1"><button class="pri" id="crEntrar">Entrar</button></div>
+  <div class="peq">Herramientas que actúan solo en <b>este aparato</b>. Para abrirlas, entra antes al Panel del Creador (<b>/admin</b>) con tu Google y tu clave, en este mismo aparato; después vuelve aquí y pulsa «Entrar».</div>
+  <div class="fila"><button class="pri" id="crEntrar">Entrar</button></div>
   <div class="res" id="crRes"></div>
  </div>
  <div id="crAbierto" hidden>
@@ -222,7 +222,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
   <div class="fila" style="margin-top:18px"><button id="crSalir">Salir del modo Creador en este aparato</button></div>
  </div>
 </div>
-<footer class="peq" id="pie"><span id="ver"></span><br>Mía es una IA; su voz es sintética.<br><a href="privacidad.html">Privacidad</a> · <a href="terminos.html">Términos</a> · <a href="cuida.html">Cómo cuida Mía</a> · <a href="cookies.html">Cookies</a> · <a href="creditos.html">Créditos</a> · <a href="mailto:akale.razzattori@gmail.com?subject=M.I.A.">Contacto</a></footer>
+<footer class="peq" id="pie"><span id="ver"></span><br>Mía es una IA; su voz es sintética.<br><a href="privacidad.html">Privacidad</a> · <a href="terminos.html">Términos</a> · <a href="cuida.html">Cómo cuida Mía</a> · <a href="cookies.html">Cookies</a> · <a href="creditos.html">Créditos</a> · <a href="mailto:hola@mia-lab.app?subject=M.I.A.">Contacto</a></footer>
 </main>
 <script src="idiomas_ui.js"></script>
 <script src="memoria.js"></script>

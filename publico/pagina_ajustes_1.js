@@ -131,19 +131,12 @@ function pintarCreador() {
 var toques = [];
 $('ver').addEventListener('click', function () { var t = Date.now(); toques = toques.filter(function (x) { return t - x < 3000; }); toques.push(t); if (toques.length >= 5) { toques = []; ir('creador'); } });
 $('crEntrar').onclick = function () {
-  var k = $('crClave').value; if (!k) return; $('crRes').textContent = 'Comprobando…';
-  function abrir() { ls('mia_creador', '1'); $('crClave').value = ''; $('crRes').textContent = ''; pintarCreador(); }
-  // si el Panel pide la segunda llave (Google del Creador), aquí no se puede: vale haber entrado ya al Panel en este aparato
+  // auditoría 19/12 (M2): la clave maestra ya no se escribe en la app pública; vale haber entrado antes al Panel en este aparato
+  $('crRes').textContent = 'Comprobando…';
   fetch('/api/admin/resumen', { credentials: 'same-origin' }).then(function (r0) {
-    if (r0.ok) return abrir();
-    // auditoría 19/12 (A3): por mia-lab.app el panel no existe (la clave pasaría por Render): no se manda
-    if (r0.status === 404) { $('crClave').value = ''; $('crRes').textContent = 'Aquí no se escribe la clave. Abre /admin (te lleva a la dirección segura del Panel) y entra allí.'; return; }
-    return fetch('/api/admin/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave: k }) }).then(function (r) {
-      if (r.ok) return abrir();
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        $('crRes').textContent = /Google/.test(d.error || '') ? 'Primero entra en el Panel del Creador (/admin) con tu Google y tu clave, en este mismo aparato; después vuelve aquí.' : (d.error || 'Clave incorrecta.'); });
-    });
-  }).catch(function () { $('crRes').textContent = 'Sin conexión: no se puede comprobar la clave.'; });
+    if (r0.ok) { ls('mia_creador', '1'); $('crRes').textContent = ''; return pintarCreador(); }
+    $('crRes').textContent = r0.status === 404 ? 'Aquí no hay Panel. Abre /admin (te lleva a la dirección segura) y entra allí con tu Google y tu clave.' : 'Primero entra en el Panel del Creador (/admin) con tu Google y tu clave, en este mismo aparato; después vuelve aquí.';
+  }).catch(function () { $('crRes').textContent = 'Sin conexión: no se puede comprobar.'; });
 };
 $('crSalir').onclick = function () { ls('mia_creador', null); pintarCreador(); ir(''); };
 $('crPausa').oninput = function () { $('crPausaV').textContent = this.value + ' s'; ls('mia_pausa', this.value); };
@@ -264,8 +257,9 @@ $('zip').onchange = function () {
 $('borrar').onclick = function () {
   if (!confirm('¿Borrar TODA tu memoria de M.I.A. (conversaciones, lo que sabe de ti y preferencias) en tu cuenta y en todos tus aparatos? Tus conexiones a cerebros se quedan. No se puede deshacer.')) return;
   if (!confirm('¿Seguro? Si quieres, antes descarga tus datos.')) return;
+  if (!CUENTA.invitado() && !$('passMem').hidden && !$('passMem').value) { alert('Escribe tu contraseña para confirmar el borrado.'); return; }
   var cx = CONEX.exportar();
-  (CUENTA.invitado() ? Promise.resolve() : CUENTA.borrarMemoria()).then(function () { return MEM.borrarTodo(); }).then(function () { CONEX.importar(cx, true); location.reload(); }, function (e) { alert('No se ha podido: ' + e.message); });
+  (CUENTA.invitado() ? Promise.resolve() : CUENTA.borrarMemoria($('passMem').value)).then(function () { return MEM.borrarTodo(); }).then(function () { CONEX.importar(cx, true); location.reload(); }, function (e) { alert('No se ha podido: ' + e.message); });
 };
 
 /* ---------- copia ---------- */
@@ -315,11 +309,13 @@ function pintarCuenta() {
     '\nÚltima sincronización: ' + (u.t ? new Date(u.t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : 'todavía no') + (u.error ? ' · ⚠ ' + u.error : ' ✓');
 }
 $('sincro').onclick = function () { this.textContent = 'Sincronizando…'; var b = this; CUENTA.sincronizar().then(function () { b.textContent = 'Sincronizar ahora'; pintarTodo(); }); };
+$('salirTodas').onclick = function () { if (confirm('¿Cerrar la sesión en TODOS tus aparatos (también en este)? Tu memoria se queda en tu cuenta.')) CUENTA.salirTodas(); };
 $('salir').onclick = function () { if (confirm('¿Cerrar sesión? Tu memoria se queda en tu cuenta y se borra de este aparato.')) CUENTA.salir(); };
 function pintarCuentaGoogle() {
   var d = CUENTA.datos(); if (!d) return;
   $('avisoPrestada').hidden = !CUENTA.clavesPrestadas();
   var soloG = d.tieneClave === false;
+  $('passMem').hidden = soloG;
   $('detClave').hidden = !soloG; $('filaPassBorrar').hidden = soloG; $('gBorrar').hidden = !soloG;
   $('borrarComo').textContent = soloG ? 'Confirma con Google para borrarla.' : 'Escribe tu contraseña para confirmarlo.';
   if (!soloG) return;

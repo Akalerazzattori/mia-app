@@ -738,18 +738,23 @@ function hostDe(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){
 // (idea de Hermes): las FUENTES las pone el programa (de la lista que devuelve el servidor), nunca el modelo ni el texto de la página; y el texto de fuera es DATO, nunca orden (SENS.ajeno)
 function limpiaWeb(x){try{return window.SENS?SENS.ajeno(x):{texto:String(x||''),quitadas:0,sospechoso:false}}catch(e){return {texto:String(x||''),quitadas:0,sospechoso:false}}}
 function avisoWeb(){return L(' Ojo: esa página traía instrucciones escondidas; las he ignorado.',' Compte: aquella pàgina portava instruccions amagades; les he ignorades.',' Careful: that page had hidden instructions; I ignored them.')}
+// auditoría 19/12 (M5): lo que dice una web no se lee como si fuera de Mía: se dice de dónde sale y se saltan las frases que piden claves, pagos o «entra en…»
+function webDom(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}}
+function webSegura(t){var fr=String(t||'').match(/[^.!?]+[.!?]*/g)||[String(t||'')];
+ var ok=fr.filter(function(f){return !/(contrase(ñ|n)a|\bclave\b|\bpin\b|tarjeta|\biban\b|cvv|\bdni\b|verifica tu|confirma tu|tu cuenta (ha|est[aá]|va)|haz clic|pulsa aqu[ií]|entra (en|aqu[ií]|ahora)|inicia sesi[oó]n|introduce tus|transferencia|bizum|paga ahora|pago)/i.test(f)}).join('').trim();
+ return ok}
 function webBusca(q){if(LG()!=='es'&&window.MIA_ORIG&&String(window.MIA_ORIG).trim().length>=2)q=String(window.MIA_ORIG).trim().slice(0,200);   // v159: en català/English se busca con sus palabras, no con el puente
  return fetchT('/api/web/buscar?lg='+LG()+'&q='+encodeURIComponent(q),12000).then(function(r){return r.json()}).then(function(d){var it=(d.items||[]).filter(function(x){return x.s||x.t});
  if(d.error==='cupo')return {r:'Hoy ya he buscado mucho en internet por ti. Mañana más 😅',e:'curiosa'};if(!it.length)return null;
  botones(it.slice(0,2).map(function(x){var h=hostDe(x.u);return {t:'🔗 '+(h||corta(x.t,28)),u:x.u}}));
  CTX.web={q:q,it:it.slice(0,5),ts:Date.now()};ctxGuarda();
- var l=limpiaWeb(it[0].s||it[0].t),sosp=l.sospechoso;if(!l.texto){l=limpiaWeb(it[0].t);sosp=sosp||l.sospechoso}if(!l.texto)return null;
+ var l=limpiaWeb(it[0].s||it[0].t),sosp=l.sospechoso;if(!l.texto){l=limpiaWeb(it[0].t);sosp=sosp||l.sospechoso}l.texto=webSegura(l.texto);if(!l.texto)return null;var dm=webDom(it[0].u);
  var fu=it.slice(0,2).map(function(x,i){return '['+(i+1)+'] '+(hostDe(x.u)||'?')}).join(' · ');
- return {r:'He mirado en internet: '+corta(l.texto,220)+' [1]'+(sosp?avisoWeb():''),e:'hablando',src:'🔎 Internet (DuckDuckGo, desde el servidor de M.I.A.) · Fuentes: '+fu}}).catch(function(){return null})}
+ return {r:'He mirado en internet'+(dm?' (según '+dm+')':'')+': '+corta(l.texto,220)+' [1]'+(sosp?avisoWeb():''),e:'hablando',src:'🔎 Internet (DuckDuckGo, desde el servidor de M.I.A.) · Fuentes: '+fu}}).catch(function(){return null})}
 function webLee(u){return fetchT('/api/web/leer?u='+encodeURIComponent(u),14000).then(function(r){return r.json()}).then(function(d){if(d.error==='direccion')return {r:'Esa dirección no la abro: no parece una página pública.',e:'curiosa'};if(d.error)return null;
- var lt=limpiaWeb(d.desc||d.texto||''),t=lt.texto.trim(),ti=limpiaWeb(d.titulo||'').texto;if(!t)return {r:'He abierto «'+(ti||u)+'», pero no trae texto que pueda leerte.'+(lt.sospechoso?avisoWeb():''),e:'curiosa'};
- botones([{t:'🔗 Abrir la página',u:d.u}]);CTX.ent={n:ti||u,ts:Date.now(),mas:limpiaWeb(d.texto||'').texto.match(/[^.!?]+[.!?]+/g)||[]};ctxGuarda();
- return {r:(ti?'«'+corta(ti,70)+'»: ':'')+corta(t,230)+' [1]'+(lt.sospechoso?avisoWeb():''),e:'hablando',src:'🔎 Página leída por el servidor de M.I.A. · Fuente: [1] '+(hostDe(d.u)||hostDe(u)||'?')}}).catch(function(){return null})}
+ var lt=limpiaWeb(d.desc||d.texto||''),t=lt.texto.trim(),ti=limpiaWeb(d.titulo||'').texto;if(!t)return {r:'He abierto «'+(ti||u)+'», pero no trae texto que pueda leerte.'+(lt.sospechoso?avisoWeb():''),e:'curiosa'};t=webSegura(t);if(!t)return {r:'He abierto «'+(ti||u)+'», pero lo que trae no te lo leo (pide datos o pagos). Si quieres, ábrela tú con el botón.',e:'curiosa'};
+ botones([{t:'🔗 Abrir '+(webDom(d.u||u)||'la página'),u:d.u}]);CTX.ent={n:ti||u,ts:Date.now(),mas:limpiaWeb(d.texto||'').texto.match(/[^.!?]+[.!?]+/g)||[]};ctxGuarda();
+ return {r:'Según '+(webDom(d.u||u)||'esa página')+(ti?', «'+corta(ti,70)+'»':'')+': '+corta(t,230)+' [1]'+(lt.sospechoso?avisoWeb():''),e:'hablando',src:'🔎 Página leída por el servidor de M.I.A. · Fuente: [1] '+(hostDe(d.u)||hostDe(u)||'?')}}).catch(function(){return null})}
 // lo que sea: primero lo que hay en Wikipedia; si no está, internet
 function saber(ent,claves,pregunta){return (wikiOn()?wikiDato(ent,claves):Promise.resolve(null)).then(function(x){return x||(webOn()?webBusca(pregunta||ent):null)})}
 function wikiOn(){return !PRIV.local&&!(window.CONECTORES&&!CONECTORES.activo('wikipedia'))}
@@ -1964,6 +1969,9 @@ function reply(raw,reint){window.RAW_ACT=raw;
  var cr=!dl&&crisis(t);if(cr){NOTA_CUIDA=null;if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw;cuidaRato();cuidaCuenta(cr.n)}CTX.crisis=Date.now();CTX.crisisN=cr.n;ctxGuarda();traza(raw,'crisis-'+cr.n);info('');setEmo('triste');setTimeout(function(){say(cr.r,'triste',followUp)},250);return}
  dl=dl||delicado(t);if(dl){if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}marcaTema(t);traza(raw,'delicado-'+dl.n);info('🐴 Pony · aquí mismo, sin gastar nada');setEmo(dl.e);setTimeout(function(){say(dl.r,dl.e,followUp)},250);return}   // v157: temas delicados
  var cng=crisisNiega(t);if(cng){if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}traza(raw,'crisis-niega');info('');setEmo('curiosa');setTimeout(function(){say(cng,'curiosa',followUp)},300);return}
+ // v176 (sin publicar): acciones en el móvil (src/web/acciones.js): «pon X en YouTube», «llama al 612…», «llévame a…», «mándale un whatsapp…». Siempre pregunta «¿Lo hago?» y espera un sí; antes que la nube
+ if(window.ACCIONES&&!reint){var acn=null;try{acn=ACCIONES.turno(raw,LG())}catch(eac){acn=null}
+  if(acn){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw;traza(raw,'accion'+(acn.accion?'-'+acn.accion:''));info(acn.src||'🐴 Pony · mi móvil, sin gastar nada');setEmo(acn.e||'curiosa');setTimeout(function(){say(acn.r,acn.e||'curiosa',followUp)},250);return}}
  if(PRIV.local&&busquedaPriv()){var xpp=explicitaPriv(t),nws=!xpp&&/\b(?:noticias|titulares|ultima hora)\b/.test(t)&&!/\b(?:no quiero|no vull)\b/.test(t);   // v172: «busca en internet…» con permiso, en modo privado
   if(xpp||nws){if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}
    var dpr=function(r,e,via,src){traza(raw,'privado-'+via);if(src)info(src);try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(r,e||'curiosa',followUp)};
@@ -2022,9 +2030,14 @@ function reply(raw,reint){window.RAW_ACT=raw;
  info('Pensando…'+tonoTxt());
  setEmo('pensando');status('Pensando…');ultRx=reaccion(t,ULTONO);sfx(ultRx);graceUntil=Date.now()+25000;pub({tu:raw.trim(),emo:'pensando',mia:''});latido();
  var ctl=ASK_CTL=new AbortController(),to=setTimeout(function(){ctl.abort()},40000);
+ // hablar mientras el cerebro escribe: la primera frase suena en cuanto está lista; el resto, cuando llega la respuesta entera
+ var TEMP=null,miTurno=SAYN;
+ window.MIA_PRIMERA=function(o){if(TEMP||SAYN!==miTurno)return;TEMP={fin:false,rest:null,emo:o.emo,dich:o.texto,tail:null};var T=TEMP;
+  info('🧠 Hablando mientras pienso…');say(o.texto,o.emo==='dormida'?'cansada':o.emo,function(){T.fin=true;if(Date.now()-PARADA_T<500){T.parado=1;T.rest='';T.tail=function(){goRest()};}if(T.rest!==null)restoTemp(T)})};
+ function restoTemp(T){var t=T.tail||followUp;if(T.rest)say(T.rest,T.emo,t);else t()}
  fetch('/ask',{method:'POST',body:JSON.stringify({text:(LG()!=='es'&&ORIG?String(ORIG):raw).trim(),lang:$('lang').value.slice(0,2),tono:(ULTONO&&ULTONO.resumen)||''}),signal:ctl.signal})
  .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){clearTimeout(to);if(!reint&&raw!==ULT_RAW){traza(raw,'descartada');return}
-  if(d.energia)ene(d.energia);
+  if(d.energia)ene(d.energia);window.MIA_PRIMERA=null;
   if(d.local&&(d.permiso||d.salud)){/* v150: sin permiso para la nube, o algo de salud sin su permiso: contesta Pony aquí mismo */
    info(d.salud?'🔒 Lo de tu salud se queda en tu móvil · Ajustes ▸ Memoria y datos':'🐴 Pony, aquí mismo · la nube espera tu permiso'+tonoTxt());
    if(d.permiso==='pedir'&&window.MIA_PERMISOS)setTimeout(function(){MIA_PERMISOS()},1500);
@@ -2032,9 +2045,13 @@ function reply(raw,reint){window.RAW_ACT=raw;
   if(d.local){privAplicar(d.privado||PRIV);info('🔒 Modo privado · Pony, aquí mismo'+(PRIV.sin_memoria?' · sin memoria':'')+tonoTxt());return privado(raw)}
   if(d.reply&&d.modelo!=='minipony'&&d.energia&&d.energia.pct!==null&&d.energia.pct<=15&&d.energia.pct>0&&avisoEne()){d.reply+=' Por cierto, me queda poca energía por hoy: pronto pasaré a modo Pony.'}
   if(d.reply&&/\b024\b/.test(d.reply))cuidaCuenta('nube');   // v151
-  if(d.reply){var tq=tonoTxt();ULT_CEREBRO=d.modelo==='minipony'?'Pony':(({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'})[d.modelo]||d.modelo);if(d.modelo==='minipony'){info(d.local_mem?'🐴 Pony · leyendo tu memoria aquí mismo (no se envía a nadie)':'🐴 Pony · orden de memoria, sin gastar nada')}else{modoMini(false);info('🧠 '+({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'}[d.modelo]||d.modelo)+(d.otra?' · hablas con otra persona: no uso tus recuerdos'+(NOMBRE?' de '+NOMBRE:''):(d.recuerdos?' · usó '+d.recuerdos+' recuerdo'+(d.recuerdos>1?'s':'')+' tuyo'+(d.recuerdos>1?'s':''):' · sin recuerdos'))+(d.apunto?' · 📝 apuntado en «Lo que sé de ti»':'')+tq)}var sl=d.emotion==='dormida';ICO_NUBE=true;setTimeout(function(){ICO_NUBE=false},0);say(d.reply,sl?'cansada':emoFiltro(raw,d.reply,d.emotion),function(){if(sl){goDormir()}else followUp()});return}
+  if(d.reply){var tq=tonoTxt();ULT_CEREBRO=d.modelo==='minipony'?'Pony':(({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'})[d.modelo]||d.modelo);if(d.modelo==='minipony'){info(d.local_mem?'🐴 Pony · leyendo tu memoria aquí mismo (no se envía a nadie)':'🐴 Pony · orden de memoria, sin gastar nada')}else{modoMini(false);info('🧠 '+({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'}[d.modelo]||d.modelo)+(d.otra?' · hablas con otra persona: no uso tus recuerdos'+(NOMBRE?' de '+NOMBRE:''):(d.recuerdos?' · usó '+d.recuerdos+' recuerdo'+(d.recuerdos>1?'s':'')+' tuyo'+(d.recuerdos>1?'s':''):' · sin recuerdos'))+(d.apunto?' · 📝 apuntado en «Lo que sé de ti»':'')+tq)}var axm=window.ACCIONES?ACCIONES.deModelo(d.reply,raw,LG()):null;if(axm){d.reply=(axm.texto+(axm.pregunta?' '+axm.pregunta:'')).trim()||d.reply}   // v176: la marca [[accion:…]] del cerebro nunca se lee en voz alta; si la persona lo pidió, se le pregunta «¿lo hago?»
+  var sl=d.emotion==='dormida',tl=function(){if(sl){goDormir()}else followUp()};ICO_NUBE=true;setTimeout(function(){ICO_NUBE=false},0);
+    if(TEMP){var T=TEMP,dr=String(d.reply).trim(),pre=T.dich;if(!T.parado)T.tail=tl;T.rest=T.parado?'':dr.indexOf(pre)===0?dr.slice(pre.length).trim():dr;if(T.fin)restoTemp(T);return}
+    say(d.reply,sl?'cansada':emoFiltro(raw,d.reply,d.emotion),tl);return}
+   if(TEMP&&d.error){var T0=TEMP;T0.rest='';if(T0.fin)followUp();return}
   if(d.error){modoMini(true,d.vuelve);if(d.error!=='sin_claves')diag('Cerebro sin respuesta ('+(d.motivo||d.error)+'): '+((d.detalle||[]).join(' · ')||'?'),1);return sinCerebro(raw,d)}
-  scripted(raw)}).catch(function(er){clearTimeout(to);if(ctl.__int)return;var lento=er&&er.name==='AbortError';
+  scripted(raw)}).catch(function(er){clearTimeout(to);if(ctl.__int)return;window.MIA_PRIMERA=null;if(TEMP){TEMP.rest='';if(TEMP.fin)followUp();return}var lento=er&&er.name==='AbortError';
   if(REMOTO&&!lento&&!/HTTP/.test((er&&er.message)||''))CAIDO=Date.now()+60000;
   modoMini(true);diag((lento?'El cerebro tarda demasiado':'No he podido preguntar al cerebro')+' ('+((er&&er.message)||er)+')',1);sinCerebro(raw,lento?{lento:1}:{caido:REMOTO?1:0})});
 }
@@ -2798,9 +2815,10 @@ function lectura(r){ // de las lecturas que propone el reconocimiento, la mejor 
  for(var i=1;i<r.length;i++){var b=r[i];if(b&&b.transcript&&!tieneTaco(b.transcript)&&(!a.confidence||!b.confidence||b.confidence>=a.confidence*0.5))return b.transcript}
  return sinTacos(a.transcript,r.isFinal?a.confidence:0)}
 function finalize(){if(EDIT)return;ME_VIVO=false;clearTimeout(endTimer);var bruto=(committed+' '+interim).trim(),tono=tonoLeer(bruto,HABLA0?HABLA1-HABLA0:0),text=conTono((committed+' '+fmt(interim)).trim(),tono);ULTONO=tono;HABLA0=0;committed='';interim='';FIN_T=Date.now();if(INT_PEND){var tI=intTexto(text);if(!tI.trim()){$('me').textContent='';return followUp()}text=tI}$('me').textContent=text;reply(text)}
-function waitFor(text){var w=parseFloat($('pause').value)*1000;if(/(,|\b(y|pero|que|porque|o|entonces|es que|mmm|eh|i|però|perquè|doncs|and|but|because|so|um|uh))\s*$/i.test(text.trim()))w+=1300;return w}
+function waitFor(text,yaFinal){var w=parseFloat($('pause').value)*1000;if(yaFinal)w=Math.max(900,w*0.5);if(/(,|\b(y|pero|que|porque|o|entonces|es que|mmm|eh|i|però|perquè|doncs|and|but|because|so|um|uh))\s*$/i.test(text.trim()))w+=1300;return w}
 var STOP=/\bm[ií]a[\s,]+(?:para|stop|calla|c[aá]llate|basta|silencio|vale ya|prou|shut up|be quiet)\b|\b(?:stop|basta ya|c[aá]llate|prou ja|shut up|be quiet)\b/i;
-function stopSpeaking(){try{au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}if(curFin)curFin()}
+var PARADA_T=0;
+function stopSpeaking(){PARADA_T=Date.now();try{au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}if(curFin)curFin()}
 var curFin=null;
 /* v175: «Oye, Mía» mientras piensa o habla: se calla / deja de pensar y te vuelve a escuchar. Lo que digas después se junta con lo anterior
    si es un añadido («además…», «también…», «una cosa más…», «se me olvidaba…»); si no, sustituye a la pregunta (rectificar / cambiar de pregunta).
@@ -2858,7 +2876,7 @@ function onResult(e){LV_SR=.85;
  meVivo((committed+' '+fmt(interim)).trim()||'…');
  if(Date.now()-pubVivo>350){pubVivo=Date.now();pub({tu:(committed+' '+interim).trim(),emo:'escuchando',mia:''})}
  clearTimeout(followTimer);clearTimeout(endTimer);
- if(all&&!holding)endTimer=setTimeout(finalize,waitFor(all));
+ if(all&&!holding)endTimer=setTimeout(finalize,waitFor(all,!interim.trim()));   // si el reconocedor ya dio la frase por cerrada, no hace falta esperar el doble
 }
 /* ---------- reconocimiento de voz ---------- */
 function startSR(){

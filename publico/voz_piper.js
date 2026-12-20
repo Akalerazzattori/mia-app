@@ -152,6 +152,8 @@
       cur += p; at += p.length;
       if (cur.trim().length >= 25) { out.push(cur.trim()); pos.push(ini); cur = ''; }
     });
+    // el primer trozo se corta en la primera coma si es larga: así Rocío empieza antes (lo demás se calcula mientras suena)
+    if (out.length && out[0].length > 70) { var c = out[0].slice(25, 70).search(/[,;:]\s/); if (c >= 0) { var k = 25 + c + 1, rest = out[0].slice(k).trim(); out[0] = out[0].slice(0, k).trim(); out.splice(1, 0, rest); pos.splice(1, 0, pos[0] + k); } }
     if (cur.trim()) { if (out.length && cur.trim().length < 12) out[out.length - 1] += ' ' + cur.trim(); else { out.push(cur.trim()); pos.push(ini); } }
     return { textos: out, pos: pos };
   }

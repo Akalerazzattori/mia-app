@@ -1,0 +1,4 @@
+Contact: mailto:hola@mia-lab.app
+Expires: 2027-12-20T00:00:00.000Z
+Preferred-Languages: es, ca, en
+Canonical: https://mia-lab.app/.well-known/security.txt

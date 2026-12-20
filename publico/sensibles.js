@@ -40,6 +40,10 @@
   var RE_DNI = /\b(\d{8})[ \-]?([A-Za-z])\b|\b([XYZxyz])[ \-]?(\d{7})[ \-]?([A-Za-z])\b/g, LETRAS_DNI = 'TRWAGMYFPDXBNJZSQVHLCKE';
   // «el código que me ha llegado es 482913» (códigos de un solo uso)
   var RE_SMS = /\b(c[oó]digo(?: de (?:verificaci[oó]n|seguridad|confirmaci[oó]n|acceso|un solo uso))?(?: (?:que )?me (?:ha|han) (?:llegado|mandado|enviado)[^.,;:!?]{0,30})?(?: es el| es|\s*[:=])\s*|codi(?: de verificaci[oó])?(?: que m'ha arribat[^.,;:!?]{0,30})?(?: [eé]s el| [eé]s|\s*[:=])\s*|(?:verification |security )?code(?: is|\s*[:=])\s*)(\d{4,8})\b/gi;
+  // número de la Seguridad Social («28/12345678/40» o «281234567840» tras «seguridad social»)
+  var RE_NSS = /\b((?:n[uú]mero de la |n[º°.]? de la |mi )?seguridad social(?: es| es el|\s*[:=])?\s*)(\d{2}[ \/\-]?\d{8,10}[ \/\-]?\d{2})\b/gi;
+  // «entro al banco con marc1991 y Sol#2026»: la segunda cosa, si lleva cifras o símbolos, es la contraseña aunque no diga la palabra
+  var RE_ENTRO_CON = /\b((?:entro|entra|accedo|me conecto|inicio sesi[oó]n)(?: (?:al?|en|con) [^\s.,;!?]+){0,3} con [^\s.,;!?]+ y )([^\s.,;!?]*[\d#@$%&*+=_][^\s.,;!?]*)/gi;
   var RE_CVV = /\b((?:cvv2?|cvc2?|cvn|c[oó]digo de seguridad(?: de la tarjeta)?)(?: es| es el|\s*[:=])?\s*)(\d{3,4})\b/gi;
   var RE_IBAN = /\b[A-Z]{2}\d{2}(?:[ \-]?[A-Z0-9]{4}){2,7}(?:[ \-]?[A-Z0-9]{1,4})?\b/g;
   var RE_NUM = /(?:\d[ \-]?){13,19}/g;
@@ -84,6 +88,8 @@
       if (LETRAS_DNI.charAt(num % 23) !== letra) return m;
       marca('documento'); return '[documento tapado]';
     });
+    t = t.replace(RE_NSS, function (m, a) { marca('documento'); return a + '[documento tapado]'; });
+    t = t.replace(RE_ENTRO_CON, function (m, a) { marca('contraseña'); return a + '[contraseña tapada]'; });
     // 2) código de seguridad de la tarjeta
     t = t.replace(RE_CVV, function (m, a) { marca('tarjeta'); return a + '[código tapado]'; });
     // 3) IBAN (con control mod 97)

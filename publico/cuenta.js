@@ -123,7 +123,13 @@ var CUENTA = (function () {
   function mejoraMio() { return api('/api/mejora'); }
   function mejoraBorrar() { lsSet('mia_mejora_cola', null); return api('/api/mejora/borrar', {}); }
   try { document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible') mejoraSubir(); }); } catch (e) {}
-  function borrarMemoria() { return api('/api/borrar-memoria', {}).then(function () { lsSet('mia_sync_sucio', null); }); }
+  function borrarMemoria(pass) {   // M6: con contraseña si la cuenta la tiene
+    var p = pass ? derivar(YO.email, pass).then(function (cl) { return { clave: cl.acceso }; }) : Promise.resolve({});
+    return p.then(function (b) { return api('/api/borrar-memoria', b); }).then(function () { lsSet('mia_sync_sucio', null); });
+  }
+  function salirTodas() {   // M6: cierra la sesión en todos los aparatos y borra lo de este
+    return api('/api/salir-todas', {}).catch(function () {}).then(olvidarAparato).then(function () { location.href = 'entrar.html'; });
+  }
 
   /* ---------- ¿hay sesión? (si no, a entrar.html) ---------- */
   function yo() {
@@ -255,7 +261,7 @@ var CUENTA = (function () {
 
   return { derivar: derivar, entrar: entrar, registrar: registrar, google: google, emailDe: emailDe, clavesPrestadas: function () { return !!lsGet('mia_cifra_g', null); }, salir: salir, yo: yo, exigir: exigir, datos: function () { return YO; },
     cerebro: cerebro, usoCerebro: usoCerebro, invitado: function () { return INVITADO; }, sincronizar: sincronizar, ultima: function () { return ULTIMA; },
-    borrarCuenta: borrarCuenta, borrarMemoria: borrarMemoria, mejora: { on: mejoraOn, poner: mejoraPoner, apunta: mejoraApunta, subir: mejoraSubir, mio: mejoraMio, borrar: mejoraBorrar, menor: esMenor }, olvidarAparato: olvidarAparato };
+    borrarCuenta: borrarCuenta, borrarMemoria: borrarMemoria, salirTodas: salirTodas, mejora: { on: mejoraOn, poner: mejoraPoner, apunta: mejoraApunta, subir: mejoraSubir, mio: mejoraMio, borrar: mejoraBorrar, menor: esMenor }, olvidarAparato: olvidarAparato };
 })();
 
 /* sin zoom: iOS ignora user-scalable=no, así que se frena el pellizco y el doble toque */

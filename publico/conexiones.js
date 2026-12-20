@@ -45,6 +45,47 @@ var CONEX = (function () {
     }, function (e) { clearTimeout(t); if (e && e.name === 'AbortError') { var e3 = new Error('tarda demasiado'); e3.lento = 1; throw e3; } var e4 = new Error('no llego (' + ((e && e.message) || e) + ')'); e4.red = 1; throw e4; });
   }
 
+  // Igual que pedir(), pero leyendo la respuesta según llega (SSE) para poder empezar a hablar antes.
+  // sacar(json) devuelve el trozo de texto nuevo; alTexto(acumulado) se llama cada vez que crece; al final devuelve el texto entero.
+  function pedirFlujo(url, op, ms, sacar, alTexto) {
+    if (!alTexto || !window.TextDecoder) return null;
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 20000);
+    op = op || {}; op.signal = c.signal;
+    return fetch(url, op).then(function (r) {
+      if (!r.ok || !r.body || !r.body.getReader) {
+        clearTimeout(t);
+        return r.text().then(function (txt) {
+          if (!r.ok) { var e = new Error('HTTP ' + r.status); e.http = r.status; e.cuerpo = txt.slice(0, 800); e.retry = r.headers.get('retry-after'); throw e; }
+          var e5 = new Error('sin flujo'); e5.roto = 1; throw e5;
+        });
+      }
+      var rd = r.body.getReader(), dec = new TextDecoder(), buf = '', acum = '', fin = '', crudo = '';
+      function linea(l) {
+        l = l.trim(); if (l.indexOf('data:') !== 0) return;
+        var j = l.slice(5).trim(); if (!j || j === '[DONE]') return;
+        try { var d = JSON.parse(j), x = sacar(d); if (x && x.t) { acum += x.t; try { alTexto(acum); } catch (e) {} } if (x && x.fin) fin = x.fin; } catch (e) {}
+      }
+      function paso() {
+        return rd.read().then(function (q) {
+          if (q.done) {
+            if (buf) linea(buf); clearTimeout(t);
+            if (!acum && crudo) { try { var x0 = sacar(JSON.parse(crudo)); if (x0 && x0.t) { acum = x0.t; fin = x0.fin || fin; } } catch (e) {} }   // el servidor contestó con JSON normal, no con flujo
+            return { texto: acum, fin: fin };
+          }
+          var trozo = dec.decode(q.value, { stream: true }); if (crudo.length < 400000) crudo += trozo;
+          buf += trozo;
+          var ls = buf.split('\n'); buf = ls.pop(); ls.forEach(linea);
+          return paso();
+        });
+      }
+      return paso();
+    }, function (e) { clearTimeout(t); if (e && e.name === 'AbortError') { var e3 = new Error('tarda demasiado'); e3.lento = 1; throw e3; } var e4 = new Error('no llego (' + ((e && e.message) || e) + ')'); e4.red = 1; throw e4; })
+    .catch(function (e) { clearTimeout(t); if (e && e.name === 'AbortError') { var e6 = new Error('tarda demasiado'); e6.lento = 1; throw e6; } throw e; });
+  }
+  function sacarChat(d) { var ch = (d.choices || [])[0] || {}, dl = ch.delta || ch.message || {}, t = dl.content || ''; if (Array.isArray(t)) t = t.map(function (x) { return (x && x.text) || ''; }).join(''); return { t: t, fin: ch.finish_reason || '' }; }
+  function sacarGemini(d) { var cd = (d.candidates || [])[0] || {}, ps = ((cd.content || {}).parts || []); return { t: ps.filter(function (p) { return !p.thought; }).map(function (p) { return p.text || ''; }).join(''), fin: cd.finishReason || '' }; }
+  function textoFlujo(r) { if (!String(r.texto).trim()) throw new Error('respuesta vacía (fin: ' + (r.fin || '?') + ')'); return r.texto; }
+
   /* ---------- Gemini (Google), con clave ---------- */
   function gemini(sistema, hist, op) {
     var k = clave('gemini'), modelo = op.modelo || 'gemini-flash-latest', sinSis = op.sinSistema;
@@ -59,8 +100,10 @@ var CONEX = (function () {
     }
     if (!sinSis) body.systemInstruction = { parts: [{ text: sistema }] };
     if (op.web && !/gemma/.test(modelo)) body.tools = [{ google_search: {} }];
-    return pedir('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent',
-      { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify(body) }, op.ms || 9000)
+    var flujoG = pedirFlujo('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':streamGenerateContent?alt=sse',
+      { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify(body) }, op.ms || 9000, sacarGemini, op.alTexto);
+    return (flujoG ? flujoG.then(function (r) { return { candidates: [{ content: { parts: [{ text: textoFlujo(r) }] } }] }; }) : pedir('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent',
+      { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify(body) }, op.ms || 9000))
       .then(function (d) {
         try { return d.candidates[0].content.parts.filter(function (p) { return !p.thought; }).map(function (p) { return p.text || ''; }).join(''); }
         catch (e) { var er = new Error('Gemini no devolvió texto (' + (((d.candidates || [])[0] || {}).finishReason || (d.promptFeedback || {}).blockReason || '?') + ')'); throw er; }
@@ -82,8 +125,10 @@ var CONEX = (function () {
 
   /* ---------- OpenRouter: un clic (OAuth PKCE, la clave se crea sola y se queda en este aparato) ---------- */
   function openrouter(sistema, hist, op) {
-    return pedir('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + clave('openrouter') },
-      body: JSON.stringify({ model: op.modelo || 'openrouter/free', messages: [{ role: 'system', content: sistema }].concat(hist), max_tokens: 900, temperature: 0.9 }) }, op.ms || 20000).then(chatTexto);
+    var cab = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + clave('openrouter') },
+      body: JSON.stringify({ model: op.modelo || 'openrouter/free', messages: [{ role: 'system', content: sistema }].concat(hist), max_tokens: 900, temperature: 0.9, stream: !!op.alTexto }) };
+    var fl = pedirFlujo('https://openrouter.ai/api/v1/chat/completions', cab, op.ms || 20000, sacarChat, op.alTexto);
+    return fl ? fl.then(textoFlujo) : pedir('https://openrouter.ai/api/v1/chat/completions', cab, op.ms || 20000).then(chatTexto);
   }
   function b64url(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function orEmpezar(vuelta) {
@@ -102,8 +147,10 @@ var CONEX = (function () {
 
   /* ---------- Groq, con clave (comprobado 12/12/2026: deja llamar desde el navegador) ---------- */
   function groq(sistema, hist, op) {
-    return pedir('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + clave('groq') },
-      body: JSON.stringify({ model: op.modelo || 'openai/gpt-oss-120b', messages: [{ role: 'system', content: sistema }].concat(hist), max_tokens: 900, temperature: 0.9 }) }, op.ms || 15000).then(chatTexto);
+    var cab = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + clave('groq') },
+      body: JSON.stringify(Object.assign({ model: op.modelo || 'openai/gpt-oss-120b', messages: [{ role: 'system', content: sistema }].concat(hist), max_tokens: 900, temperature: 0.9, stream: !!op.alTexto }, /gpt-oss/.test(op.modelo || 'openai/gpt-oss-120b') ? { reasoning_effort: 'low' } : {})) };
+    var fl = pedirFlujo('https://api.groq.com/openai/v1/chat/completions', cab, op.ms || 15000, sacarChat, op.alTexto);
+    return fl ? fl.then(textoFlujo) : pedir('https://api.groq.com/openai/v1/chat/completions', cab, op.ms || 15000).then(chatTexto);
   }
 
   /* ---------- Pollinations: sin cuenta (último recurso antes de Pony) ---------- */
