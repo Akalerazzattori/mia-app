@@ -615,12 +615,12 @@ function say(text,emotion,after,forzar,reanudar){
  }
  // Voz Piper del propio aparato (Rocío…): frase a frase, la siguiente se calcula mientras suena la anterior
  var lgP=forzar||$('lang').value.slice(0,2),CUR_AUDIO_OK=false;
- if(VOZ_PERFIL!=='mia'&&lgP==='es'&&window.VozPiper){var vid=VOZ_PERFIL,fr=VozPiper.frases(text),k0=0,pend=[],rP=(VP[emo2]||VP.hablando)[0];
-  function gen(k){if(k<fr.textos.length&&!pend[k])pend[k]=VozPiper.trozo(vid,fr.textos[k],rP);return pend[k]}
+ if(VOZ_PERFIL!=='mia'&&lgP==='es'&&window.VozPiper){var vid=VOZ_PERFIL,rP=(VP[emo2]||VP.hablando)[0],fr=VozPiper.plan(text,emo2,rP),k0=0,pend=[];
+  function gen(k){if(k<fr.textos.length&&!pend[k])pend[k]=VozPiper.trozo(vid,fr.textos[k],fr.rates[k]);return pend[k]}
   function falla(e){if(my!==SAYN||done)return;console.warn('Voz '+vid+':',e);
    if(e&&e.name==='NotAllowedError'&&au.src){info('🔇 El móvil no me deja sonar sola: toca la pantalla y me oyes');var tq=function(){document.removeEventListener('pointerdown',tq,true);if(my===SAYN&&!done)au.play().then(function(){CUR_AUDIO_OK=true;talking=true;info('')}).catch(function(){viaBrowser()})};document.addEventListener('pointerdown',tq,true);return}info('La voz de Rocío no ha podido hablar aquí: uso la normal');text=fr.textos.slice(Math.max(0,k0-1)).join(' ')||text;viaBrowser()}
   function sig(){if(my!==SAYN||done)return;if(k0>=fr.textos.length){fin();return}var k=k0++;if(CUR){CUR.pos=fr.pos[k];CUR.audio=false}
-   gen(k).then(function(b){if(my!==SAYN||done)return;gen(k+1);au.onended=sig;au.onerror=falla;au.src=URL.createObjectURL(b);
+   gen(k).then(function(b){if(my!==SAYN||done)return;gen(k+1);au.onended=fr.pausas[k]?function(){setTimeout(sig,fr.pausas[k])}:sig;au.onerror=falla;au.src=URL.createObjectURL(b);
     return au.play().then(function(){CUR_AUDIO_OK=true;setEmo(emo2);talking=true;if(!REMOTO)hookAmp();vigila(0)})}).catch(falla)}
   function vigila(n){var t0=au.currentTime;setTimeout(function(){if(my!==SAYN||done||au.paused)return;if(au.currentTime-t0>0.05)return;   // sonando de verdad
    if(n<1){try{au.pause()}catch(e){}setTimeout(function(){if(my===SAYN&&!done)au.play().then(function(){vigila(1)}).catch(falla)},400)}else falla('atascado')},1800)}

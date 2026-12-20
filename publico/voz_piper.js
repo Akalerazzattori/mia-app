@@ -110,13 +110,18 @@
       return ids;
     });
   }
+  // v177: el WAV lleva dentro la etiqueta «voz sintética generada por IA» (capa 1 de legal/rocio/PLAN_MARCA_AUDIO.md, art. 50.2)
+  var ETIQUETA = 'Voz sintetica generada por IA - M.I.A.';
   function wav(pcm, sr) {
-    var n = pcm.length, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    var n = pcm.length, tag = ETIQUETA, tl = tag.length + 1, tp = tl + (tl % 2);   // texto + 0 final, a par
+    var info = 4 + 8 + tp, b = new ArrayBuffer(44 + 8 + info + n * 2), v = new DataView(b);
     function w(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
-    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    w(0, 'RIFF'); v.setUint32(4, b.byteLength - 8, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
     v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true);
-    v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
-    for (var i = 0; i < n; i++) { var x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+    v.setUint16(34, 16, true);
+    w(36, 'LIST'); v.setUint32(40, info, true); w(44, 'INFO'); w(48, 'ICMT'); v.setUint32(52, tp, true); w(56, tag);
+    var d = 56 + tp; w(d, 'data'); v.setUint32(d + 4, n * 2, true); d += 8;
+    for (var i = 0; i < n; i++) { var x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(d + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
     return new Blob([b], { type: 'audio/wav' });
   }
   // Una frase -> audio WAV. rate: '+10%' (como edge-tts) para seguir la emoción
@@ -158,5 +163,44 @@
     return { textos: out, pos: pos };
   }
 
-  window.VozPiper = { instalar: instalar, borrar: borrar, hay: hay, acceso: acceso, bajar: bajar, preparar: preparar, lista: lista, trozo: trozo, frases: frases };
+  // v177 (opción A de conciencia/PLAN_ROCIO_V2): silencio y ritmo por trozo según el signo con que acaba.
+  // Interruptor para comparar de oído: ?pausas=0 en la dirección lo apaga, ?pausas=1 lo vuelve a encender.
+  function pausasOn() {
+    try {
+      var m = /[?&]pausas=([01])/.exec(location.search);
+      if (m) { if (m[1] === '0') localStorage.mia_pausas = '0'; else localStorage.removeItem('mia_pausas'); }
+      return localStorage.mia_pausas !== '0';
+    } catch (e) { return true; }
+  }
+  var BAJA = /^(triste|llorando|cansada|dormida|enamorada|pensando)$/, ALTA = /^(contenta|riendo|asustada|sorprendida|enfadada)$/;
+  // texto del trozo + ánimo -> { pausa: ms antes del siguiente, delta: % de ritmo }
+  function ajuste(texto, emo) {
+    var t = String(texto || '').replace(/[\s"'”’»)\]*_~]+$/, '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F\s]+$/u, '');
+    var c = t.slice(-1), p = 350, d = 0;
+    if (/[,;:]/.test(c)) p = 150;
+    else if (c === '?') { p = 450; d = -5; }
+    else if (c === '…' || t.slice(-3) === '...') { p = 650; d = -8; }
+    else if (c === '!') { p = 300; d = 5; }
+    else if (c !== '.') p = 250;   // sin signo final (trozo cortado)
+    var f = BAJA.test(emo || '') ? 1.3 : ALTA.test(emo || '') ? 0.8 : 1;
+    if (f > 1) d -= 5;
+    return { pausa: Math.min(1200, Math.round(p * f)), delta: d };
+  }
+  function sumaRitmo(base, d) {   // '+4%' y -5 -> '-1%'
+    var b = parseInt(String(base || '0').replace('%', ''), 10) || 0, r = Math.max(-25, Math.min(25, b + d));
+    return (r >= 0 ? '+' : '') + r + '%';
+  }
+  // Una frase entera -> trozos, y por cada uno su ritmo y la pausa que sigue (0 en el último y con pausas apagadas)
+  function plan(text, emo, base) {
+    var fr = frases(text), on = pausasOn();
+    fr.rates = []; fr.pausas = [];
+    fr.textos.forEach(function (t, i) {
+      var a = ajuste(t, emo);
+      fr.rates.push(on ? sumaRitmo(base, a.delta) : base);
+      fr.pausas.push(on && i < fr.textos.length - 1 ? a.pausa : 0);
+    });
+    return fr;
+  }
+
+  window.VozPiper = { _wav: wav, plan: plan, ajuste: ajuste, sumaRitmo: sumaRitmo, etiqueta: ETIQUETA, instalar: instalar, borrar: borrar, hay: hay, acceso: acceso, bajar: bajar, preparar: preparar, lista: lista, trozo: trozo, frases: frases };
 })();
