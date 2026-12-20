@@ -1336,7 +1336,7 @@ export default {
       // Mudanza a la dirección propia (v114+): si WEB_PUBLICA está puesta, las páginas pedidas por otra dirección (workers.dev, onrender.com) se mandan allí.
       // Solo páginas (GET, no /api): lo que ya está instalado en el móvil lo avisa la app (aviso «Mía se ha mudado»).
       const pub = webPublica(env);
-      if (pub && url.origin !== pub && m === 'GET' && !p.startsWith('/api/') && !req.headers.has('X-Mia-Portero-Mal'))
+      if (pub && url.origin !== pub && m === 'GET' && !p.startsWith('/api/') && !/^\/(admin|creador)(\/|$)/.test(p) && !req.headers.has('X-Mia-Portero-Mal'))
         return new Response(null, { status: 301, headers: { Location: pub + p + url.search, 'Cache-Control': 'no-store' } });
       /* Seguridad (auditoría 19/12, A3): lo que entra por el portero (mia-lab.app) lo descifra Render antes de llegar aquí, también la clave
          del Creador y lo que se lee en el panel. Por eso el panel NO existe por el portero: /admin manda a la dirección directa de Cloudflare
