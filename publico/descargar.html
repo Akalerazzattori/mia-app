@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Descargar Mía · M.I.A.</title><link rel="icon" href="icono.png">
+<style>body{margin:0;background:#0b0d12;color:#e8ecf5;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.6}
+main{max-width:760px;margin:0 auto;padding:24px 18px 60px}h1{font-size:26px}h2{font-size:19px;margin-top:28px}a{color:#9db4ff}
+.peq{color:#9aa3b5;font-size:14px}.tarjeta{border:1px solid #283044;border-radius:14px;padding:14px 16px;margin:14px 0;background:#10141d}
+.tarjeta.tu{border-color:#58E8F8}code,pre{background:#0a0f16;border:1px solid #283044;border-radius:8px;padding:2px 6px;font-size:14px}
+pre{padding:10px 12px;overflow:auto;white-space:pre-wrap;word-break:break-all}button{background:#1F4FD8;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:15px;cursor:pointer}
+.pronto{color:#ffd77a}</style><style>html{touch-action:manipulation;-webkit-text-size-adjust:100%}</style></head>
+<body><main>
+<p><a href="./">← Volver a M.I.A.</a></p>
+<h1>Ten a Mía en tu aparato</h1>
+<p>Mía es una sola, en todas partes: la misma de esta web. Si la quieres <b>siempre a mano</b>, con su robot Maui en la pantalla y hablándole, instala la versión de escritorio. Se actualiza sola y tú decides qué hace: antes de cualquier acción te pide un «sí», y el botón ⛔ PARAR la corta al momento.</p>
+<p class="peq">Gratis. No pide cuenta ni tarjeta. Nunca ve contraseñas ni hace pagos.</p>
+
+<div class="tarjeta" id="linux" data-os="linux">
+<h2>🐧 Linux (Ubuntu y parecidos)</h2>
+<p>Abre una terminal y pega esto. No hace falta contraseña de administrador:</p>
+<pre id="orden">curl -fsSL https://mia-lab.app/apps/escritorio/instalar.sh | sh</pre>
+<p><button type="button" id="copia">Copiar la orden</button> <span class="peq" id="version"></span></p>
+<p class="peq">Te deja un icono «Mía» en el Escritorio. Después, cuando haya una versión nueva, Mía te lo dirá y la instalas con un «sí» (o con el botón ⟳). Para que hable con su voz hace falta tener la voz Rocío descargada desde Ajustes.</p>
+</div>
+
+<div class="tarjeta pronto" id="windows" data-os="windows"><h2>🪟 Windows</h2><p>Todavía no está. Cuando esté, será un instalador de un clic aquí mismo. Mientras, usa Mía en <a href="./">la web</a>.</p></div>
+<div class="tarjeta pronto" id="mac" data-os="mac"><h2>🍎 Mac</h2><p>Todavía no está. Mientras, usa Mía en <a href="./">la web</a>.</p></div>
+<div class="tarjeta" id="movil" data-os="android ios"><h2>📱 Android y iPhone</h2>
+<p>Ahí Mía se instala como app desde la propia web: abre <a href="./">mia-lab.app</a> y pulsa «Instalar» / «Añadir a pantalla de inicio». Un robot flotante sobre otras apps no lo permiten estos sistemas a una web, así que ahí Mía va dentro de su app.</p></div>
+
+<h2>Cómo sabes que es de verdad</h2>
+<p>Cada versión va <b>firmada</b>. La app comprueba la firma antes de instalar nada y, si no cuadra, no la instala.</p>
+</main>
+<script src="pagina_descargar_1.js"></script>
+</body></html>
