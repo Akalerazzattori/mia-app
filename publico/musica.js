@@ -1,0 +1,292 @@
+/* M.I.A. · música propia (v188 en preparación, sin publicar).
+   Canciones libres de derechos que vienen con la app (la intro) o se bajan aparte (pendiente), más las que la persona
+   añada desde Ajustes (MP3/WAV/M4A/OGG: se quedan en SU aparato, en IndexedDB, y no se suben a ningún sitio).
+   - Al primer toque suena la intro: 4,5 s a volumen normal y baja poco a poco a «de fondo».
+   - Cuando Mía habla (variable `speaking` de la app), la música baja; cuando calla, vuelve.
+   - 5 niveles de volumen. Órdenes de voz estrictas (MUSICA.orden): solo cuando encajan de verdad, o hay música en contexto.
+   Sin eval, ES2019. */
+(function () {
+  'use strict';
+  // Catálogo incluido. Una canción solo entra con su ficha de licencia completa (musica/fichas del proyecto).
+  var CAT = [
+    { id: 'rising_sun_intro', titulo: 'House of the Rising Sun · intro de Mía', url: 'musica/intro_mia.m4a', incluida: true,
+      claves: 'house of the rising sun rising sun house sol naciente intro de mia la intro guitarra arranque inicio',
+      credito: 'Arreglo propio sobre melodía tradicional, con el SoundFont FluidR3_GM (licencia MIT, Frank Wen).' }
+  ];
+  var NIV = [0.10, 0.22, 0.40, 0.65, 1.0];        // los 5 niveles de volumen
+  var TOPE = 0.9;                                  // nunca al máximo del aparato
+  var PLENO_MS = 4500, BAJADA_S = 6, FONDO = 0.35; // intro a volumen normal 4,5 s; luego baja en 6 s hasta el 35 %
+  var HABLANDO = 0.15;                             // mientras habla Mía
+  var MAX_ARCHIVO = 25 * 1024 * 1024, MAX_MIAS = 30;
+
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
+  function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  var M = { CAT: CAT, NIVELES: NIV.length, MAX_ARCHIVO: MAX_ARCHIVO, MAX_MIAS: MAX_MIAS };
+
+  /* ---------- las canciones de la persona ---------- */
+  function mias() { try { var a = JSON.parse(ls('mia_musica_mias') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  M.todas = function () {
+    return CAT.concat(mias().map(function (m) { return { id: m.id, titulo: m.titulo, mia: true, tam: m.tam, claves: norm(m.titulo) }; }));
+  };
+  function porId(id) { var t = M.todas(); for (var i = 0; i < t.length; i++) if (t[i].id === id) return t[i]; return null; }
+
+  var BD = null;
+  function abrirBD() {
+    if (BD) return BD;
+    BD = new Promise(function (ok, mal) {
+      try {
+        var r = indexedDB.open('mia-musica', 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore('pistas', { keyPath: 'id' }); };
+        r.onsuccess = function () { ok(r.result); }; r.onerror = function () { BD = null; mal(r.error); };
+      } catch (e) { BD = null; mal(e); }
+    });
+    return BD;
+  }
+  function bdPon(id, blob) { return abrirBD().then(function (db) { return new Promise(function (ok, mal) { var t = db.transaction('pistas', 'readwrite'); t.objectStore('pistas').put({ id: id, blob: blob }); t.oncomplete = ok; t.onerror = function () { mal(t.error); }; }); }); }
+  function bdDa(id) { return abrirBD().then(function (db) { return new Promise(function (ok, mal) { var q = db.transaction('pistas').objectStore('pistas').get(id); q.onsuccess = function () { ok(q.result ? q.result.blob : null); }; q.onerror = function () { mal(q.error); }; }); }); }
+  function bdQuita(id) { return abrirBD().then(function (db) { return new Promise(function (ok) { var t = db.transaction('pistas', 'readwrite'); t.objectStore('pistas').delete(id); t.oncomplete = ok; t.onerror = ok; }); }); }
+
+  // Añadir un archivo de audio de la persona. Devuelve una promesa con {ok, msg}.
+  M.anadir = function (file) {
+    if (!file) return Promise.resolve({ ok: false, msg: 'No hay archivo.' });
+    var nombre = String(file.name || 'canción'), ext = (nombre.match(/\.([a-z0-9]{2,4})$/i) || [, ''])[1].toLowerCase();
+    if (['mp3', 'wav', 'm4a', 'ogg', 'aac', 'flac'].indexOf(ext) < 0 && !/^audio\//.test(file.type || '')) return Promise.resolve({ ok: false, msg: nombre + ': no parece un archivo de audio (MP3, WAV, M4A u OGG).' });
+    if (file.size > MAX_ARCHIVO) return Promise.resolve({ ok: false, msg: nombre + ': pesa demasiado (máximo 25 MB).' });
+    if (mias().length >= MAX_MIAS) return Promise.resolve({ ok: false, msg: 'Ya tienes ' + MAX_MIAS + ' canciones tuyas: quita alguna para añadir más.' });
+    var id = 'u_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var titulo = nombre.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Canción';
+    return bdPon(id, file).then(function () {
+      var a = mias(); a.push({ id: id, titulo: titulo, tam: file.size }); ls('mia_musica_mias', JSON.stringify(a));
+      return { ok: true, msg: '«' + titulo + '» añadida. Se queda solo en este aparato.', id: id };
+    }).catch(function () { return { ok: false, msg: nombre + ': este navegador no me deja guardarla.' }; });
+  };
+  M.quitar = function (id) {
+    var c = porId(id); if (!c || !c.mia) return Promise.resolve();
+    if (actualId === id) M.parar();
+    ls('mia_musica_mias', JSON.stringify(mias().filter(function (m) { return m.id !== id; })));
+    M.marcar(id, true); if (ls('mia_musica_intro') === id) ls('mia_musica_intro', null);
+    return bdQuita(id);
+  };
+
+  /* ---------- ajustes ---------- */
+  M.encendida = function () { return ls('mia_musica_on') !== '0'; };
+  M.encender = function (b) { ls('mia_musica_on', b ? '1' : '0'); if (!b) M.parar(); };
+  M.desmarcadas = function () { try { return JSON.parse(ls('mia_musica_off') || '[]'); } catch (e) { return []; } };
+  M.marcada = function (id) { return M.desmarcadas().indexOf(id) < 0; };
+  M.marcar = function (id, b) { var d = M.desmarcadas().filter(function (x) { return x !== id; }); if (!b) d.push(id); ls('mia_musica_off', JSON.stringify(d)); };
+  M.marcadas = function () { return M.todas().filter(function (c) { return M.marcada(c.id); }); };
+  M.intro = function () {
+    var c = porId(ls('mia_musica_intro')); if (c && M.marcada(c.id)) return c;
+    for (var i = 0; i < CAT.length; i++) if (CAT[i].incluida && M.marcada(CAT[i].id)) return CAT[i];
+    return null;
+  };
+  M.elegirIntro = function (id) { if (porId(id)) { ls('mia_musica_intro', id); M.marcar(id, true); } };
+  M.nivel = function (n) {
+    if (n === undefined) { var x = parseInt(ls('mia_musica_niv'), 10); return x >= 1 && x <= NIV.length ? x : 3; }
+    n = Math.max(1, Math.min(NIV.length, n | 0)); ls('mia_musica_niv', String(n)); aplicarVol(); return n;
+  };
+  M.subir = function () { return M.nivel(M.nivel() + 1); };
+  M.bajar = function () { return M.nivel(M.nivel() - 1); };
+
+  /* ---------- reproducción (Web Audio, un AudioContext solo para la música) ---------- */
+  var ctx = null, nVol = null, nDuck = null, nFade = null, fuente = null, t0 = 0, sonando = false, pausada = false,
+      hablandoAhora = false, cargando = false, actualId = '', ultimaVez = 0, fichaN = 0;
+
+  function grafo() {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    try { ctx = ctx || new AC(); if (ctx.state === 'suspended' && !pausada) ctx.resume(); } catch (e) { return false; }
+    if (!nVol) { nDuck = ctx.createGain(); nVol = ctx.createGain(); nDuck.connect(nVol); nVol.connect(ctx.destination); nVol.gain.value = NIV[M.nivel() - 1] * TOPE; nDuck.gain.value = hablandoAhora ? HABLANDO : 1; }
+    return true;
+  }
+  function aplicarVol() { if (ctx && nVol) nVol.gain.setTargetAtTime(NIV[M.nivel() - 1] * TOPE, ctx.currentTime, 0.15); }
+  function decodificar(buf) { return new Promise(function (ok, mal) { var p = ctx.decodeAudioData(buf, ok, mal); if (p && p.then) p.then(ok, mal); }); }
+  function datos(c) {
+    if (c.mia) return bdDa(c.id).then(function (b) { if (!b) throw new Error('falta'); return b.arrayBuffer(); });
+    return fetch(c.url).then(function (r) { if (!r.ok) throw new Error('musica'); return r.arrayBuffer(); });
+  }
+  function cortaActual() { var f = fuente, n = nFade; fuente = null; nFade = null; sonando = false; if (f) { try { if (ctx && n) { n.gain.cancelScheduledValues(ctx.currentTime); n.gain.setTargetAtTime(0, ctx.currentTime, 0.12); } setTimeout(function () { try { f.onended = null; f.stop(); } catch (e) {} }, 600); } catch (e) {} } }
+
+  // Pone una canción. modo 'intro': 4,5 s fuerte y baja a fondo. modo 'tema': entra suave y sigue.
+  function poner(c, modo) {
+    if (!c || !grafo()) return Promise.resolve(false);
+    var mi = ++fichaN; cortaActual(); cargando = true; pausada = false; try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
+    actualId = c.id; ultimaVez = Date.now();
+    return datos(c).then(decodificar).then(function (b) {
+      if (mi !== fichaN) return false;
+      var f = ctx.createBufferSource(); f.buffer = b; var n = ctx.createGain(); f.connect(n); n.connect(nDuck);
+      t0 = ctx.currentTime;
+      if (modo === 'intro') { n.gain.setValueAtTime(1, t0); n.gain.setValueAtTime(1, t0 + PLENO_MS / 1000); n.gain.linearRampToValueAtTime(FONDO, t0 + PLENO_MS / 1000 + BAJADA_S); }
+      else { n.gain.setValueAtTime(0.0001, t0); n.gain.linearRampToValueAtTime(1, t0 + 1.5); var fin = t0 + b.duration; n.gain.setValueAtTime(1, Math.max(t0 + 1.5, fin - 3)); n.gain.linearRampToValueAtTime(0.0001, fin); }
+      f.onended = function () { if (mi === fichaN) { sonando = false; cargando = false; ultimaVez = Date.now(); } };
+      fuente = f; nFade = n; f.start(t0); sonando = true; cargando = false; ultimaVez = Date.now(); return true;
+    }).catch(function () { if (mi === fichaN) { cargando = false; sonando = false; } return false; });
+  }
+
+  // La intro: la llama desbloquearAudio() con el primer toque. Una sola vez por carga (o a la fuerza, desde «Probar» en Ajustes).
+  M.iniciar = function (forzar) {
+    if (sonando || cargando) { if (!forzar) return; }
+    if (!forzar && (!M.encendida() || window.__musica_hecha)) return;
+    var c = M.intro(); if (!c) return;
+    if (!forzar) window.__musica_hecha = true;
+    poner(c, 'intro');
+  };
+  // Milisegundos que faltan para que acabe el tramo «a volumen normal» (para retrasar el saludo de Mía).
+  M.espera = function () {
+    if (!(sonando || cargando) || actualId !== (M.intro() || {}).id) return 0;
+    if (!sonando) return PLENO_MS;
+    return Math.max(0, Math.round(PLENO_MS - (ctx.currentTime - t0) * 1000));
+  };
+  M.hablando = function (b) {
+    b = !!b; if (b === hablandoAhora) return; hablandoAhora = b;
+    if (ctx && nDuck) nDuck.gain.setTargetAtTime(b ? HABLANDO : 1, ctx.currentTime, b ? 0.25 : 0.9);
+  };
+  M.parar = function () { fichaN++; cargando = false; pausada = false; cortaActual(); try { if (ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) {} };
+  M.pausar = function () { if (!sonando || pausada) return false; pausada = true; try { ctx.suspend(); } catch (e) {} return true; };
+  M.seguir = function () { if (!pausada) return false; pausada = false; try { ctx.resume(); } catch (e) {} ultimaVez = Date.now(); return true; };
+  M.sonando = function () { return sonando && !pausada; };
+  M.actual = function () { return porId(actualId); };
+  M.estado = function () { return { sonando: sonando, pausada: pausada, t: ctx ? ctx.currentTime - t0 : 0, fade: nFade ? nFade.gain.value : null, duck: nDuck ? nDuck.gain.value : null, vol: nVol ? nVol.gain.value : null, id: actualId }; };   // para las pruebas
+
+  // Poner una canción (o la siguiente de las marcadas). Devuelve la canción elegida o null.
+  M.poner = function (id) { var c = porId(id); if (!c || !M.marcada(c.id)) return null; poner(c, 'tema'); return c; };
+  M.siguiente = function () {
+    var l = M.marcadas(); if (!l.length) return { c: null, n: 0 };
+    var i = -1; for (var k = 0; k < l.length; k++) if (l[k].id === actualId) i = k;
+    if (l.length === 1 && i === 0) return { c: null, n: 1 };
+    var c = l[(i + 1) % l.length]; poner(c, 'tema'); return { c: c, n: l.length };
+  };
+  // La música «está en contexto» si suena, o sonó hace menos de 5 minutos.
+  M.enContexto = function () { return (sonando || pausada) || (ultimaVez && Date.now() - ultimaVez < 300000); };
+
+  setInterval(function () { if (sonando) M.hablando(!!window.speaking); }, 150);
+
+  /* ---------- órdenes de voz ----------
+     MUSICA.orden(raw, t) → {r, e, src} | null. Estrictas (frase entera) y con prudencia:
+     · si la frase nombra YouTube, Spotify u otra app, no es mía: sigue su camino (acciones.js);
+     · las órdenes cortas («otra», «sube», «para», «más bajo») solo valen si la música suena o sonó hace poco, y nunca mientras Mía está hablando
+       (si la interrumpes, hablas con ella, no con la música);
+     · «ponme la de X» solo si X es una canción que tengo marcada; si no, sigue su camino (YouTube/Spotify, como hasta ahora). */
+  var PREF = /^(?:(?:mia|oye|hola|vale|venga|pues|ey|anda|a ver|bueno|ya|y|entonces|por favor|porfa)\s+)+/;
+  var SUF = /\s+(?:por favor|porfa|mia|gracias|ahora|ya)$/;
+  var APPSN = /\b(?:youtube|you tube|spotify|deezer|apple music|netflix|radio|internet|la nube|google|alexa)\b/;
+  var PEND = null;   // {ts}: esperando «¿Spotify, YouTube o una mía?»
+  var MUSW = '(?:musica|musiquita|musiquilla|cancion|canciones|tema|temas|melodia|melodias)';
+  var BAJOS = { max: /^(?:ponla|pon la musica|pon el volumen|sube la musica)? ?(?:al|a su|en el) (?:maximo|tope|todo)$/, min: /^(?:ponla|pon la musica)? ?(?:al|en el) minimo$/ };
+
+  function listaTxt(l) { return l.map(function (c) { return '«' + c.titulo + '»'; }).join(', '); }
+  function ok(r, e) { return { r: r, e: e || 'contenta', src: '🎵 Música de Mía · en tu móvil, sin gastar nada' }; }
+
+  M.orden = function (raw, tIn) {
+    var t = norm(tIn || raw).replace(/[¿?¡!.,;:"«»]/g, ' ').replace(/\s+/g, ' ').trim();
+    t = t.replace(PREF, '').replace(SUF, '').replace(PREF, '').trim();
+    if (!t || t.length > 90) { PEND = null; return null; }
+    var pend = PEND && Date.now() - PEND.ts < 120000; PEND = null;
+
+    // 0) respuesta a «¿Spotify, YouTube o una mía?»
+    if (pend) {
+      if (/^(?:una |alguna |la |las |de las |uno )?(?:tuyas?|tuyos?|mias?|de las tuyas|de las que tienes|de las que tengas|de las mias|las que tienes|las que tengas|la que quieras|la que tu quieras|la que tu elijas|cualquiera|la que sea|da igual|me da igual|una cualquiera|las tuyas)$/.test(t) || /^(?:pon|ponme|ponla|ponlas|pon una|ponme una)(?: de)?(?: las| la| una)? ?(?:tuya|tuyas|que quieras|que tu quieras|que tengas|cualquiera)?$/.test(t) && /tuya|quieras|tengas|cualquiera|una$/.test(t)) return jugarUna();
+      if (/\bspotify\b/.test(t) || /\byou ?tube\b/.test(t)) return porApp(/spotify/.test(t) ? 'spotify' : 'youtube');
+      if (/^(?:no|nada|ninguna|dejalo|olvidalo|nada gracias|no gracias|ya no)$/.test(t)) return ok('Vale, sin música.', 'contenta');
+      // cualquier otra cosa: sigue su camino
+    }
+    if (APPSN.test(t)) return null;
+
+    var sonaOpen = M.enContexto(), hablaMia = !!window.speaking;
+
+    // 1) pedir música en general → pregunta
+    if (/^(?:(?:me |nos )?(?:pon|pones|ponme|ponnos|poner|ponga|puedes poner(?:me|nos)?|podrias poner(?:me|nos)?|quiero oir|quiero escuchar|quiero|dame|ponme algo de|tienes|tendras)) ?(?:algo de |un poco de |un poquito de |alguna |una |la |de la |otra )?(?:musica|musiquita|musiquilla|cancion|melodia)(?: por favor)?$|^(?:musica|musiquita|algo de musica|un poco de musica|musica por favor|quiero musica|quiero algo de musica|pon algo|ponme algo|pon algo de musica)$/.test(t)) {
+      if (!M.marcadas().length) { return ok('Ahora no tengo ninguna canción marcada. Puedes marcarlas en Ajustes, en Música de Mía. ¿Quieres que te abra Spotify o YouTube?', 'curiosa'); }
+      PEND = { ts: Date.now() };
+      var q = ok('¿Prefieres Spotify, YouTube o una de las mías?', 'curiosa'); q.pend = 'cancion'; return q;   // si contesta un artista o una canción, sigue el camino de siempre (YouTube/Spotify)
+    }
+    // 2) música mía directamente
+    if (/^(?:(?:me )?(?:pon|ponme|ponnos|pones|puedes poner(?:me)?|quiero oir|quiero escuchar)) ?(?:una |alguna |un poco de |algo de |otra )?(?:de |musica |cancion |cancion de |musica de )?(?:las tuyas|tuyas?|las que tienes|las que tengas|las mias)$/.test(t) || /^(?:pon|ponme) (?:musica|una cancion|una) (?:tuya|de las tuyas)$/.test(t)) return jugarUna();
+
+    // 3) qué tienes
+    if (/^(?:que (?:musica|canciones|temas|musicas|cosas) (?:tienes|hay|me puedes poner|puedes poner|sabes poner)|cuales son tus (?:canciones|musicas|temas)|que tienes para poner|dime (?:tus |las )?(?:canciones|musicas)|que (?:me )?(?:puedes|podrias) poner)$/.test(t)) {
+      var l = M.marcadas(); if (!l.length) return ok('No tengo ninguna marcada ahora mismo. Marca las que quieras en Ajustes ▸ Música de Mía.', 'curiosa');
+      return ok(l.length === 1 ? 'Ahora tengo una: ' + listaTxt(l) + '. Puedes marcar más o añadir las tuyas en Ajustes.' : 'Tengo ' + l.length + ': ' + listaTxt(l) + '. Dime cuál quieres.', 'contenta');
+    }
+    // 4) qué suena
+    if (sonaOpen && /^(?:que (?:cancion|musica|tema) es(?: esta| esa| la que suena)?|como se llama (?:esta|esa|la cancion|la musica)(?: cancion)?|que suena|que es lo que suena|que estoy oyendo)$/.test(t)) {
+      var a = M.actual(); return ok(a && M.sonando() ? 'Es «' + a.titulo + '».' : 'Ahora no suena nada.', 'curiosa');
+    }
+    // 5) arranque
+    if (/^(?:(?:quita|quitame|quitar|apaga|apagame|desactiva|sin) (?:la )?(?:intro|musica de inicio|musica al arrancar|musica de arranque|musica al empezar|la musica cuando (?:te )?(?:enciendo|arranco|abro)))$|^no quiero (?:la )?(?:intro|musica (?:al arrancar|de inicio|de arranque|al empezar|cuando te enciendo))$/.test(t)) { M.encender(false); return ok('Hecho: ya no suena música al arrancar. Si la quieres otra vez, está en Ajustes ▸ Música de Mía.'); }
+    if (/^(?:pon|ponme|activa|vuelve a poner|vuelve a activar) (?:la )?(?:intro|musica (?:al arrancar|de inicio|de arranque|al empezar|cuando te enciendo))$/.test(t)) { ls('mia_musica_on', '1'); return ok('Hecho: volverá a sonar la intro al arrancar.'); }
+
+    // 6) parar / pausar / seguir
+    var pideParar = new RegExp('^(?:(?:para|quita|quitame|apaga|apagame|corta|deten|detén|detenla|apagala|quitala|cortala|callala|silencia|pausa|pon en pausa)(?: la| esa| esta| el)? ?' + MUSW + '?|sin musica|ya esta bien de musica|no quiero (?:mas )?musica|dejalo de poner(?: musica)?|deja la musica)$').test(t);
+    if (pideParar) {
+      var conPal = new RegExp('\\b' + MUSW + '\\b').test(t) || /^sin musica|^no quiero|^ya esta bien/.test(t);
+      if (conPal || (sonaOpen && !hablaMia)) {
+        if (/\bpausa\b/.test(t)) { return ok(M.pausar() ? 'En pausa. Dime «sigue» para continuar.' : 'No hay nada sonando.'); }
+        if (!(sonando || pausada)) return conPal ? ok('Ahora no está sonando nada.') : null;
+        M.parar(); return ok('Hecho, la quito.');
+      }
+      return null;
+    }
+    if (pausada && /^(?:sigue|sigue con la musica|continua|continuala|continua la musica|reanuda|reanuda la musica|sigue la musica|vuelve a ponerla|ponla otra vez|quita la pausa)$/.test(t) && !hablaMia) { M.seguir(); return ok('Sigo.'); }
+
+    // 7) volumen de la música
+    var conMus = new RegExp('\\b' + MUSW + '\\b').test(t);
+    var sube = /^(?:sube|subele|subela|sube un poco|sube mas|subela un poco|subela mas|un poco mas alto|un poco mas alta|mas alto|mas alta|mas fuerte|mas volumen|ponla mas alta|ponla mas fuerte|ponlo mas alto|que suene mas|que suene mas fuerte|mas altito|algo mas alta|algo mas alto)$/.test(t) || new RegExp('^(?:sube|subele|aumenta|pon mas fuerte|pon mas alta|sube un poco|sube mas) (?:el volumen de )?(?:la |esa |esta |tu )?' + MUSW + '(?: un poco| mas| un poquito)?$|^(?:la )?' + MUSW + ' mas (?:alta|fuerte)$|^mas volumen (?:a|para) la ' + MUSW + '$').test(t);
+    var baja = /^(?:baja|bajale|bajala|baja un poco|baja mas|bajala un poco|bajala mas|un poco mas bajo|un poco mas baja|mas bajo|mas baja|mas bajito|mas bajita|mas flojo|mas floja|menos volumen|ponla mas baja|ponla mas bajita|ponlo mas bajo|que suene mas bajo|que suene mas flojo|algo mas baja|algo mas bajo)$/.test(t) || new RegExp('^(?:baja|bajale|baja un poco|baja mas|disminuye|pon mas baja|pon mas bajita|pon mas floja|baja mucho) (?:el volumen de )?(?:la |esa |esta |tu )?' + MUSW + '(?: un poco| mas| un poquito)?$|^(?:la )?' + MUSW + ' mas (?:baja|bajita|floja|bajo)$|^menos volumen (?:a|para) la ' + MUSW + '$').test(t);
+    if (sube || baja) {
+      var bare = !conMus && !/\bvolumen de la\b/.test(t);
+      if (bare && (!sonaOpen || hablaMia)) return null;
+      if (!(sonando || pausada) && !conMus) return null;
+      var antes = M.nivel(), n = sube ? M.subir() : M.bajar();
+      if (n === antes) return ok(sube ? 'Ya está al máximo.' : 'Ya está al mínimo. Si quieres, la quito.');
+      return ok((sube ? 'Más alta' : 'Más baja') + ' (nivel ' + n + ' de ' + M.NIVELES + ').');
+    }
+    var mx = /^(?:ponla|ponlo|pon la musica|pon la cancion|sube la musica|sube la cancion) (?:al|a su|en el) (?:maximo|tope)$|^(?:musica|cancion) (?:al )?(?:maximo|tope)$/.test(t) || (sonaOpen && !hablaMia && /^(?:ponla|ponlo) (?:al|a su|en el) (?:maximo|tope)$/.test(t));
+    var mn = /^(?:ponla|ponlo|pon la musica|pon la cancion|baja la musica|baja la cancion) (?:al|en el) minimo$|^(?:musica|cancion) (?:al )?minimo$/.test(t) || (sonaOpen && !hablaMia && /^(?:ponla|ponlo) (?:al|en el) minimo$/.test(t));
+    if (mx || mn) { M.nivel(mx ? M.NIVELES : 1); return ok(mx ? 'Al máximo (nivel ' + M.NIVELES + ').' : 'Al mínimo (nivel 1).'); }
+    var mnv = t.match(/^(?:pon|ponla|pon la musica|volumen de la musica) (?:en |al )?(?:el )?nivel (\d)$/);
+    if (mnv && +mnv[1] >= 1 && +mnv[1] <= M.NIVELES && (conMus || sonaOpen)) { M.nivel(+mnv[1]); return ok('Nivel ' + mnv[1] + ' de ' + M.NIVELES + '.'); }
+
+    // 8) otra / siguiente / esta no
+    var otraBare = /^(?:otra|otra mas|otra cancion|otra musica|otro tema|otro|siguiente|la siguiente|la siguiente cancion|pasa|pasa de esta|pasa de esa|salta|salta esta|cambia|cambiala|cambia de cancion|cambia la cancion|cambia la musica|esta no|esa no|esta cancion no|esa cancion no|no me gusta esta|no me gusta esa|no me gusta esta cancion|quita esta|no quiero esta|ponme otra|pon otra|ponme otra cancion|pon otra cancion|ponme otra musica|pon otra musica|ponme otro tema|pon otra distinta|otra distinta|otra diferente)$/.test(t);
+    var otraMus = new RegExp('^(?:cambia|cambiame|cambiala|pasa|salta|pon|ponme|dame|quiero) ?(?:de |la |esta |esa |otra |una |otra de )?' + MUSW + '(?: distinta| diferente| por otra)?$').test(t) && /cambia|pasa|salta|otra/.test(t);
+    if (otraBare || otraMus) {
+      var hay = M.enContexto() && !hablaMia;
+      if (otraBare && !otraMus && !hay) return null;
+      if (!M.marcadas().length) return ok('No tengo ninguna canción marcada. Márcalas en Ajustes ▸ Música de Mía.', 'curiosa');
+      var r = M.siguiente();
+      if (!r.c) return ok(r.n === 1 ? 'Es la única que tengo marcada ahora mismo. Puedes marcar más o añadir las tuyas en Ajustes ▸ Música de Mía.' : 'No tengo nada que poner.', 'curiosa');
+      return ok('Te pongo «' + r.c.titulo + '».');
+    }
+
+    // 9) «ponme la de X» / «pon el Rising Sun»: solo si X es una canción que tengo marcada
+    var m = t.match(/^(?:me )?(?:pon|ponme|ponnos|pones|reproduce|reproduceme|quiero oir|quiero escuchar|puedes poner(?:me)?|podrias poner(?:me)?) (?:la |el |lo |una |un |esa |esta |aquella )?(?:de |del |cancion |musica |tema |cancion de |musica de |tema de )*(.{2,60})$/);
+    if (m) {
+      var tema = busca(m[1]);
+      if (tema) { M.poner(tema.id); return ok('Te pongo «' + tema.titulo + '».'); }
+    }
+    return null;
+  };
+
+  function jugarUna() {
+    var l = M.marcadas(); if (!l.length) return ok('No tengo ninguna canción marcada. Márcalas en Ajustes ▸ Música de Mía.', 'curiosa');
+    var c = l[Math.floor(Math.random() * l.length)]; M.poner(c.id); return ok('Te pongo «' + c.titulo + '». ¿Te va bien?');
+  }
+  function porApp(app) {
+    var x = null; try { if (window.ACCIONES) x = window.ACCIONES.turno('abre ' + app, 'es'); } catch (e) { x = null; }
+    return x || ok('Vale, abre ' + (app === 'spotify' ? 'Spotify' : 'YouTube') + ' tú; yo no puedo desde aquí.', 'contenta');
+  }
+  var VACIAS = /^(?:de|del|la|el|lo|las|los|una|un|esa|esta|que|me|te|tu|mi|con|por|en|y|o|cancion|musica|tema|temas|cancion|canciones|algo|poco|mas|mia|mias|tuya|tuyas)$/;
+  function busca(q) {
+    var qs = norm(q).replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 2 && !VACIAS.test(w); });
+    if (!qs.length) return null;
+    var mejor = null, pm = 0;
+    M.marcadas().forEach(function (c) {
+      var pajar = ' ' + norm(c.titulo) + ' ' + norm(c.claves || '') + ' ';
+      var p = 0; qs.forEach(function (w) { if (pajar.indexOf(' ' + w + ' ') >= 0 || (w.length >= 5 && pajar.indexOf(' ' + w) >= 0)) p++; });
+      if (p === qs.length && p > pm) { mejor = c; pm = p; }   // todas las palabras tienen que estar
+    });
+    return mejor;
+  }
+
+  window.MUSICA = M;
+})();
