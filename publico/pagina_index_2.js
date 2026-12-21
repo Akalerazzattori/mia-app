@@ -2283,9 +2283,21 @@ function sinCerebroFrase(raw,d){d=d||{};if(raw!==ULT_RAW&&ULT_RAW)return;
  try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(er){})}catch(er){}
  say(r,'curiosa',followUp)}
 setInterval(function(){if(!CAIDO||!REMOTO)return;fetchT('/perfil',4000).then(function(){CAIDO=0;modoMini(false);diag('Vuelvo a tener el ordenador de casa ✓')}).catch(function(){})},20000);
-if('serviceWorker' in navigator&&location.protocol==='https:'){var swHabia=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(function(){});
- // la app abre al momento con la copia guardada; si al abrir llega una versión nueva, se recarga una vez (solo si aún no estás hablando con ella)
- navigator.serviceWorker.addEventListener('controllerchange',function(){if(swHabia&&performance.now()<30000&&!speaking&&!(committed+interim).trim()&&!$('typed').value)location.reload()})}
+if('serviceWorker' in navigator&&location.protocol==='https:'){var swHabia=!!navigator.serviceWorker.controller,swRecarga=false;
+ // v187: la app instalada se actualiza sola. Busca versión nueva al abrir, al volver a ella (el móvil la deja dormida, no la cierra), al recuperar la conexión y cada 30 min.
+ // Al llegar la nueva: si no estás hablando con ella se recarga al momento; si estás, sale un aviso «Hay versión nueva» y se recarga al tocarlo o en cuanto quedes libre. La sesión (cookie) y los datos (localStorage/IndexedDB) no se tocan.
+ var libre=function(){return !speaking&&!(committed+interim).trim()&&!$('typed').value};
+ var avisoSW=function(){if($('swAviso'))return;var d=document.createElement('button');d.id='swAviso';d.type='button';d.textContent='✨ Hay versión nueva · toca para actualizar';
+  d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:99999;padding:10px 16px;border-radius:20px;border:1px solid #c9a24a;background:#1b1419;color:#f3e9d2;font:600 14px system-ui,sans-serif;box-shadow:0 4px 18px #0008';
+  d.onclick=function(){recargaSW()};document.body.appendChild(d)};
+ var recargaSW=function(){if(swRecarga)return;swRecarga=true;location.reload()};
+ var hayNueva=function(){if(!swHabia||swRecarga)return;if(libre())recargaSW();else avisoSW()};
+ navigator.serviceWorker.register('sw.js').then(function(reg){
+  var mira=function(){try{reg.update().catch(function(){})}catch(er){}};
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){mira();if($('swAviso')&&libre())recargaSW()}});
+  window.addEventListener('online',mira);setInterval(mira,30*60*1000);
+ }).catch(function(){});
+ navigator.serviceWorker.addEventListener('controllerchange',hayNueva)}
 
 /* ---------- pensamiento local (🤫) y energía ---------- */
 var PRIV={local:false,sin_memoria:false,piper:true},ESC_L=false;
