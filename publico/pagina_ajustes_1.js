@@ -6,8 +6,8 @@ function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&
 var VUELTA = location.origin + location.pathname;
 
 /* ---------- apartados: lista principal y una página por apartado (#cuenta, #cerebros…) ---------- */
-var NOMBRES = { cuenta: 'Tu cuenta', plus: 'Mía Plus', cerebros: 'Cerebros y energía', conectores: 'Conectores', tu: 'Personalización', memoria: 'Memoria y datos', ayuda: 'Ayuda y denuncias', creador: 'Creador' };
-var ICONO = { cuenta: 'cuenta', plus: 'plus', cerebros: 'cerebros', conectores: 'conectores', tu: 'personalizacion', memoria: 'memoria', ayuda: 'ayuda', creador: 'creador' };
+var NOMBRES = { cuenta: 'Tu cuenta', plus: 'Mía Plus', cerebros: 'Cerebros y energía', conectores: 'Conectores', tu: 'Personalización', musica: 'Música de Mía', memoria: 'Memoria y datos', ayuda: 'Ayuda y denuncias', creador: 'Creador' };
+var ICONO = { cuenta: 'cuenta', plus: 'plus', cerebros: 'cerebros', conectores: 'conectores', tu: 'personalizacion', musica: 'voz', memoria: 'memoria', ayuda: 'ayuda', creador: 'creador' };
 function mostrar() {
   var h = location.hash.slice(1); if (!NOMBRES[h]) h = '';
   document.body.classList.toggle('en-pag', !!h);
@@ -406,6 +406,8 @@ MEM.listo.then(CUENTA.exigir).then(function () {
   $('musIntro').addEventListener('change', function () { M.elegirIntro($('musIntro').value); });
   $('musNiv').addEventListener('input', function () { M.nivel(+$('musNiv').value); $('musNivT').textContent = M.nivel() + ' de ' + M.NIVELES; });
   $('musProbar').addEventListener('click', function () { M.parar(); window.__musica_hecha = false; M.iniciar(true); $('musMsg').textContent = 'Probando…'; setTimeout(function () { $('musMsg').textContent = 'Estado: ' + M.diag() + '. Si no oyes nada: sube el volumen del iPhone y mira el interruptor de silencio.'; }, 1800); });
+  $('musTono').addEventListener('click', function () { $('musMsg').textContent = M.pruebaTono() + '. ¿Lo oyes? Si oyes el pitido pero no la intro, el problema es la intro.'; });
+  $('musEl').addEventListener('click', function () { $('musMsg').textContent = M.pruebaElemento() + '. ¿La oyes?'; });
   $('musAdd').addEventListener('click', function () { $('musArch').click(); });
   $('musArch').addEventListener('change', function () {
     var fs = Array.prototype.slice.call($('musArch').files || []), msgs = [];

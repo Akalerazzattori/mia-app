@@ -3100,9 +3100,11 @@ document.addEventListener('click',function(){if(AUDIO_GESTO)return;AUDIO_GESTO=t
  else if(au.paused)AUDIO_GESTO=false},true);
 /* v189: el iPhone solo desbloquea el sonido con un gesto «de verdad» (touchend, click o tecla); pointerdown no cuenta. Sin esto, tocar fuera del micro no desbloqueaba nada y Mía solo escribía. Se repite si el navegador sigue sin dejar sonar. */
 var GESTO_OK=false;
-window.MIA_HABLA=function(){return speaking};   // v190: la música baja mientras habla Mía (`speaking` no es global)
-function gestoReal(){if(GESTO_OK)return;GESTO_OK=true;try{desbloquearAudio()}catch(e){}try{if(window.MUSICA)MUSICA.iniciar()}catch(e){}try{if(SALUDO_PEND&&active)saludarYa()}catch(e){}}
+window.MIA_HABLA=function(){return speaking}; window.MIA_DIAG=function(m){try{diag(m,1)}catch(e){}};   // v190: la música baja mientras habla Mía (`speaking` no es global)
+function gestoReal(e){if(e&&e.isTrusted===false)return;   // un .click() de la propia app (arranque automático) no es un gesto: no gasta el desbloqueo
+ if(GESTO_OK&&!(window.MUSICA&&MUSICA.dormida&&MUSICA.dormida()))return;GESTO_OK=true;try{desbloquearAudio()}catch(e){}try{if(window.MUSICA)MUSICA.iniciar()}catch(e){}try{if(SALUDO_PEND&&active)saludarYa()}catch(e){}}
 ['touchend','click','keydown'].forEach(function(ev){document.addEventListener(ev,gestoReal,true)});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&Date.now()-T_OCULTA>15000)GESTO_OK=false;else if(document.visibilityState==='hidden')T_OCULTA=Date.now()});var T_OCULTA=Date.now();   // v191: al volver a la app, el siguiente toque vuelve a desbloquear sonido y música
 setInterval(function(){var b=$('toca');if(!b)return;var ver=!GESTO_OK&&(SALUDO_PEND||!AUDIO_OK)&&Date.now()-T_ABRIR>900;b.style.display=ver?'':'none'},300);
 var T_ABRIR=Date.now();
 document.addEventListener('pointerdown',function(){if(!AUDIO_OK){desbloquearAudio();PRIMER_TOQUE=Date.now();setTimeout(function(){if(SALUDO_PEND){saludarYa()}else if(active&&!speaking)startSR()},0)}},true);

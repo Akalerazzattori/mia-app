@@ -109,19 +109,38 @@
   }
   function cortaActual() { var f = fuente, n = nFade; fuente = null; nFade = null; sonando = false; if (f) { try { if (ctx && n) { n.gain.cancelScheduledValues(ctx.currentTime); n.gain.setTargetAtTime(0, ctx.currentTime, 0.12); } setTimeout(function () { try { f.onended = null; f.stop(); } catch (e) {} }, 600); } catch (e) {} } }
 
+  // La intro se baja y se decodifica ANTES del toque (con un contexto sin conexión, que no necesita gesto), para poder arrancarla de forma síncrona dentro del toque: en iPhone todo lo que se hace después de un `await` ya no cuenta como gesto.
+  var PRE = {};
+  M.precarga = function () {
+    var c = M.intro(); if (!c || c.mia || PRE[c.id] || PRE['_p' + c.id]) return; PRE['_p' + c.id] = true;
+    var OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OC) return;
+    fetch(c.url).then(function (r) { if (!r.ok) throw new Error('musica ' + r.status); return r.arrayBuffer(); }).then(function (ab) {
+      var oc = new OC(1, 1, 44100);
+      return new Promise(function (ok, mal) { var p = oc.decodeAudioData(ab, ok, mal); if (p && p.then) p.then(ok, mal); });
+    }).then(function (b) { PRE[c.id] = b; }).catch(function (e) { PRE['_p' + c.id] = false; ULT_ERR = 'precarga: ' + String((e && (e.message || e.name)) || e); });
+  };
+  var INFO = '';
+  function infoBuf(b) {
+    try { var pico = 0, d = b.getChannelData(0), paso = Math.max(1, Math.floor(d.length / 20000)); for (var i = 0; i < d.length; i += paso) { var v = Math.abs(d[i]); if (v > pico) pico = v; }
+      return 'buffer ' + b.duration.toFixed(1) + ' s, ' + b.numberOfChannels + ' can., ' + b.sampleRate + ' Hz, pico ' + pico.toFixed(3); } catch (e) { return 'buffer ?'; }
+  }
+  function arranca(c, modo, b, mi) {
+    var f = ctx.createBufferSource(); f.buffer = b; var n = ctx.createGain(); f.connect(n); n.connect(nDuck); INFO = infoBuf(b);
+    t0 = ctx.currentTime;
+    if (modo === 'intro') { n.gain.setValueAtTime(1, t0); n.gain.setValueAtTime(1, t0 + PLENO_MS / 1000); n.gain.linearRampToValueAtTime(FONDO, t0 + PLENO_MS / 1000 + BAJADA_S); }
+    else { n.gain.setValueAtTime(0.0001, t0); n.gain.linearRampToValueAtTime(1, t0 + 1.5); var fin = t0 + b.duration; n.gain.setValueAtTime(1, Math.max(t0 + 1.5, fin - 3)); n.gain.linearRampToValueAtTime(0.0001, fin); }
+    f.onended = function () { if (mi === fichaN) { sonando = false; cargando = false; ultimaVez = Date.now(); } };
+    fuente = f; nFade = n; f.start(0); sonando = true; cargando = false; ultimaVez = Date.now(); return true;
+  }
   // Pone una canción. modo 'intro': 4,5 s fuerte y baja a fondo. modo 'tema': entra suave y sigue.
   function poner(c, modo) {
     if (!c || !grafo()) return Promise.resolve(false);
     var mi = ++fichaN; cortaActual(); cargando = true; pausada = false; try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
     actualId = c.id; ultimaVez = Date.now();
+    if (PRE[c.id] && typeof PRE[c.id] === 'object') { try { return Promise.resolve(arranca(c, modo, PRE[c.id], mi)); } catch (e) { ULT_ERR = 'arranque: ' + String(e && e.message || e); cargando = false; return Promise.resolve(false); } }
     return datos(c).then(decodificar).then(function (b) {
       if (mi !== fichaN) return false;
-      var f = ctx.createBufferSource(); f.buffer = b; var n = ctx.createGain(); f.connect(n); n.connect(nDuck);
-      t0 = ctx.currentTime;
-      if (modo === 'intro') { n.gain.setValueAtTime(1, t0); n.gain.setValueAtTime(1, t0 + PLENO_MS / 1000); n.gain.linearRampToValueAtTime(FONDO, t0 + PLENO_MS / 1000 + BAJADA_S); }
-      else { n.gain.setValueAtTime(0.0001, t0); n.gain.linearRampToValueAtTime(1, t0 + 1.5); var fin = t0 + b.duration; n.gain.setValueAtTime(1, Math.max(t0 + 1.5, fin - 3)); n.gain.linearRampToValueAtTime(0.0001, fin); }
-      f.onended = function () { if (mi === fichaN) { sonando = false; cargando = false; ultimaVez = Date.now(); } };
-      fuente = f; nFade = n; f.start(t0); sonando = true; cargando = false; ultimaVez = Date.now(); return true;
+      return arranca(c, modo, b, mi);
     }).catch(function (e) { ULT_ERR = String((e && (e.message || e.name)) || e || 'error'); if (mi === fichaN) { cargando = false; sonando = false; } return false; });
   }
 
@@ -137,6 +156,7 @@
     var c = M.intro(); if (!c) return;
     if (!forzar) window.__musica_hecha = true;
     poner(c, 'intro');
+    if (!forzar) setTimeout(function () { try { if (window.MIA_DIAG && (!ctx || ctx.state !== 'running' || !sonando)) window.MIA_DIAG('🎵 La música no ha arrancado (' + M.diag() + ')'); } catch (e) {} }, 1800);
   };
   // Milisegundos que faltan para que acabe el tramo «a volumen normal» (para retrasar el saludo de Mía).
   M.espera = function () {
@@ -151,8 +171,18 @@
   M.parar = function () { fichaN++; cargando = false; pausada = false; cortaActual(); try { if (ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) {} };
   M.pausar = function () { if (!sonando || pausada) return false; pausada = true; try { ctx.suspend(); } catch (e) {} return true; };
   M.seguir = function () { if (!pausada) return false; pausada = false; try { ctx.resume(); } catch (e) {} ultimaVez = Date.now(); return true; };
+  // Pruebas de contraste para saber DÓNDE falla en un aparato: un tono simple de Web Audio y la intro por un <audio> normal.
+  M.pruebaTono = function () {
+    if (!grafo()) return 'No hay Web Audio';
+    try { despierta(); var o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 440; g.gain.value = 0.25; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 1.2); return 'Tono de 1 s lanzado (contexto ' + ctx.state + ')'; } catch (e) { return 'Error: ' + e.message; }
+  };
+  var EL = null;
+  M.pruebaElemento = function () {
+    var c = M.intro() || CAT[0]; try { if (EL) { EL.pause(); } EL = new Audio(c.url); EL.volume = 1; var p = EL.play(); if (p && p.catch) p.catch(function (e) { ULT_ERR = 'elemento: ' + (e && e.name); }); return 'Intro por <audio> lanzada'; } catch (e) { return 'Error: ' + e.message; }
+  };
   M.sonando = function () { return sonando && !pausada; };
-  M.diag = function () { return 'contexto: ' + (ctx ? ctx.state : 'sin crear') + ' · ' + (sonando ? 'sonando' : cargando ? 'cargando' : 'parada') + ' · nivel ' + M.nivel() + ' de ' + NIV.length + (ULT_ERR ? ' · error: ' + ULT_ERR : '') + (/iP(hone|ad|od)/.test(navigator.userAgent || '') ? ' · audioSession: ' + ((navigator.audioSession && navigator.audioSession.type) || 'no hay') : ''); };
+  M.dormida = function () { return !!(ctx && ctx.state === 'suspended' && !pausada && M.encendida()); };   // el contexto existe pero el iPhone aún no lo ha despertado
+  M.diag = function () { return (INFO ? INFO + ' · ' : '') + (nFade && nDuck && nVol ? 'ganancias ' + nFade.gain.value.toFixed(2) + '/' + nDuck.gain.value.toFixed(2) + '/' + nVol.gain.value.toFixed(2) + ' · ' : '') + 'contexto: ' + (ctx ? ctx.state : 'sin crear') + ' · ' + (sonando ? 'sonando' : cargando ? 'cargando' : 'parada') + ' · nivel ' + M.nivel() + ' de ' + NIV.length + (ULT_ERR ? ' · error: ' + ULT_ERR : '') + (/iP(hone|ad|od)/.test(navigator.userAgent || '') ? ' · audioSession: ' + ((navigator.audioSession && navigator.audioSession.type) || 'no hay') : ''); };
   M.actual = function () { return porId(actualId); };
   M.estado = function () { return { sonando: sonando, pausada: pausada, t: ctx ? ctx.currentTime - t0 : 0, fade: nFade ? nFade.gain.value : null, duck: nDuck ? nDuck.gain.value : null, vol: nVol ? nVol.gain.value : null, id: actualId }; };   // para las pruebas
 
@@ -296,6 +326,16 @@
     });
     return mejor;
   }
+
+  // Cada vez que sales de la app y vuelves (más de 15 s), suena otra vez la intro. En iPhone puede hacer falta un toque: el siguiente gesto la despierta.
+  var oculta = 0;
+  document.addEventListener('visibilitychange', function () {
+    try {
+      if (document.visibilityState === 'hidden') { oculta = Date.now(); if (sonando) M.parar(); }
+      else if (oculta && Date.now() - oculta > 15000 && M.encendida()) { oculta = 0; window.__musica_hecha = false; M.parar(); M.iniciar(); }
+    } catch (e) {}
+  });
+  setTimeout(function () { try { if (M.encendida()) M.precarga(); } catch (e) {} }, 900);
 
   window.MUSICA = M;
 })();
