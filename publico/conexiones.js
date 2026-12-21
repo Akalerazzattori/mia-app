@@ -87,6 +87,7 @@ var CONEX = (function () {
   function textoFlujo(r) { if (!String(r.texto).trim()) throw new Error('respuesta vacía (fin: ' + (r.fin || '?') + ')'); return r.texto; }
 
   /* ---------- Gemini (Google), con clave ---------- */
+  var NO_BUSCA = '\n\nESTA VEZ NO HAS PODIDO BUSCAR EN INTERNET (el buscador no ha respondido): si piden datos de ahora, di en una frase que no puedes mirarlo en este momento; no los inventes ni prometas buscarlos luego.';
   function gemini(sistema, hist, op) {
     var k = clave('gemini'), modelo = op.modelo || 'gemini-flash-latest', sinSis = op.sinSistema;
     sinSis = sinSis || /gemma/.test(modelo);
@@ -110,9 +111,9 @@ var CONEX = (function () {
       }, function (e) {   // ajustes automáticos, como en el Fujitsu
         var cu = e.cuerpo || '';
         if (e.http === 400 && !sinSis && /developer instruction|system instruction|systemInstruction/i.test(cu)) return gemini(sistema, hist, Object.assign({}, op, { sinSistema: 1 }));
-        if (e.http === 400 && op.web && /google_search|grounding|tool/i.test(cu)) return gemini(sistema, hist, Object.assign({}, op, { web: 0 }));
+        if (e.http === 400 && op.web && /google_search|grounding|tool/i.test(cu)) return gemini(sistema + NO_BUSCA, hist, Object.assign({}, op, { web: 0 }));
         if (e.http === 400 && !op.sinPensar && /thinking/i.test(cu)) return gemini(sistema, hist, Object.assign({}, op, { sinPensar: 1 }));
-        if (e.http === 429 && op.web && /ground|google_search/i.test(cu)) return gemini(sistema, hist, Object.assign({}, op, { web: 0 }));
+        if (e.http === 429 && op.web) return gemini(sistema + NO_BUSCA, hist, Object.assign({}, op, { web: 0 }));   // v186: el límite de búsquedas de Google es aparte del de contestar: se reintenta sin buscar y sin marcar el modelo como agotado
         throw e;
       });
   }
