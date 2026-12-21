@@ -380,6 +380,41 @@ MEM.listo.then(CUENTA.exigir).then(function () {
   fetch('version.txt', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) { $('ver').textContent = v ? 'M.I.A. · ' + v.trim() : 'M.I.A.'; }).catch(function () {});
 });
 })();
+
+/* ---------- v188: Música de Mía ---------- */
+(function () {
+  function $(i) { return document.getElementById(i); }
+  var M = window.MUSICA; if (!M || !$('musSw')) return;
+  function pinta() {
+    $('musSw').checked = M.encendida();
+    var sel = $('musIntro'); sel.innerHTML = '';
+    M.todas().forEach(function (c) { if (!M.marcada(c.id)) return; var o = document.createElement('option'); o.value = c.id; o.textContent = c.titulo; sel.appendChild(o); });
+    var it = M.intro(); if (it) sel.value = it.id;
+    $('musNiv').value = M.nivel(); $('musNivT').textContent = M.nivel() + ' de ' + M.NIVELES;
+    var L = $('musLista'); L.innerHTML = '';
+    M.todas().forEach(function (c) {
+      var l = document.createElement('label'); l.className = 'sw';
+      var i = document.createElement('input'); i.type = 'checkbox'; i.checked = M.marcada(c.id);
+      i.addEventListener('change', function () { M.marcar(c.id, i.checked); pinta(); });
+      var sp = document.createElement('span'); sp.textContent = c.titulo + (c.mia ? ' (tuya)' : '');
+      l.appendChild(i); l.appendChild(sp);
+      if (c.mia) { var q = document.createElement('button'); q.type = 'button'; q.textContent = 'Quitar'; q.style.marginLeft = '8px'; q.addEventListener('click', function (e) { e.preventDefault(); M.quitar(c.id).then(pinta); }); l.appendChild(q); }
+      L.appendChild(l);
+    });
+  }
+  $('musSw').addEventListener('change', function () { M.encender($('musSw').checked); });
+  $('musIntro').addEventListener('change', function () { M.elegirIntro($('musIntro').value); });
+  $('musNiv').addEventListener('input', function () { M.nivel(+$('musNiv').value); $('musNivT').textContent = M.nivel() + ' de ' + M.NIVELES; });
+  $('musProbar').addEventListener('click', function () { M.parar(); window.__musica_hecha = false; M.iniciar(true); });
+  $('musAdd').addEventListener('click', function () { $('musArch').click(); });
+  $('musArch').addEventListener('change', function () {
+    var fs = Array.prototype.slice.call($('musArch').files || []), msgs = [];
+    $('musMsg').textContent = 'Guardando…';
+    fs.reduce(function (p, f) { return p.then(function () { return M.anadir(f).then(function (r) { msgs.push(r.msg); }); }); }, Promise.resolve()).then(function () { $('musMsg').textContent = msgs.join(' '); $('musArch').value = ''; pinta(); });
+  });
+  pinta();
+})();
+
 /* v181: cerebro pequeño en el aparato (opcional) */
 (function () {
   var bt = document.getElementById('cerLocalBt'), es = document.getElementById('cerLocalEst'); if (!bt || !window.CEREBRO_LOCAL) return;

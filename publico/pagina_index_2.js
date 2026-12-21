@@ -321,7 +321,8 @@ function estadoRespuesta(t){var f=fichaEstado();
 function vigilar(){clearTimeout(followTimer);if(active&&!LOCAL)followTimer=setTimeout(function(){if(active&&!speaking&&!EDIT&&!(committed+interim).trim())dormir()},DORMIR_MS)}
 function dormir(){if(active)$('go').click()}
 // saludar en voz alta en cuanto haya un toque (el móvil y Chrome no dejan hablar antes)
-function saludarYa(){if(!SALUDO_PEND||!active)return;var t=SALUDO_PEND;SALUDO_PEND='';status(textoEstado());say(t,'contenta',followUp)}
+function despuesIntro(fn){var w=0;try{w=window.MUSICA?MUSICA.espera():0}catch(e){}if(w>0)setTimeout(function(){if(active)fn()},w);else fn()}   // v188: la intro suena 4,5 s antes de que Mía salude
+function saludarYa(){if(!SALUDO_PEND||!active)return;var t=SALUDO_PEND;SALUDO_PEND='';status(textoEstado());try{if(MUSICA.espera()>0)$('mia').textContent=t}catch(e){}despuesIntro(function(){say(t,'contenta',followUp)})}
 function norm(s){return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}
 /* v132: arriba ya no va la hora: va «Mía» y, debajo, la versión en pequeño */
 (function(){try{var v=$('ver');v.setAttribute('data-v',v.textContent.replace('M.I.A. · ',''))}catch(e){}})();
@@ -1984,6 +1985,9 @@ function reply(raw,reint){window.RAW_ACT=raw;
  // v176 (sin publicar): acciones en el móvil (src/web/acciones.js): «pon X en YouTube», «llama al 612…», «llévame a…», «mándale un whatsapp…». Siempre pregunta «¿Lo hago?» y espera un sí; antes que la nube
  if(window.ACCIONES&&!reint){var acn=null;try{acn=ACCIONES.turno(raw,LG())}catch(eac){acn=null}
   if(acn){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw;traza(raw,'accion'+(acn.accion?'-'+acn.accion:''));info(acn.src||'🐴 Pony · mi móvil, sin gastar nada');setEmo(acn.e||'curiosa');setTimeout(function(){say(acn.r,acn.e||'curiosa',followUp)},250);return}}
+ // v188 (sin publicar): órdenes de la música propia (src/web/musica.js): «ponme música» (pregunta Spotify, YouTube o una mía), «otra», «esta no», «sube/baja la música», «para», «ponme la del Rising Sun». Estrictas: lo corto solo vale con música en contexto y nunca mientras Mía habla; lo que nombra YouTube/Spotify lo lleva acciones.js; lo que no encaja sigue su camino
+ if(window.MUSICA&&MUSICA.orden&&!reint&&LG()==='es'){var mso=null;try{mso=MUSICA.orden(raw,t)}catch(ems){mso=null}
+  if(mso){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw;traza(raw,'musica');if(mso.pend)try{pend(mso.pend)}catch(epn){}info(mso.src||'🎵 Música de Mía · en tu móvil, sin gastar nada');setEmo(mso.e||'contenta');setTimeout(function(){say(mso.r,mso.e||'contenta',followUp)},250);return}}
  if(PRIV.local&&busquedaPriv()){var xpp=explicitaPriv(t),nws=!xpp&&/\b(?:noticias|titulares|ultima hora)\b/.test(t)&&!/\b(?:no quiero|no vull)\b/.test(t);   // v172: «busca en internet…» con permiso, en modo privado
   if(xpp||nws){if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}
    var dpr=function(r,e,via,src){traza(raw,'privado-'+via);if(src)info(src);try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(r,e||'curiosa',followUp)};
@@ -2964,7 +2968,7 @@ if(REMOTO){try{$('aj').style.display='none'}catch(e){}}
 if(window.MIA_WEB&&!/[?&]emos=1/.test(location.search)){try{$('emosdet').style.display='none'}catch(e){}}   // probar emociones: solo para pruebas en casa, no para quien usa la app
 function empezarOido(){
  if(REMOTO){LOCAL=false;clearInterval(oidoT);hablarTrasActivar=false;DESPERTADAS++;diag(SORDA?L('En este aparato no puedo oírte: escríbeme con ⌨','En aquest aparell no et puc sentir: escriu-me amb ⌨','I can\'t hear you on this device: type to me'):L('Lista ✓','Llesta ✓','Ready ✓'),SORDA);despiertaLocal();
-  var sal=saludoTxt();if(!AUDIO_OK){SALUDO_PEND=sal;$('mia').textContent=sal;status(textoEstado());probarSonidoSolo()}else say(sal,'contenta',followUp);return}
+  var sal=saludoTxt();if(!AUDIO_OK){SALUDO_PEND=sal;$('mia').textContent=sal;status(textoEstado());probarSonidoSolo()}else{try{if(window.MUSICA&&MUSICA.espera()>0)$('mia').textContent=sal}catch(e){}despuesIntro(function(){say(sal,'contenta',followUp)})}return}
  fetch('/oido').then(function(r){return r.json()}).then(function(o){
   if(o.estado==='ok'){LOCAL=true;oidoN=o.n;status('Escuchando en local · di «Oye, Mía»');diag('Oído local ✓ (nada sale del ordenador hasta que dices «Oye, Mía»)');clearInterval(oidoT);oidoT=setInterval(mirarOido,350);if(hablarTrasActivar){hablarTrasActivar=false;despiertaLocal()}}
   else if(o.estado==='preparando'||o.estado==='reintentando'){status('Preparando el oído local…');diag((o.detalle||'')+' Espera un poco.');setTimeout(function(){if(active)empezarOido()},4000)}
@@ -2991,7 +2995,7 @@ try{bc=new BroadcastChannel('mia');bc.onmessage=function(m){var d=m.data||{};
  if(d.t==='recargar'){setTimeout(function(){location.reload()},4500);return}
  if(d.t==='mando'&&d.id!==MYID){cedida=true}if(d.t==='mando'&&d.id!==MYID&&active){active=false;try{rec.onend=null;rec.abort()}catch(e){}try{au.pause()}catch(e){}speechSynthesis.cancel();uiOff();status('Abierta en otra ventana');diag('Mía ya está abierta en otra ventana de este ordenador. Cierra esta (o pulsa ⏻ para usar esta).',1)}}}catch(e){}
 function mando(){try{bc&&bc.postMessage({t:'mando',id:MYID})}catch(e){}}
-function uiOff(){bloqueado=false;holding=false;$('go').classList.remove('on');$('go').title='Despertar';awake=false;SALUDO_PEND='';clearTimeout(followTimer);if(OIDO_G)OIDO_G.apagar();rest();status(textoEstado())}
+function uiOff(){try{if(window.MUSICA)MUSICA.parar()}catch(e){}bloqueado=false;holding=false;$('go').classList.remove('on');$('go').title='Despertar';awake=false;SALUDO_PEND='';clearTimeout(followTimer);if(OIDO_G)OIDO_G.apagar();rest();status(textoEstado())}
 function micError(err){
  var n=err&&err.name,msg,inFrame=false;try{inFrame=window.top!==window.self}catch(e){inFrame=true}
  if(inFrame)msg='Estás viendo la página dentro de otra app, que bloquea el micrófono. Ábrela directamente en Chrome.';
@@ -3039,6 +3043,7 @@ function probarSonidoSolo(){
 }
 function desbloquearAudio(){
  AUDIO_OK=true;
+ try{if(window.MUSICA)MUSICA.iniciar()}catch(e){}   // v188: la música empieza con el primer toque
  try{au.src=SILENCIO;var p=au.play();if(p&&p.catch)p.catch(function(){})}catch(e){}
  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
  try{if('speechSynthesis' in window)speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}

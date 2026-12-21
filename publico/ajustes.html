@@ -146,6 +146,17 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
  <details><summary><img class="ii" src="iconos/diario.webp" alt="" draggable="false">Diario y costumbres</summary><div class="res" id="diario"></div><div class="fila"><button id="reflex">Reflexionar ahora</button></div></details>
  <h3 class="blq">Avisos</h3>
  <label class="sw"><input type="checkbox" id="avisosSw"><span><b>🔔 Avisos de recordatorios.</b> <span class="peq">Para que tus recordatorios suenen aunque cierres la app. Solo los que tú le pidas a Mía: nada de publicidad. El texto se queda en este aparato. <span id="avisosNota"></span></span></span></label>
+ <h3 class="blq">🎵 Música de Mía</h3>
+ <label class="sw"><input type="checkbox" id="musSw"><span><b>Música al arrancar.</b> <span class="peq">Al tocar la pantalla suena el inicio de una canción y baja sola cuando Mía te habla. Son canciones libres de derechos, con sus créditos en Créditos y licencias.</span></span></label>
+ <label for="musIntro" style="display:block;margin-top:10px">Canción con la que te abre Mía</label>
+ <div class="fila"><select id="musIntro" style="flex:1;min-width:0;background:#0e0a0e;color:#e8ecff;border:1px solid #4a3a44;border-radius:10px;padding:10px;font-size:16px"></select><button id="musProbar">▶ Probar</button></div>
+ <label for="musNiv" style="display:block;margin-top:10px">Volumen de la música</label>
+ <div class="fila"><input type="range" id="musNiv" min="1" max="5" step="1" style="flex:1"><span class="peq" id="musNivT"></span></div>
+ <label style="display:block;margin-top:10px">Canciones que pueden sonar</label>
+ <div id="musLista"></div>
+ <div class="fila"><button id="musAdd">➕ Añadir mis canciones</button><input type="file" id="musArch" accept="audio/*,.mp3,.wav,.m4a,.ogg" multiple hidden></div>
+ <div class="peq" id="musMsg"></div>
+ <div class="peq">Marca o desmarca las que quieras. Las que añadas (MP3, WAV, M4A u OGG, hasta 25 MB cada una) se quedan <b>solo en este aparato</b>: no se suben a ningún sitio. Usa solo música tuya o libre de derechos. Para pedirlas por voz: «ponme la de…» con su nombre, «otra», «esta no», «sube la música». Más canciones libres llegarán después, para bajarlas cuando tengas Wi‑Fi.</div>
 </div>
 
 <div class="sec pag" id="s-memoria" data-pag="memoria">
@@ -235,6 +246,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
 <script src="acceso.js"></script>
 <script src="conectores.js"></script>
 <script src="voz_piper.js"></script>
+<script src="musica.js"></script>
 <script src="avisos.js"></script>
 <script src="pagina_ajustes_1.js"></script>
 </body>
