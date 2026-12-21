@@ -124,6 +124,8 @@
 
   // La intro: la llama desbloquearAudio() con el primer toque. Una sola vez por carga (o a la fuerza, desde «Probar» en Ajustes).
   M.iniciar = function (forzar) {
+    try { if (ctx && ctx.state === 'suspended' && !pausada) ctx.resume(); } catch (e) {}   // iPhone: solo un gesto real lo despierta; cada llamada lo intenta otra vez
+    try { if (/iP(hone|ad|od)/.test(navigator.userAgent || '') && navigator.audioSession && !window.speaking) navigator.audioSession.type = 'playback'; } catch (e) {}   // que suene aunque el interruptor de silencio esté puesto
     if (sonando || cargando) { if (!forzar) return; }
     if (!forzar && (!M.encendida() || window.__musica_hecha)) return;
     var c = M.intro(); if (!c) return;
