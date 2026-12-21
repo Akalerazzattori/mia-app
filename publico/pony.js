@@ -413,6 +413,17 @@ var PONY = (function () {
 
   function taparS(x) { return window.SENS ? SENS.tapar(x) : x; }   // v168
 
+  // v181: lo que lee el cerebro pequeño (formato corto v2.2): últimos turnos alternos y las capas persona / prefiere / estado
+  function turnosAlternos(prev) {
+    var out = [], esp = 'user';
+    (prev || []).forEach(function (x) { if (x.role === esp) { out.push(taparS(String(x.content || '')).slice(0, 300)); esp = esp === 'user' ? 'assistant' : 'user'; } });
+    if (out.length % 2 === 1) out.pop();   // ha de acabar en lo que dijo Mía: la frase nueva va detrás
+    return out;
+  }
+  function capasLocal(pv) {
+    var estado = pv.local ? 'privado' : (typeof navigator !== 'undefined' && navigator.onLine === false ? 'sin_internet' : (permisoNube() === true ? 'grande' : 'sin_grande'));
+    return { nombre: nombre(), hechos: hechos().slice(-5), prefiere: prefs().join('; '), estado: estado };
+  }
   function preguntar(texto, lang, tono, op) {
     op = op || {}; texto = String(texto || '').slice(0, 1500);
     // v168: contraseñas, claves y números de tarjeta o cuenta se tapan ANTES de que nada salga hacia la nube (ni se guarden en la memoria)
@@ -423,6 +434,14 @@ var PONY = (function () {
       var fija = solo ? null : (confirmarNombre(texto) || ordenesMemoria(texto, prevUser) || ordenesAprender(texto));
       if (fija) { guardarCharla(conv, 'user', texto); guardarCharla(conv, 'assistant', fija); return { reply: fija, emotion: 'contenta', modelo: 'minipony', recuerdos: 0, energia: energia() }; }
       var ot = otraPersona(texto), esOtra = ot[0], quien = ot[1];
+      // v181: cerebro pequeño del aparato (opcional). Va después de lo fijo, lo de salud y las órdenes de memoria; solo encargos, búsquedas, acciones y charla ligera
+      var loc = (!solo && !esOtra && window.CEREBRO_LOCAL && CEREBRO_LOCAL.estado().listo && !esSalud(texto) && !tapado.tipos.length && !ordenColada(texto) && !vetado(texto))
+        ? CEREBRO_LOCAL.contestar(texto, turnosAlternos(prev), capasLocal(pv)) : Promise.resolve(null);
+      return loc.then(function (x) {
+        if (x) { guardarCharla(conv, 'user', texto); guardarCharla(conv, 'assistant', x.reply); return { reply: x.reply, emotion: x.emotion, modelo: 'local', recuerdos: 0, energia: energia() }; }
+        return resto();
+      });
+      function resto() {
       if (pv.local && !solo) return { local: 1, privado: pv, energia: energia() };
       // v150: sin permiso para la nube (o aún sin contestar) contesta Pony; lo de salud sin permiso, también
       if (!solo && permisoNube() !== true) return { local: 1, privado: pv, permiso: permisoNube() === null ? 'pedir' : 'no', energia: energia() };
@@ -526,6 +545,7 @@ var PONY = (function () {
         }
         return siguiente();
       });
+      }
     });
   }
 

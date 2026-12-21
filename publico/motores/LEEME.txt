@@ -7,3 +7,9 @@ Se sirven desde la propia app: no dependen de terceros y funcionan sin internet.
   piper-phonemize (MIT) y espeak-ng con sus datos (GPL-3.0-or-later).
   https://github.com/rhasspy/piper-phonemize · https://github.com/espeak-ng/espeak-ng
   Código fuente de espeak-ng disponible en ese enlace, como pide la GPL.
+
+Cerebro pequeño de Mía en el aparato (v181):
+- wllama/wllama.min.js, wllama/wllama.wasm: @wllama/wllama 4.1.0 (llama.cpp en WebAssembly), licencia MIT.
+  https://github.com/ngxson/wllama
+  Ejecuta el modelo mia-v3-q4_k_m.gguf (Qwen3.5-0.8B + LoRA propia, formato corto v2.2), que NO va en la app: se baja aparte
+  una sola vez desde el alojamiento de modelos y queda guardado en el aparato. Lo usa cerebro_local.js.
