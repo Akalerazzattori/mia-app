@@ -21,7 +21,7 @@
 
   // `speaking` vive dentro de la app (no es global): mia.html publica MIA_HABLA()
   function habla() { try { return !!(window.MIA_HABLA ? window.MIA_HABLA() : window.speaking); } catch (e) { return false; } }
-  var ULT_ERR = '';
+  var ULT_ERR = '', CONF = 0;
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
   function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   var M = { CAT: CAT, NIVELES: NIV.length, MAX_ARCHIVO: MAX_ARCHIVO, MAX_MIAS: MAX_MIAS };
@@ -172,7 +172,18 @@
     if (!forzar && (!M.encendida() || window.__musica_hecha)) return;
     var c = M.intro(); if (!c) return;
     if (!forzar) window.__musica_hecha = true;
-    if (!forzar && /iP(hone|ad|od)/.test(navigator.userAgent || '')) { try { EL = nuevoEL(c); var q = EL.play(); if (q && q.then) q.then(function () { if (!usaEL) EL.pause(); }, function () {}); } catch (e) {} }   // iPhone: este elemento se desbloquea con el gesto y sirve de reserva
+    if (/iP(hone|ad|od)/.test(navigator.userAgent || '') && !c.mia) {
+      // iPhone: el Web Audio de este aparato sale mudo, pero el <audio> con copia local sí suena. Se lanza aquí mismo, dentro del toque.
+      try {
+        cortaActual(); fichaN++; if (EL) { try { EL.pause(); } catch (e) {} }
+        EL = nuevoEL(c); usaEL = true; EL.volume = 1; actualId = c.id; ultimaVez = Date.now(); pausada = false;
+        var q = EL.play(); sonando = true; cargando = false;
+        EL.onended = function () { sonando = false; ultimaVez = Date.now(); };
+        if (q && q.catch) q.catch(function (e) { if (e && e.name === 'AbortError') return; ULT_ERR = 'elemento: ' + ((e && e.name) || e); sonando = false; });
+        if (!forzar) setTimeout(function () { try { if (EL && !EL.paused) return; if (window.MIA_DIAG) window.MIA_DIAG('🎵 La música no ha arrancado. Motivo: ' + (ULT_ERR || 'el iPhone no ha dado permiso de sonido todavía') + ' (' + M.diag() + ')'); } catch (e) {} }, 2500);
+        return;
+      } catch (e) { ULT_ERR = 'arranque elemento: ' + String(e && e.message || e); }
+    }
     poner(c, 'intro');
     if (!forzar) { var avisa = function (ultimo) { try { if (sonando || (EL && !EL.paused)) return; if (!ultimo && (cargando || (ctx && ctx.state === 'suspended' && !ULT_ERR))) return setTimeout(function () { avisa(true); }, 3500); if (!sonando || !ctx || ctx.state !== 'running') { try { usaEL = true; if (!EL) EL = nuevoEL(c); EL.currentTime = 0; var r2 = EL.play(); if (r2 && r2.catch) r2.catch(function (e) { ULT_ERR = 'elemento: ' + (e && e.name); }); } catch (e) {} }
       if (window.MIA_DIAG) window.MIA_DIAG('🎵 La música no ha arrancado como debía; la pongo por otro camino. Motivo: ' + (ULT_ERR || 'el iPhone no ha dado permiso de sonido todavía') + ' (' + M.diag() + ')'); } catch (e) {} }; setTimeout(function () { avisa(false); }, 1800); }
@@ -181,15 +192,19 @@
   M.espera = function () {
     if (!(sonando || cargando) || actualId !== (M.intro() || {}).id) return 0;
     if (!sonando) return PLENO_MS;
+    if (usaEL && EL) return Math.max(0, Math.round(PLENO_MS - EL.currentTime * 1000));
     return Math.max(0, Math.round(PLENO_MS - (ctx.currentTime - t0) * 1000));
   };
   M.hablando = function (b) {
     b = !!b; if (b === hablandoAhora) return; hablandoAhora = b;
+    if (usaEL && EL && sonando) { try { if (b) EL.pause(); else if (!pausada) EL.play(); } catch (e) {} }   // en iPhone el <audio> no tiene volumen: se calla mientras habla Mía y vuelve
     if (ctx && nDuck) nDuck.gain.setTargetAtTime(b ? HABLANDO : 1, ctx.currentTime, b ? 0.25 : 0.9);
   };
-  M.parar = function () { fichaN++; cargando = false; pausada = false; cortaActual(); try { if (ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) {} };
-  M.pausar = function () { if (!sonando || pausada) return false; pausada = true; try { ctx.suspend(); } catch (e) {} return true; };
-  M.seguir = function () { if (!pausada) return false; pausada = false; try { ctx.resume(); } catch (e) {} ultimaVez = Date.now(); return true; };
+  M.parar = function () { if (usaEL && EL) { try { EL.pause(); } catch (e) {} sonando = false; } fichaN++; cargando = false; pausada = false; cortaActual(); try { if (ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) {} };
+  // Al apagarse el micro se calla la música, salvo la intro: así no se corta si el micro tarda o falla justo al abrir.
+  M.apagaMic = function () { var i = M.intro(); if (sonando && i && actualId === i.id && Date.now() - ultimaVez < 40000) return; M.parar(); };
+  M.pausar = function () { if (!sonando || pausada) return false; pausada = true; if (usaEL && EL) { try { EL.pause(); } catch (e) {} return true; } try { ctx.suspend(); } catch (e) {} return true; };
+  M.seguir = function () { if (!pausada) return false; pausada = false; if (usaEL && EL) { try { EL.play(); } catch (e) {} return true; } try { ctx.resume(); } catch (e) {} ultimaVez = Date.now(); return true; };
   // Pruebas de contraste para saber DÓNDE falla en un aparato: un tono simple de Web Audio y la intro por un <audio> normal.
   M.pruebaTono = function () {
     if (!grafo()) return 'No hay Web Audio';
@@ -238,6 +253,12 @@
     t = t.replace(PREF, '').replace(SUF, '').replace(PREF, '').trim();
     if (!t || t.length > 90) { PEND = null; return null; }
     var pend = PEND && Date.now() - PEND.ts < 120000; PEND = null;
+    // 00) respuesta a «Te pongo X. ¿Te va bien?» → se queda en lo mío, nunca pasa a YouTube/Spotify
+    var conf = CONF && Date.now() - CONF < 120000; CONF = 0;
+    if (conf) {
+      if (/^(?:si|sii+|claro|vale|ok|okey|bien|perfecto|genial|me gusta|me va bien|si si|si claro|si perfecto|muy bien|guay|de acuerdo|esta bien|asi esta bien|dejala|dejala asi|esa)$/.test(t)) return ok('Perfecto, ahí la dejo. 🎶', 'contenta');
+      if (/^(?:no|no gracias|otra|otra mas|esta no|esa no|no me gusta|cambiala|cambia)$/.test(t)) { if (M.marcadas().length > 1) { var rr = M.siguiente(); if (rr.c) { CONF = Date.now(); return ok('Te pongo «' + rr.c.titulo + '». ¿Te va bien?'); } } return ok('Es la única que tengo marcada; puedes añadir más en Ajustes ▸ Música de Mía.', 'curiosa'); }
+    }
 
     // 0) respuesta a «¿Spotify, YouTube o una mía?»
     if (pend) {
@@ -326,7 +347,7 @@
 
   function jugarUna() {
     var l = M.marcadas(); if (!l.length) return ok('No tengo ninguna canción marcada. Márcalas en Ajustes ▸ Música de Mía.', 'curiosa');
-    var c = l[Math.floor(Math.random() * l.length)]; M.poner(c.id); return ok('Te pongo «' + c.titulo + '». ¿Te va bien?');
+    var c = l[Math.floor(Math.random() * l.length)]; M.poner(c.id); CONF = Date.now(); return ok('Te pongo «' + c.titulo + '». ¿Te va bien?');
   }
   function porApp(app) {
     var x = null; try { if (window.ACCIONES) x = window.ACCIONES.turno('abre ' + app, 'es'); } catch (e) { x = null; }

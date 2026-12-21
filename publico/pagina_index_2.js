@@ -1987,7 +1987,7 @@ function reply(raw,reint){window.RAW_ACT=raw;
   if(acn){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw;traza(raw,'accion'+(acn.accion?'-'+acn.accion:''));info(acn.src||'🐴 Pony · mi móvil, sin gastar nada');setEmo(acn.e||'curiosa');setTimeout(function(){say(acn.r,acn.e||'curiosa',followUp)},250);return}}
  // v188 (sin publicar): órdenes de la música propia (src/web/musica.js): «ponme música» (pregunta Spotify, YouTube o una mía), «otra», «esta no», «sube/baja la música», «para», «ponme la del Rising Sun». Estrictas: lo corto solo vale con música en contexto y nunca mientras Mía habla; lo que nombra YouTube/Spotify lo lleva acciones.js; lo que no encaja sigue su camino
  if(window.MUSICA&&MUSICA.orden&&!reint&&LG()==='es'){var mso=null;try{mso=MUSICA.orden(raw,t)}catch(ems){mso=null}
-  if(mso){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw;traza(raw,'musica');if(mso.pend)try{pend(mso.pend)}catch(epn){}info(mso.src||'🎵 Música de Mía · en tu móvil, sin gastar nada');setEmo(mso.e||'contenta');setTimeout(function(){say(mso.r,mso.e||'contenta',followUp)},250);return}}
+  if(mso){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw;traza(raw,'musica');try{if(mso.pend)pend(mso.pend);else if(pendDe()==='cancion'){CTX.p=null;ctxGuarda()}}catch(epn){}info(mso.src||'🎵 Música de Mía · en tu móvil, sin gastar nada');setEmo(mso.e||'contenta');setTimeout(function(){say(mso.r,mso.e||'contenta',followUp)},250);return}}
  if(PRIV.local&&busquedaPriv()){var xpp=explicitaPriv(t),nws=!xpp&&/\b(?:noticias|titulares|ultima hora)\b/.test(t)&&!/\b(?:no quiero|no vull)\b/.test(t);   // v172: «busca en internet…» con permiso, en modo privado
   if(xpp||nws){if(!reint){histPush(t);ULT_RAW=raw;if(TURNO)TURNO.env=raw}
    var dpr=function(r,e,via,src){traza(raw,'privado-'+via);if(src)info(src);try{fetch('/charla',{method:'POST',body:JSON.stringify({tu:raw.trim(),mia:r})}).catch(function(){})}catch(er){}say(r,e||'curiosa',followUp)};
@@ -2995,7 +2995,7 @@ try{bc=new BroadcastChannel('mia');bc.onmessage=function(m){var d=m.data||{};
  if(d.t==='recargar'){setTimeout(function(){location.reload()},4500);return}
  if(d.t==='mando'&&d.id!==MYID){cedida=true}if(d.t==='mando'&&d.id!==MYID&&active){active=false;try{rec.onend=null;rec.abort()}catch(e){}try{au.pause()}catch(e){}speechSynthesis.cancel();uiOff();status('Abierta en otra ventana');diag('Mía ya está abierta en otra ventana de este ordenador. Cierra esta (o pulsa ⏻ para usar esta).',1)}}}catch(e){}
 function mando(){try{bc&&bc.postMessage({t:'mando',id:MYID})}catch(e){}}
-function uiOff(){try{if(window.MUSICA)MUSICA.parar()}catch(e){}bloqueado=false;holding=false;$('go').classList.remove('on');$('go').title='Despertar';awake=false;SALUDO_PEND='';clearTimeout(followTimer);if(OIDO_G)OIDO_G.apagar();rest();status(textoEstado())}
+function uiOff(){try{if(window.MUSICA)MUSICA.apagaMic()}catch(e){}bloqueado=false;holding=false;$('go').classList.remove('on');$('go').title='Despertar';awake=false;SALUDO_PEND='';clearTimeout(followTimer);if(OIDO_G)OIDO_G.apagar();rest();status(textoEstado())}
 function micError(err){
  var n=err&&err.name,msg,inFrame=false;try{inFrame=window.top!==window.self}catch(e){inFrame=true}
  if(inFrame)msg='Estás viendo la página dentro de otra app, que bloquea el micrófono. Ábrela directamente en Chrome.';
