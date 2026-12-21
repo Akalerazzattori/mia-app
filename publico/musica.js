@@ -11,7 +11,13 @@
   var CAT = [
     { id: 'rising_sun_intro', titulo: 'House of the Rising Sun · intro de Mía', url: 'musica/intro_mia.mp3', alt: 'musica/intro_mia.m4a', incluida: true,
       claves: 'house of the rising sun rising sun house sol naciente intro de mia la intro guitarra arranque inicio',
-      credito: 'Arreglo propio sobre melodía tradicional, con el SoundFont FluidR3_GM (licencia MIT, Frank Wen).' }
+      credito: 'Arreglo propio sobre melodía tradicional, con el SoundFont FluidR3_GM (licencia MIT, Frank Wen).' },
+    { id: 'albeniz_sevilla_intro', titulo: 'Albéniz · Sevilla (Suite española) · intro de Mía', url: 'musica/intro_sevilla.mp3', incluida: true,
+      claves: 'sevilla sevillanas albeniz suite espanola intro de albeniz',
+      credito: 'Orquestación propia de «Sevilla» (Suite española, Isaac Albéniz, m. 1909, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
+    { id: 'albeniz_cataluna_intro', titulo: 'Albéniz · Cataluña (Suite española) · intro de Mía', url: 'musica/intro_catalunya.mp3', incluida: true,
+      claves: 'cataluna catalunya curranda albeniz suite espanola intro de albeniz',
+      credito: 'Orquestación propia de «Cataluña» (Suite española, Isaac Albéniz, m. 1909, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' }
   ];
   var NIV = [0.20, 0.40, 0.60, 0.80, 1.0];        // los 5 niveles de volumen
   var TOPE = 1.0;                                  // nunca al máximo del aparato
@@ -151,7 +157,9 @@
   }
   // Pone una canción. modo 'intro': 4,5 s fuerte y baja a fondo. modo 'tema': entra suave y sigue.
   function poner(c, modo) {
-    if (!c || !grafo()) return Promise.resolve(false);
+    if (!c) return Promise.resolve(false);
+    actualId = c.id; ultimaVez = Date.now();
+    if (!grafo()) return Promise.resolve(false);
     var mi = ++fichaN; cortaActual(); cargando = true; pausada = false; try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
     actualId = c.id; ultimaVez = Date.now();
     if (PRE[c.id] && typeof PRE[c.id] === 'object') { try { return Promise.resolve(arranca(c, modo, PRE[c.id], mi)); } catch (e) { ULT_ERR = 'arranque: ' + String(e && e.message || e); cargando = false; return Promise.resolve(false); } }
