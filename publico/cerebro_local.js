@@ -125,5 +125,15 @@
     return Promise.race([gen, tope]).then(function (r) { fin = true; return r; });
   }
 
-  window.CEREBRO_LOCAL = { estado: estado, bajar: bajar, quitar: quitar, vale: vale, contestar: contestar, sistema: sistema, mensajes: mensajes, modelo: MODELO };
+  // medida de velocidad (diagnóstico para probar en un móvil): una respuesta sin tope de tiempo; devuelve ms, caracteres y la respuesta cruda
+  function medir(texto, tokens) {
+    if (!listo || !W) return Promise.resolve({ error: 'no está cargado' });
+    var t0 = Date.now();
+    return W.createChatCompletion({ messages: mensajes([texto || 'hola mía, qué tal estás'], { estado: 'grande' }), max_tokens: tokens || 40, temperature: 0.6, stream: false, chat_template_kwargs: { enable_thinking: false } })
+      .then(function (x) { var r = String((x && x.choices && x.choices[0] && x.choices[0].message && x.choices[0].message.content) || ''); var u = x && x.usage || {};
+        return { ms: Date.now() - t0, chars: r.length, usage: u, respuesta: r, hilos: navigator.hardwareConcurrency }; })
+      .catch(function (e) { return { ms: Date.now() - t0, error: String((e && e.message) || e) }; });
+  }
+
+  window.CEREBRO_LOCAL = { estado: estado, bajar: bajar, quitar: quitar, vale: vale, contestar: contestar, medir: medir, sistema: sistema, mensajes: mensajes, modelo: MODELO };
 })();
