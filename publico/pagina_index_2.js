@@ -3100,6 +3100,7 @@ document.addEventListener('click',function(){if(AUDIO_GESTO)return;AUDIO_GESTO=t
  else if(au.paused)AUDIO_GESTO=false},true);
 /* v189: el iPhone solo desbloquea el sonido con un gesto «de verdad» (touchend, click o tecla); pointerdown no cuenta. Sin esto, tocar fuera del micro no desbloqueaba nada y Mía solo escribía. Se repite si el navegador sigue sin dejar sonar. */
 var GESTO_OK=false;
+window.MIA_HABLA=function(){return speaking};   // v190: la música baja mientras habla Mía (`speaking` no es global)
 function gestoReal(){if(GESTO_OK)return;GESTO_OK=true;try{desbloquearAudio()}catch(e){}try{if(window.MUSICA)MUSICA.iniciar()}catch(e){}try{if(SALUDO_PEND&&active)saludarYa()}catch(e){}}
 ['touchend','click','keydown'].forEach(function(ev){document.addEventListener(ev,gestoReal,true)});
 setInterval(function(){var b=$('toca');if(!b)return;var ver=!GESTO_OK&&(SALUDO_PEND||!AUDIO_OK)&&Date.now()-T_ABRIR>900;b.style.display=ver?'':'none'},300);
