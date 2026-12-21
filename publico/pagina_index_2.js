@@ -3118,10 +3118,12 @@ var ENTRADA=false;try{ENTRADA=REMOTO&&/iP(hone|ad|od)|Android/.test(navigator.us
 function entradaVer(b){var o=$('entra');if(o)o.style.display=b?'flex':'none';ENTRADA_VISIBLE=!!b}
 var ENTRADA_VISIBLE=false;
 if(ENTRADA){entradaVer(true);
- $('entraB').addEventListener('click',function(e){if(e&&e.isTrusted===false)return;entradaVer(false);GESTO_OK=true;
+ $('entra').addEventListener('click',function(e){if(e&&e.isTrusted===false)return;entradaVer(false);GESTO_OK=true;
   try{if(window.MUSICA){window.__musica_hecha=false;MUSICA.parar()}}catch(x){}
-  try{desbloquearAudio()}catch(x){}
-  try{if(!active)$('go').click();else if(SALUDO_PEND)saludarYa()}catch(x){}});
+  try{desbloquearAudio()}catch(x){}   // el toque despierta audio y música
+  try{sfx('despertar')}catch(x){}
+  try{if(window.MIA_CUERPO)MIA_CUERPO.haz('vuelta',2)}catch(x){}   // el robot da un par de trompos y vuelve a su sitio
+  try{if(!active)$('go').click();else if(SALUDO_PEND)saludarYa()}catch(x){}});   // luego habla (el saludo espera a que acabe el tramo fuerte de la intro)
  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&GESTO_OK===false&&Date.now()-T_OCULTA>15000)entradaVer(true)});
 }
 var quiereOn=false;try{quiereOn=REMOTO?!/[?&]auto=0/.test(location.search):(/[?&]auto=1/.test(location.search)||localStorage.getItem('mia_on')==='1')}catch(e){}
