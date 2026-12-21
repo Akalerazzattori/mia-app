@@ -23,6 +23,12 @@
       "id": "3e8b19e0cfbe41ebbba475c6ec396ece"
     }
   ],
+  "r2_buckets": [
+    {
+      "binding": "MODELOS",
+      "bucket_name": "mia-modelos"
+    }
+  ],
   "ai": {
     "binding": "AI"
   },

@@ -1328,6 +1328,29 @@ async function contarCuidado(env, req) {
 }
 
 /* ---------- entrada ---------- */
+/* v181: el modelo del cerebro pequeño (GGUF, ~535 MB) vive en un bucket R2 (binding MODELOS) y se sirve con soporte de Range
+   (el motor del navegador lo baja por trozos y puede reanudar). Solo ficheros .gguf con nombre simple. La web lo pide a la dirección
+   directa de Cloudflare (no pasa por el portero de Render, para no gastar su tráfico), por eso lleva CORS solo para la web pública. */
+async function modeloR2(env, req, p) {
+  const origen = webPublica(env) || '';
+  const cors = { 'Access-Control-Allow-Origin': origen || 'null', 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'Range',
+    'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges, ETag', 'Access-Control-Max-Age': '86400' };
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  const nombre = p.slice('/api/modelo/'.length);
+  if (!env.MODELOS || !/^[a-z0-9][a-z0-9._-]{2,80}\.gguf$/i.test(nombre)) return new Response('No encontrado', { status: 404, headers: cors });
+  const rango = req.headers.get('Range');
+  const o = req.method === 'HEAD' ? await env.MODELOS.head(nombre) : await env.MODELOS.get(nombre, rango ? { range: req.headers } : undefined);
+  if (!o) return new Response('No encontrado', { status: 404, headers: cors });
+  const h = new Headers(cors); o.writeHttpMetadata(h);
+  h.set('Content-Type', 'application/octet-stream'); h.set('ETag', o.httpEtag); h.set('Accept-Ranges', 'bytes'); h.set('Cache-Control', 'public, max-age=31536000, immutable');
+  let status = 200;
+  if (o.range && rango) {
+    const ini = o.range.offset || 0, fin = o.range.length != null ? ini + o.range.length - 1 : o.size - 1;
+    h.set('Content-Range', 'bytes ' + ini + '-' + fin + '/' + o.size); h.set('Content-Length', String(fin - ini + 1)); status = 206;
+  } else h.set('Content-Length', String(o.size));
+  return new Response(req.method === 'HEAD' ? null : o.body, { status, headers: h });
+}
+
 export default {
   async fetch(req, env) {
     req = await delPortero(req, env);
@@ -1356,6 +1379,7 @@ export default {
         if (!segundaLlave(env)) return paginaAdmin(ENTRAR_ADMIN, { error });
         const nonce = await nonceAdmin(env);   // para Google: vale 10 minutos y una sola vez (firmado: no se guarda nada al pintar la página)
         return paginaAdmin(ENTRAR_ADMIN, { google: env.GOOGLE_CLIENT_ID, nonce, error }); }
+      if (p.startsWith('/api/modelo/') && (m === 'GET' || m === 'HEAD' || m === 'OPTIONS')) return await modeloR2(env, req, p);   // v181: el cerebro pequeño (GGUF) se sirve desde R2
       if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
       // contra peticiones desde otras webs: lo que cambia algo tiene que venir de aquí mismo
       // vuelta de Google (modo «ir y volver»): Google envía aquí el carné con un formulario desde accounts.google.com.

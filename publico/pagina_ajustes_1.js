@@ -380,3 +380,20 @@ MEM.listo.then(CUENTA.exigir).then(function () {
   fetch('version.txt', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) { $('ver').textContent = v ? 'M.I.A. · ' + v.trim() : 'M.I.A.'; }).catch(function () {});
 });
 })();
+/* v181: cerebro pequeño en el aparato (opcional) */
+(function () {
+  var bt = document.getElementById('cerLocalBt'), es = document.getElementById('cerLocalEst'); if (!bt || !window.CEREBRO_LOCAL) return;
+  function pintar() {
+    var e = CEREBRO_LOCAL.estado();
+    if (!e.soporta) { bt.hidden = true; es.textContent = 'Tu aparato no tiene memoria suficiente para él.'; return; }
+    bt.textContent = e.listo || e.instalado ? 'Quitar cerebro pequeño' : 'Bajar cerebro pequeño';
+    es.textContent = e.cargando ? ' Bajando…' : e.listo ? ' ✓ Listo.' : e.instalado ? ' Instalado (se carga al abrir la app).' : e.error ? ' ✗ ' + e.error : (e.wifi ? '' : ' Ahora estás con datos móviles: mejor con wifi.');
+  }
+  bt.addEventListener('click', function () {
+    var e = CEREBRO_LOCAL.estado();
+    if (e.listo || e.instalado) { CEREBRO_LOCAL.quitar().then(pintar); return; }
+    bt.disabled = true;
+    CEREBRO_LOCAL.bajar(function (f) { es.textContent = ' Bajando… ' + Math.round(f * 100) + ' %'; }).then(function () { bt.disabled = false; pintar(); });
+  });
+  pintar();
+})();
