@@ -58,6 +58,7 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
 <nav id="menu">
  <a href="#cuenta"><span class="ic"><img class="mi" src="iconos/cuenta.webp" alt="" draggable="false"></span><span><b>Tu cuenta</b><small id="m-cuenta">Correo, sesión, contraseña</small></span><i>›</i></a>
  <a href="#tu"><span class="ic"><img class="mi" src="iconos/personalizacion.webp" alt="" draggable="false"></span><span><b>Personalización</b><small>Voz, aspecto, tu nombre y lo que Mía sabe de ti</small></span><i>›</i></a>
+ <a href="#musica"><span class="ic"><img class="mi" src="iconos/voz.webp" alt="" draggable="false"></span><span><b>🎵 Música de Mía</b><small>La intro al abrir, qué canciones suenan y el volumen</small></span><i>›</i></a>
  <a href="#memoria"><span class="ic"><img class="mi" src="iconos/memoria.webp" alt="" draggable="false"></span><span><b>Memoria y datos</b><small>Modo privado, salud, copia y borrar</small></span><i>›</i></a>
  <a href="#cerebros"><span class="ic"><img class="mi" src="iconos/cerebros.webp" alt="" draggable="false"></span><span><b>Cerebros y energía</b><small id="m-cerebros">Quién contesta y cuánto queda hoy</small></span><i>›</i></a>
  <a href="#conectores"><span class="ic"><img class="mi" src="iconos/conectores.webp" alt="" draggable="false"></span><span><b>Conectores</b><small>Lo que M.I.A. mira por su cuenta</small></span><i>›</i></a>
@@ -146,10 +147,14 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
  <details><summary><img class="ii" src="iconos/diario.webp" alt="" draggable="false">Diario y costumbres</summary><div class="res" id="diario"></div><div class="fila"><button id="reflex">Reflexionar ahora</button></div></details>
  <h3 class="blq">Avisos</h3>
  <label class="sw"><input type="checkbox" id="avisosSw"><span><b>🔔 Avisos de recordatorios.</b> <span class="peq">Para que tus recordatorios suenen aunque cierres la app. Solo los que tú le pidas a Mía: nada de publicidad. El texto se queda en este aparato. <span id="avisosNota"></span></span></span></label>
- <h3 class="blq">🎵 Música de Mía</h3>
+</div>
+
+<div class="sec pag" id="s-musica" data-pag="musica">
+ <h2><img class="ii" src="iconos/voz.webp" alt="" draggable="false">Música de Mía</h2>
  <label class="sw"><input type="checkbox" id="musSw"><span><b>Música al arrancar.</b> <span class="peq">Al tocar la pantalla suena el inicio de una canción y baja sola cuando Mía te habla. Son canciones libres de derechos, con sus créditos en Créditos y licencias.</span></span></label>
  <label for="musIntro" style="display:block;margin-top:10px">Canción con la que te abre Mía</label>
  <div class="fila"><select id="musIntro" style="flex:1;min-width:0;background:#0e0a0e;color:#e8ecff;border:1px solid #4a3a44;border-radius:10px;padding:10px;font-size:16px"></select><button id="musProbar">▶ Probar</button></div>
+ <div class="fila"><button id="musTono">🔔 Solo un pitido</button><button id="musEl">🔈 Intro por otro camino</button></div>
  <label for="musNiv" style="display:block;margin-top:10px">Volumen de la música</label>
  <div class="fila"><input type="range" id="musNiv" min="1" max="5" step="1" style="flex:1"><span class="peq" id="musNivT"></span></div>
  <label style="display:block;margin-top:10px">Canciones que pueden sonar</label>
