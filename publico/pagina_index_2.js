@@ -602,7 +602,7 @@ function say(text,emotion,after,forzar,reanudar){
    u.onend=fin;
    u.onerror=function(ev){var c=ev&&ev.error||'?';if(c==='interrupted'||c==='canceled'){fin();return}
     ULT_VOZ='error: '+c;
-    if(c==='not-allowed'){AUDIO_OK=false;SALUDO_PEND=text;status(textoEstado());diag(L('Toca la pantalla para oírme','Toca la pantalla per sentir-me','Tap the screen to hear me'),1)}
+    if(c==='not-allowed'){AUDIO_OK=false;GESTO_OK=false;SALUDO_PEND=text;status(textoEstado());diag(L('Toca la pantalla para oírme','Toca la pantalla per sentir-me','Tap the screen to hear me'),1)}
     else if(conVoz&&v){u.onend=u.onerror=null;hablarU(false);return}   // la voz elegida falla: probar con la del sistema
     else diag(L('La voz del aparato ha fallado','La veu de l\'aparell ha fallat','The device voice failed')+' ('+c+')',1);
     fin()};
@@ -3098,6 +3098,12 @@ document.addEventListener('click',function(){if(AUDIO_GESTO)return;AUDIO_GESTO=t
  if(!speaking){try{au.src=SILENCIO;var p=au.play();if(p&&p.catch)p.catch(function(){AUDIO_GESTO=false})}catch(e){}
   try{if('speechSynthesis' in window)speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}}
  else if(au.paused)AUDIO_GESTO=false},true);
+/* v189: el iPhone solo desbloquea el sonido con un gesto «de verdad» (touchend, click o tecla); pointerdown no cuenta. Sin esto, tocar fuera del micro no desbloqueaba nada y Mía solo escribía. Se repite si el navegador sigue sin dejar sonar. */
+var GESTO_OK=false;
+function gestoReal(){if(GESTO_OK)return;GESTO_OK=true;try{desbloquearAudio()}catch(e){}try{if(window.MUSICA)MUSICA.iniciar()}catch(e){}try{if(SALUDO_PEND&&active)saludarYa()}catch(e){}}
+['touchend','click','keydown'].forEach(function(ev){document.addEventListener(ev,gestoReal,true)});
+setInterval(function(){var b=$('toca');if(!b)return;var ver=!GESTO_OK&&(SALUDO_PEND||!AUDIO_OK)&&Date.now()-T_ABRIR>900;b.style.display=ver?'':'none'},300);
+var T_ABRIR=Date.now();
 document.addEventListener('pointerdown',function(){if(!AUDIO_OK){desbloquearAudio();PRIMER_TOQUE=Date.now();setTimeout(function(){if(SALUDO_PEND){saludarYa()}else if(active&&!speaking)startSR()},0)}},true);
 function micUI(){var s=!active?'off':(SALUDO_PEND&&!speaking)?'toca':speaking?'habla':(awake&&!SORDA)?'escucha':(!soyLider())?'otro':'';$('habla').setAttribute('data-st',s)}
 setInterval(micUI,120);
