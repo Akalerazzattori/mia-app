@@ -422,7 +422,7 @@ function chispas(cx,cy,Hd,delante){
 
 function dibuja(){
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);if(!listo)return;
- var Hd=Math.min(H*.56,W*.58)*DPR,sc=Hd/CH;   /* cabe a lo alto y a lo ancho (con los brazos abiertos) */
+ var Hd=Math.min(H*.56,W*.58,380)*DPR,sc=Hd/CH;   /* cabe a lo alto y a lo ancho (con los brazos abiertos) */
  if(!(Hd>8))return;   /* lienzo aún sin tamaño (oculto o cargando): no se pinta */
  var lev=Math.sin(T*1.3)*Hd*.022*cur.flota,base=H*DPR*.5+Hd*.57;
  var cx=W*DPR/2,ay=base-Hd*.06+lev+subida*Hd+TOQ.salY*Hd;GEO.Hd=Hd;GEO.cx=cx;GEO.cy=ay-Hd*.5;GEO.sc=sc;
