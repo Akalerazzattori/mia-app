@@ -77,6 +77,7 @@
     if (W) return Promise.resolve(W);
     return import('./motores/wllama/wllama.min.js').then(function (m) {
       W = new m.Wllama({ default: 'motores/wllama/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
+      W.setCompat({ wasm: 'motores/wllama/wllama-compat.wasm' });   // navegadores sin JSPI o sin SIMD relajado (Safari, Chrome antiguo): versión «compat» alojada aquí, sin CDN
       return W;
     });
   }
