@@ -16,7 +16,7 @@
   };
   var CLAVE = 'cerebro_local';
   var LIMITE_MS = 8000;
-  var W = null, cargando = null, listo = false, error = '';
+  var W = null, cargando = null, listo = false, error = '', lentos = 0;   // lentos: veces seguidas que pasó de 8 s; con 2 se aparta por esta sesión
 
   function ajuste() { try { return JSON.parse(localStorage.getItem(CLAVE) || '{}') || {}; } catch (e) { return {}; } }
   function guardar(o) { try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch (e) {} }
@@ -112,14 +112,15 @@
   }
   function contestar(texto, turnos, capas) {
     var a = ajuste();
-    if (!a.activo || !listo || !W || !vale(texto)) return Promise.resolve(null);
+    if (!a.activo || !listo || !W || lentos >= 2 || !vale(texto)) return Promise.resolve(null);
     var ctl = typeof AbortController === 'function' ? new AbortController() : null, fin = false;
-    var tope = new Promise(function (res) { setTimeout(function () { if (!fin && ctl) ctl.abort(); res(null); }, LIMITE_MS); });
+    var tope = new Promise(function (res) { setTimeout(function () { if (!fin) { lentos++; if (ctl) ctl.abort(); } res(null); }, LIMITE_MS); });
     var gen = W.createChatCompletion({
-      messages: mensajes((turnos || []).concat([texto]), capas), max_tokens: 120, temperature: 0.6, top_p: 0.9, stream: false,
+      messages: mensajes((turnos || []).concat([texto]), capas), max_tokens: 80, temperature: 0.6, top_p: 0.9, stream: false,
       chat_template_kwargs: { enable_thinking: false }, abortSignal: ctl ? ctl.signal : undefined
     }).then(function (x) {
       var r = filtrar(x && x.choices && x.choices[0] && x.choices[0].message && x.choices[0].message.content, texto);
+      if (r || !fin) lentos = 0;
       return r ? { reply: r, emotion: 'hablando' } : null;
     }).catch(function () { return null; });
     return Promise.race([gen, tope]).then(function (r) { fin = true; return r; });
