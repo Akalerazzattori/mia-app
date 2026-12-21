@@ -13,12 +13,15 @@
       claves: 'house of the rising sun rising sun house sol naciente intro de mia la intro guitarra arranque inicio',
       credito: 'Arreglo propio sobre melodía tradicional, con el SoundFont FluidR3_GM (licencia MIT, Frank Wen).' }
   ];
-  var NIV = [0.10, 0.22, 0.40, 0.65, 1.0];        // los 5 niveles de volumen
-  var TOPE = 0.9;                                  // nunca al máximo del aparato
+  var NIV = [0.20, 0.40, 0.60, 0.80, 1.0];        // los 5 niveles de volumen
+  var TOPE = 1.0;                                  // nunca al máximo del aparato
   var PLENO_MS = 4500, BAJADA_S = 6, FONDO = 0.35; // intro a volumen normal 4,5 s; luego baja en 6 s hasta el 35 %
   var HABLANDO = 0.15;                             // mientras habla Mía
   var MAX_ARCHIVO = 25 * 1024 * 1024, MAX_MIAS = 30;
 
+  // `speaking` vive dentro de la app (no es global): mia.html publica MIA_HABLA()
+  function habla() { try { return !!(window.MIA_HABLA ? window.MIA_HABLA() : window.speaking); } catch (e) { return false; } }
+  var ULT_ERR = '';
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
   function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   var M = { CAT: CAT, NIVELES: NIV.length, MAX_ARCHIVO: MAX_ARCHIVO, MAX_MIAS: MAX_MIAS };
@@ -119,13 +122,16 @@
       else { n.gain.setValueAtTime(0.0001, t0); n.gain.linearRampToValueAtTime(1, t0 + 1.5); var fin = t0 + b.duration; n.gain.setValueAtTime(1, Math.max(t0 + 1.5, fin - 3)); n.gain.linearRampToValueAtTime(0.0001, fin); }
       f.onended = function () { if (mi === fichaN) { sonando = false; cargando = false; ultimaVez = Date.now(); } };
       fuente = f; nFade = n; f.start(t0); sonando = true; cargando = false; ultimaVez = Date.now(); return true;
-    }).catch(function () { if (mi === fichaN) { cargando = false; sonando = false; } return false; });
+    }).catch(function (e) { ULT_ERR = String((e && (e.message || e.name)) || e || 'error'); if (mi === fichaN) { cargando = false; sonando = false; } return false; });
   }
 
   // La intro: la llama desbloquearAudio() con el primer toque. Una sola vez por carga (o a la fuerza, desde «Probar» en Ajustes).
+  // Truco clásico de iOS: sonar un silencio de una muestra dentro del gesto acaba de despertar el audio
+  function despierta() { try { if (!ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); } if (ctx.state === 'suspended') ctx.resume(); var b = ctx.createBuffer(1, 1, 22050), f = ctx.createBufferSource(); f.buffer = b; f.connect(ctx.destination); f.start(0); } catch (e) {} }
   M.iniciar = function (forzar) {
+    despierta();
     try { if (ctx && ctx.state === 'suspended' && !pausada) ctx.resume(); } catch (e) {}   // iPhone: solo un gesto real lo despierta; cada llamada lo intenta otra vez
-    try { if (/iP(hone|ad|od)/.test(navigator.userAgent || '') && navigator.audioSession && !window.speaking) navigator.audioSession.type = 'playback'; } catch (e) {}   // que suene aunque el interruptor de silencio esté puesto
+    try { if (/iP(hone|ad|od)/.test(navigator.userAgent || '') && navigator.audioSession && !habla()) navigator.audioSession.type = 'playback'; } catch (e) {}   // que suene aunque el interruptor de silencio esté puesto
     if (sonando || cargando) { if (!forzar) return; }
     if (!forzar && (!M.encendida() || window.__musica_hecha)) return;
     var c = M.intro(); if (!c) return;
@@ -146,6 +152,7 @@
   M.pausar = function () { if (!sonando || pausada) return false; pausada = true; try { ctx.suspend(); } catch (e) {} return true; };
   M.seguir = function () { if (!pausada) return false; pausada = false; try { ctx.resume(); } catch (e) {} ultimaVez = Date.now(); return true; };
   M.sonando = function () { return sonando && !pausada; };
+  M.diag = function () { return 'contexto: ' + (ctx ? ctx.state : 'sin crear') + ' · ' + (sonando ? 'sonando' : cargando ? 'cargando' : 'parada') + ' · nivel ' + M.nivel() + ' de ' + NIV.length + (ULT_ERR ? ' · error: ' + ULT_ERR : '') + (/iP(hone|ad|od)/.test(navigator.userAgent || '') ? ' · audioSession: ' + ((navigator.audioSession && navigator.audioSession.type) || 'no hay') : ''); };
   M.actual = function () { return porId(actualId); };
   M.estado = function () { return { sonando: sonando, pausada: pausada, t: ctx ? ctx.currentTime - t0 : 0, fade: nFade ? nFade.gain.value : null, duck: nDuck ? nDuck.gain.value : null, vol: nVol ? nVol.gain.value : null, id: actualId }; };   // para las pruebas
 
@@ -160,7 +167,7 @@
   // La música «está en contexto» si suena, o sonó hace menos de 5 minutos.
   M.enContexto = function () { return (sonando || pausada) || (ultimaVez && Date.now() - ultimaVez < 300000); };
 
-  setInterval(function () { if (sonando) M.hablando(!!window.speaking); }, 150);
+  setInterval(function () { if (sonando) M.hablando(habla()); }, 150);
 
   /* ---------- órdenes de voz ----------
      MUSICA.orden(raw, t) → {r, e, src} | null. Estrictas (frase entera) y con prudencia:
@@ -193,7 +200,7 @@
     }
     if (APPSN.test(t)) return null;
 
-    var sonaOpen = M.enContexto(), hablaMia = !!window.speaking;
+    var sonaOpen = M.enContexto(), hablaMia = habla();
 
     // 1) pedir música en general → pregunta
     if (/^(?:(?:me |nos )?(?:pon|pones|ponme|ponnos|poner|ponga|puedes poner(?:me|nos)?|podrias poner(?:me|nos)?|quiero oir|quiero escuchar|quiero|dame|ponme algo de|tienes|tendras)) ?(?:algo de |un poco de |un poquito de |alguna |una |la |de la |otra )?(?:musica|musiquita|musiquilla|cancion|melodia)(?: por favor)?$|^(?:musica|musiquita|algo de musica|un poco de musica|musica por favor|quiero musica|quiero algo de musica|pon algo|ponme algo|pon algo de musica)$/.test(t)) {

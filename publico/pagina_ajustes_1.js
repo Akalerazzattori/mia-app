@@ -405,7 +405,7 @@ MEM.listo.then(CUENTA.exigir).then(function () {
   $('musSw').addEventListener('change', function () { M.encender($('musSw').checked); });
   $('musIntro').addEventListener('change', function () { M.elegirIntro($('musIntro').value); });
   $('musNiv').addEventListener('input', function () { M.nivel(+$('musNiv').value); $('musNivT').textContent = M.nivel() + ' de ' + M.NIVELES; });
-  $('musProbar').addEventListener('click', function () { M.parar(); window.__musica_hecha = false; M.iniciar(true); });
+  $('musProbar').addEventListener('click', function () { M.parar(); window.__musica_hecha = false; M.iniciar(true); $('musMsg').textContent = 'Probando…'; setTimeout(function () { $('musMsg').textContent = 'Estado: ' + M.diag() + '. Si no oyes nada: sube el volumen del iPhone y mira el interruptor de silencio.'; }, 1800); });
   $('musAdd').addEventListener('click', function () { $('musArch').click(); });
   $('musArch').addEventListener('change', function () {
     var fs = Array.prototype.slice.call($('musArch').files || []), msgs = [];
