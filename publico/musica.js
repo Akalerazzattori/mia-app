@@ -9,7 +9,7 @@
   'use strict';
   // Catálogo incluido. Una canción solo entra con su ficha de licencia completa (musica/fichas del proyecto).
   var CAT = [
-    { id: 'rising_sun_intro', titulo: 'House of the Rising Sun · intro de Mía', url: 'musica/intro_mia.m4a', incluida: true,
+    { id: 'rising_sun_intro', titulo: 'House of the Rising Sun · intro de Mía', url: 'musica/intro_mia.mp3', alt: 'musica/intro_mia.m4a', incluida: true,
       claves: 'house of the rising sun rising sun house sol naciente intro de mia la intro guitarra arranque inicio',
       credito: 'Arreglo propio sobre melodía tradicional, con el SoundFont FluidR3_GM (licencia MIT, Frank Wen).' }
   ];
@@ -102,6 +102,17 @@
     return true;
   }
   function aplicarVol() { if (ctx && nVol) nVol.gain.setTargetAtTime(NIV[M.nivel() - 1] * TOPE, ctx.currentTime, 0.15); }
+  // Baja y decodifica probando primero el MP3 y luego el M4A (si uno no lo decodifica el aparato, sirve el otro). Anota el motivo exacto del fallo.
+  function bajaDecod(c, ac) {
+    var urls = [c.url].concat(c.alt ? [c.alt] : []), mot = [];
+    function prueba(i) {
+      if (i >= urls.length) return Promise.reject(new Error(mot.join(' | ')));
+      return fetch(urls[i]).then(function (r) { if (!r.ok) throw new Error('red ' + r.status); return r.arrayBuffer(); }).then(function (ab) {
+        return new Promise(function (ok, mal) { var p = ac.decodeAudioData(ab, ok, mal); if (p && p.then) p.then(ok, mal); });
+      }).catch(function (e) { mot.push(urls[i].split('/').pop() + ': ' + ((e && (e.name && e.name !== 'Error' ? e.name + ' ' : '') + (e.message || '')) || 'decodificación fallida')); return prueba(i + 1); });
+    }
+    return prueba(0);
+  }
   function decodificar(buf) { return new Promise(function (ok, mal) { var p = ctx.decodeAudioData(buf, ok, mal); if (p && p.then) p.then(ok, mal); }); }
   function datos(c) {
     if (c.mia) return bdDa(c.id).then(function (b) { if (!b) throw new Error('falta'); return b.arrayBuffer(); });
@@ -110,14 +121,20 @@
   function cortaActual() { var f = fuente, n = nFade; fuente = null; nFade = null; sonando = false; if (f) { try { if (ctx && n) { n.gain.cancelScheduledValues(ctx.currentTime); n.gain.setTargetAtTime(0, ctx.currentTime, 0.12); } setTimeout(function () { try { f.onended = null; f.stop(); } catch (e) {} }, 600); } catch (e) {} } }
 
   // La intro se baja y se decodifica ANTES del toque (con un contexto sin conexión, que no necesita gesto), para poder arrancarla de forma síncrona dentro del toque: en iPhone todo lo que se hace después de un `await` ya no cuenta como gesto.
+  var EL = null, usaEL = false;
+  // iOS exige que los <audio> se sirvan con «Range» (206) y nuestro servidor no lo hace → NotSupportedError. Solución: bajar el archivo y darlo al <audio> como blob local.
+  var BLOBU = {};
+  function bajaBlob(c) {
+    if (BLOBU[c.id] || c.mia) return;
+    BLOBU[c.id] = 'pend'; fetch(c.url).then(function (r) { if (!r.ok) throw new Error('red ' + r.status); return r.blob(); }).then(function (b) { BLOBU[c.id] = URL.createObjectURL(b); }).catch(function (e) { BLOBU[c.id] = ''; ULT_ERR = 'blob: ' + ((e && e.message) || e); });
+  }
+  function nuevoEL(c) { var u = BLOBU[c.id]; return new Audio(u && u !== 'pend' ? u : c.url); }
   var PRE = {};
   M.precarga = function () {
-    var c = M.intro(); if (!c || c.mia || PRE[c.id] || PRE['_p' + c.id]) return; PRE['_p' + c.id] = true;
+    var c = M.intro(); if (!c || c.mia || PRE[c.id] || PRE['_p' + c.id]) return; PRE['_p' + c.id] = true; bajaBlob(c);
     var OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OC) return;
-    fetch(c.url).then(function (r) { if (!r.ok) throw new Error('musica ' + r.status); return r.arrayBuffer(); }).then(function (ab) {
-      var oc = new OC(1, 1, 44100);
-      return new Promise(function (ok, mal) { var p = oc.decodeAudioData(ab, ok, mal); if (p && p.then) p.then(ok, mal); });
-    }).then(function (b) { PRE[c.id] = b; }).catch(function (e) { PRE['_p' + c.id] = false; ULT_ERR = 'precarga: ' + String((e && (e.message || e.name)) || e); });
+    bajaDecod(c, new OC(1, 1, 44100))
+.then(function (b) { PRE[c.id] = b; }).catch(function (e) { PRE['_p' + c.id] = false; ULT_ERR = 'precarga: ' + String((e && (e.message || e.name)) || e); });
   };
   var INFO = '';
   function infoBuf(b) {
@@ -130,7 +147,7 @@
     if (modo === 'intro') { n.gain.setValueAtTime(1, t0); n.gain.setValueAtTime(1, t0 + PLENO_MS / 1000); n.gain.linearRampToValueAtTime(FONDO, t0 + PLENO_MS / 1000 + BAJADA_S); }
     else { n.gain.setValueAtTime(0.0001, t0); n.gain.linearRampToValueAtTime(1, t0 + 1.5); var fin = t0 + b.duration; n.gain.setValueAtTime(1, Math.max(t0 + 1.5, fin - 3)); n.gain.linearRampToValueAtTime(0.0001, fin); }
     f.onended = function () { if (mi === fichaN) { sonando = false; cargando = false; ultimaVez = Date.now(); } };
-    fuente = f; nFade = n; f.start(0); sonando = true; cargando = false; ultimaVez = Date.now(); return true;
+    fuente = f; nFade = n; f.start(0); ULT_ERR = ''; sonando = true; cargando = false; ultimaVez = Date.now(); return true;
   }
   // Pone una canción. modo 'intro': 4,5 s fuerte y baja a fondo. modo 'tema': entra suave y sigue.
   function poner(c, modo) {
@@ -138,10 +155,10 @@
     var mi = ++fichaN; cortaActual(); cargando = true; pausada = false; try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
     actualId = c.id; ultimaVez = Date.now();
     if (PRE[c.id] && typeof PRE[c.id] === 'object') { try { return Promise.resolve(arranca(c, modo, PRE[c.id], mi)); } catch (e) { ULT_ERR = 'arranque: ' + String(e && e.message || e); cargando = false; return Promise.resolve(false); } }
-    return datos(c).then(decodificar).then(function (b) {
+    return (c.mia ? datos(c).then(decodificar) : bajaDecod(c, ctx)).then(function (b) {
       if (mi !== fichaN) return false;
       return arranca(c, modo, b, mi);
-    }).catch(function (e) { ULT_ERR = String((e && (e.message || e.name)) || e || 'error'); if (mi === fichaN) { cargando = false; sonando = false; } return false; });
+    }).catch(function (e) { ULT_ERR = String((e && (e.message || e.name)) || e || 'error'); if (mi === fichaN) { cargando = false; sonando = false; if (!c.mia && modo === 'intro') M.pruebaElemento(); } return false; });
   }
 
   // La intro: la llama desbloquearAudio() con el primer toque. Una sola vez por carga (o a la fuerza, desde «Probar» en Ajustes).
@@ -155,8 +172,10 @@
     if (!forzar && (!M.encendida() || window.__musica_hecha)) return;
     var c = M.intro(); if (!c) return;
     if (!forzar) window.__musica_hecha = true;
+    if (!forzar && /iP(hone|ad|od)/.test(navigator.userAgent || '')) { try { EL = nuevoEL(c); var q = EL.play(); if (q && q.then) q.then(function () { if (!usaEL) EL.pause(); }, function () {}); } catch (e) {} }   // iPhone: este elemento se desbloquea con el gesto y sirve de reserva
     poner(c, 'intro');
-    if (!forzar) setTimeout(function () { try { if (window.MIA_DIAG && (!ctx || ctx.state !== 'running' || !sonando)) window.MIA_DIAG('🎵 La música no ha arrancado (' + M.diag() + ')'); } catch (e) {} }, 1800);
+    if (!forzar) { var avisa = function (ultimo) { try { if (sonando || (EL && !EL.paused)) return; if (!ultimo && (cargando || (ctx && ctx.state === 'suspended' && !ULT_ERR))) return setTimeout(function () { avisa(true); }, 3500); if (!sonando || !ctx || ctx.state !== 'running') { try { usaEL = true; if (!EL) EL = nuevoEL(c); EL.currentTime = 0; var r2 = EL.play(); if (r2 && r2.catch) r2.catch(function (e) { ULT_ERR = 'elemento: ' + (e && e.name); }); } catch (e) {} }
+      if (window.MIA_DIAG) window.MIA_DIAG('🎵 La música no ha arrancado como debía; la pongo por otro camino. Motivo: ' + (ULT_ERR || 'el iPhone no ha dado permiso de sonido todavía') + ' (' + M.diag() + ')'); } catch (e) {} }; setTimeout(function () { avisa(false); }, 1800); }
   };
   // Milisegundos que faltan para que acabe el tramo «a volumen normal» (para retrasar el saludo de Mía).
   M.espera = function () {
@@ -176,9 +195,8 @@
     if (!grafo()) return 'No hay Web Audio';
     try { despierta(); var o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 440; g.gain.value = 0.25; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 1.2); return 'Tono de 1 s lanzado (contexto ' + ctx.state + ')'; } catch (e) { return 'Error: ' + e.message; }
   };
-  var EL = null;
   M.pruebaElemento = function () {
-    var c = M.intro() || CAT[0]; try { if (EL) { EL.pause(); } EL = new Audio(c.url); EL.volume = 1; var p = EL.play(); if (p && p.catch) p.catch(function (e) { ULT_ERR = 'elemento: ' + (e && e.name); }); return 'Intro por <audio> lanzada'; } catch (e) { return 'Error: ' + e.message; }
+    var c = M.intro() || CAT[0]; try { if (EL) { EL.pause(); } EL = nuevoEL(c); EL.volume = 1; var p = EL.play(); if (p && p.catch) p.catch(function (e) { ULT_ERR = 'elemento: ' + (e && e.name); }); return 'Intro por <audio> lanzada'; } catch (e) { return 'Error: ' + e.message; }
   };
   M.sonando = function () { return sonando && !pausada; };
   M.dormida = function () { return !!(ctx && ctx.state === 'suspended' && !pausada && M.encendida()); };   // el contexto existe pero el iPhone aún no lo ha despertado
