@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   var MODELO = {
-    url: 'https://modelos.mia-lab.app/mia-v3-q4_k_m.gguf',   // alojamiento (Cloudflare R2): pendiente de crear; mientras no exista, «bajar» falla con aviso
+    url: 'https://mia-app.akale-razzattori.workers.dev/api/modelo/mia-v3-q4_k_m.gguf',   // R2 (bucket mia-modelos) servido por el Worker con Range y CORS; no pasa por el portero
     bytes: 534707168,
     sha256: '63291484fce35180e4f3cfcb058b5369f3409fc34a6acf401e0395ee7ba50409',
     version: 'v3'
