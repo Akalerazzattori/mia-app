@@ -215,9 +215,13 @@ window.IDIOMAS_PANTALLAS = {
 "Cada veu parla el seu idioma i la Mia et contesta en aquest idioma (t'entén igual en tots tres). La Mia és una IA i la seva veu és sintètica.",
 "Each voice speaks its own language and Mía answers you in it (she understands you the same in all three). Mía is an IA and her voice is synthetic."
 ],
-"Rocío es gratis para todos: se elige aquí y se baja sola.": [
-"La Rocío és gratis per a tothom: es tria aquí i es baixa sola.",
-"Rocío is free for everyone: pick her here and she downloads by herself."
+"★ Premium:": [
+"★ Prèmium:",
+"★ Premium:"
+],
+"Rocío se activa con el pase premium (pronto).": [
+"la Rocío s'activa amb el passi prèmium (aviat).",
+"Rocío is unlocked with the premium pass (soon)."
 ],
 "Apariencia de Mía": [
 "Aparença de la Mia",
@@ -711,9 +715,9 @@ window.IDIOMAS_PANTALLAS = {
 "La teva sessió ha caducat: torna a entrar i prova-ho una altra vegada.",
 "Your session has expired: sign in again and try once more."
 ],
-"Ahora mismo no puedo bajar a Rocío. Prueba más tarde; sigues con tu voz de siempre.": [
-"Ara mateix no puc baixar la Rocío. Prova-ho més tard; continues amb la teva veu de sempre.",
-"I can't download Rocío right now. Try again later; you keep your usual voice."
+"Rocío es una voz premium; el pase premium llegará pronto. Sigues con tu voz de siempre.": [
+"La Rocío és una veu prèmium; el passi prèmium arribarà aviat. Segueixes amb la teva veu de sempre.",
+"Rocío is a premium voice; the premium pass is coming soon. You keep your usual voice."
 ],
 "Rocío todavía no está disponible. Prueba más tarde.": [
 "La Rocío encara no està disponible. Prova-ho més tard.",
@@ -1074,6 +1078,18 @@ window.IDIOMAS_PANTALLAS = {
 "Tu aparato no tiene memoria suficiente para él: Pony sigue con sus reglas y los cerebros de la nube.": [
 "El teu aparell no té prou memòria per a ell: Pony continua amb les seves regles i els cervells del núvol.",
 "Your device doesn't have enough memory for it: Pony carries on with its rules and the cloud brains."
+],
+"En iPhone y iPad todavía no puede ir: el navegador no le deja memoria suficiente. Pony sigue con sus reglas y los cerebros de la nube.": [
+"A iPhone i iPad encara no pot anar: el navegador no li deixa prou memòria. Pony continua amb les seves regles i els cervells del núvol.",
+"On iPhone and iPad it can't run yet: the browser doesn't give it enough memory. Pony carries on with its rules and the cloud brains."
+],
+"Rocío es gratis para todos: se elige aquí y se baja sola.": [
+"La Rocío és gratis per a tothom: es tria aquí i es baixa sola.",
+"Rocío is free for everyone: pick her here and she downloads by herself."
+],
+"Ahora mismo no puedo bajar a Rocío. Prueba más tarde; sigues con tu voz de siempre.": [
+"Ara mateix no puc baixar la Rocío. Prova-ho més tard; continues amb la teva veu de sempre.",
+"I can't download Rocío right now. Try again later; you keep your usual voice."
 ]
 };
 (function () {

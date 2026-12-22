@@ -425,6 +425,7 @@ MEM.listo.then(CUENTA.exigir).then(function () {
   try { if (window.parent !== window && window.parent.CEREBRO_LOCAL) { CL = window.parent.CEREBRO_LOCAL; suyo = false; } } catch (e) {}
   function pintar() {
     var e = CL.estado(), puesto = e.listo || e.instalado, pc = Math.round((e.avance || 0) * 100);
+    if (e.ios) { bt.hidden = true; es.textContent = 'En iPhone y iPad todavía no puede ir: el navegador no le deja memoria suficiente. Pony sigue con sus reglas y los cerebros de la nube.'; return; }
     if (!e.soporta) { bt.hidden = true; es.textContent = 'Tu aparato no tiene memoria suficiente para él: Pony sigue con sus reglas y los cerebros de la nube.'; return; }
     bt.hidden = false; bt.disabled = !!e.cargando;
     bt.textContent = e.cargando ? 'Bajando…' : puesto ? 'Quitar (libera 535 MB)' : 'Bajar ahora (535 MB)';
