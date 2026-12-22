@@ -43,10 +43,10 @@
       }
     },
     {
-      "name": "LIMITE_VOZ",
-      "namespace_id": "4104",
+      "name": "LIMITE_PUBLICO",
+      "namespace_id": "4102",
       "simple": {
-        "limit": 12,
+        "limit": 20,
         "period": 60
       }
     },
@@ -59,10 +59,10 @@
       }
     },
     {
-      "name": "LIMITE_PUBLICO",
-      "namespace_id": "4102",
+      "name": "LIMITE_VOZ",
+      "namespace_id": "4104",
       "simple": {
-        "limit": 20,
+        "limit": 12,
         "period": 60
       }
     }
