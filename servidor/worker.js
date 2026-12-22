@@ -1379,6 +1379,9 @@ export default {
         if (!segundaLlave(env)) return paginaAdmin(ENTRAR_ADMIN, { error });
         const nonce = await nonceAdmin(env);   // para Google: vale 10 minutos y una sola vez (firmado: no se guarda nada al pintar la página)
         return paginaAdmin(ENTRAR_ADMIN, { google: env.GOOGLE_CLIENT_ID, nonce, error }); }
+      if (p.startsWith('/api/modelo/') && m === 'GET' && env.LIMITE_MODELO) {   // freno por IP (60 trozos al minuto: el modelo entero son ~30 trozos); sin esto, bajarlo en bucle gasta el cupo diario de todos
+        try { if (!(await env.LIMITE_MODELO.limit({ key: ipDe(req) })).success) return new Response('Demasiadas descargas. Espera un minuto.', { status: 429, headers: { 'Retry-After': '60', 'Access-Control-Allow-Origin': webPublica(env) || 'null', 'Vary': 'Origin' } }); } catch (e) {}
+      }
       if (p.startsWith('/api/modelo/') && (m === 'GET' || m === 'HEAD' || m === 'OPTIONS')) return await modeloR2(env, req, p);   // v181: el cerebro pequeño (GGUF) se sirve desde R2
       if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
       // contra peticiones desde otras webs: lo que cambia algo tiene que venir de aquí mismo

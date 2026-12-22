@@ -11,7 +11,8 @@
   var MODELO = {
     url: 'https://mia-app.akale-razzattori.workers.dev/api/modelo/mia-v3-q4_k_m.gguf',   // R2 (bucket mia-modelos) servido por el Worker con Range y CORS; no pasa por el portero
     bytes: 534707168,
-    sha256: '63291484fce35180e4f3cfcb058b5369f3409fc34a6acf401e0395ee7ba50409',
+    sha256: '63291484fce35180e4f3cfcb058b5369f3409fc34a6acf401e0395ee7ba50409',   // huella del fichero original (referencia; ver «etag»)
+    etag: '0b981ebbb8b3ecbfa71c6879b61cc964-16',   // ETag del objeto en R2 (cambia si cambia un solo byte): se comprueba ANTES de bajarlo (auditoría 22/12)
     version: 'v3'
   };
   var CLAVE = 'cerebro_local';
@@ -91,7 +92,18 @@
       .then(function (ok) { cargando = null; return ok; });
     return cargando;
   }
-  function bajar(progreso) { var a = ajuste(); a.activo = true; guardar(a); return cargar(progreso); }
+  // Antes de la primera descarga: el servidor tiene que servir EXACTAMENTE el modelo esperado (mismo tamaño y mismo ETag). Si alguien cambiara el fichero en R2, no se baja.
+  function comprobar() {
+    if (typeof fetch !== 'function') return Promise.resolve(true);
+    return fetch(MODELO.url, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+      if (!r.ok) { error = 'No he podido comprobar el modelo (' + r.status + '). Inténtalo más tarde.'; return false; }
+      var et = String(r.headers.get('ETag') || '').replace(/^W\//, '').replace(/"/g, ''), n = parseInt(r.headers.get('Content-Length') || '0', 10);
+      if (et !== MODELO.etag || n !== MODELO.bytes) { error = 'El modelo del servidor no es el esperado: no lo bajo.'; return false; }
+      return true;
+    }).catch(function () { error = 'No he podido comprobar el modelo. ¿Hay internet?'; return false; });
+  }
+  function bajar(progreso) { var a = ajuste(); a.activo = true; guardar(a); if (listo) return Promise.resolve(true);
+    return comprobar().then(function (ok) { return ok ? cargar(progreso) : (a.activo = false, guardar(a), false); }); }
   function quitar() {
     var a = ajuste(); a.activo = false; a.instalado = false; guardar(a); listo = false;
     return (W && W.cacheManager && W.cacheManager.clear ? W.cacheManager.clear() : Promise.resolve()).catch(function () {});

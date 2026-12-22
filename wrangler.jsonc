@@ -42,6 +42,14 @@
       }
     },
     {
+      "name": "LIMITE_MODELO",
+      "namespace_id": "4103",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
       "name": "LIMITE_PUBLICO",
       "namespace_id": "4102",
       "simple": {
