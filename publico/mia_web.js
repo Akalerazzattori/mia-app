@@ -153,6 +153,46 @@
   }
   window.MIA_MEJORA_AVISO = mejoraAviso;
   window.addEventListener('load', function () { setTimeout(mejoraAviso, 9000); });
+  /* v198: el cerebro propio de Pony (Qwen, en el aparato) viene puesto. Al abrir la app, cerebro_local.js decide: si ya está, lo carga; si no,
+     lo baja solo cuando sabe que hay wifi o cable (o es un ordenador) y hay sitio, avisando con una burbuja; en un móvil donde no se sabe
+     (iPhone) o con datos, lo pregunta con una tarjeta (como mucho cada 3 días; «No lo quiero» vale para siempre y se cambia en Ajustes). */
+  (function () {
+    if (!window.CEREBRO_LOCAL) return;
+    var dije = false;
+    function burbuja(t, ms) { try { if (typeof window.MIA_AVISO === 'function') window.MIA_AVISO(t, ms); } catch (e) {} }
+    function empieza() {
+      dije = true;
+      burbuja(TX('Estoy bajando mi cerebro propio (535 MB, solo esta vez). Mientras, te sigo contestando igual.',
+        'Estic baixant el meu cervell propi (535 MB, només aquesta vegada). Mentrestant, et continuo contestant igual.',
+        'I\'m downloading my own brain (535 MB, just this once). Meanwhile I\'ll keep answering as usual.'), 9000);
+    }
+    var veces = 0;
+    function preguntar() {
+      if (window.ENTRADA_VISIBLE || document.querySelector('.mia-aviso')) { if (++veces < 12) setTimeout(preguntar, 10000); return; }   // hay otra tarjeta o la pantalla de entrada: espera su turno
+      var u = +ls('mia_cerebro_preg') || 0; if (Date.now() - u < 3 * 864e5) return;
+      var t = tarjeta({ id: 'aviso-cerebro', titulo: TX('¿Bajo mi cerebro propio?', 'Baixo el meu cervell propi?', 'Shall I download my own brain?'),
+        texto: TX('Con él te contesto más cosas aquí mismo, sin gastar energía y aunque no haya internet. Son 535 MB y se baja una sola vez: mejor con wifi. Lo puedes quitar cuando quieras en Ajustes ▸ Cerebros.',
+          'Amb ell et contesto més coses aquí mateix, sense gastar energia i encara que no hi hagi internet. Són 535 MB i es baixa una sola vegada: millor amb wifi. El pots treure quan vulguis a Ajustos ▸ Cervells.',
+          'With it I can answer more things right here, without using energy and even offline. It\'s 535 MB and downloads only once: better on wifi. You can remove it any time in Settings ▸ Brains.'),
+        botones: [{ t: TX('Sí, bájalo ahora', 'Sí, baixa\'l ara', 'Yes, download it now'), pri: 1, clase: 'si', fn: function () { empieza(); CEREBRO_LOCAL.bajar(); } },
+          { t: TX('Ahora no', 'Ara no', 'Not now'), sec: 1, clase: 'ahora' },
+          { t: TX('No lo quiero', 'No el vull', 'I don\'t want it'), clase: 'nunca', fn: function () { CEREBRO_LOCAL.quitar(); } }] });
+      if (t !== null) ls('mia_cerebro_preg', String(Date.now()));
+    }
+    window.addEventListener('mia-cerebro', function (ev) {
+      var d = (ev && ev.detail) || {};
+      if (d.fase === 'bajando' && d.empieza) empieza();
+      else if (d.fase === 'listo' && dije) { dije = false; burbuja(TX('Listo: ya tengo mi cerebro propio en tu aparato.', 'Fet: ja tinc el meu cervell propi al teu aparell.', 'Done: my own brain now lives on your device.'), 6000); }
+      else if (d.fase === 'error' && dije) { dije = false; burbuja(TX('No he podido acabar de bajar mi cerebro. Lo vuelvo a intentar la próxima vez que abras la app.', 'No he pogut acabar de baixar el meu cervell. Ho torno a provar la propera vegada que obris l\'app.', 'I couldn\'t finish downloading my brain. I\'ll try again next time you open the app.'), 7000); }
+      else if (d.fase === 'preguntar') preguntar();
+    });
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        if (navigator.webdriver && !ls('mia_cerebro_prueba')) return;   // las pruebas automáticas no bajan 535 MB
+        try { CEREBRO_LOCAL.arrancar(); } catch (e) {}
+      }, 6000);
+    });
+  })();
   window.addEventListener('mia-invitado', function () { if (document.body) bienvenida(); else window.addEventListener('load', bienvenida); });
   var real = window.fetch.bind(window);
   function J(o, st) { return new Response(JSON.stringify(o), { status: st || 200, headers: { 'Content-Type': 'application/json' } }); }

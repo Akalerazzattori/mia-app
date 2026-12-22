@@ -50,7 +50,7 @@ function pintarVoces() {
   sel.innerHTML = '';
   ['es', 'ca', 'en'].forEach(function (l) {
     var g = document.createElement('optgroup'); g.label = { es: 'Español', ca: 'Català', en: 'English' }[l];
-    if (l === 'es' && window.VozPiper) { var o = document.createElement('option'); o.value = 'es|piper:rocio'; o.textContent = (ROCIO || ACC.acceso ? '' : '🔒 ') + 'Rocío (andaluz · premium ★)'; g.appendChild(o); }
+    if (l === 'es' && window.VozPiper) { var o = document.createElement('option'); o.value = 'es|piper:rocio'; o.textContent = 'Rocío (andaluz)'; g.appendChild(o); }
     var vs = vocesDe(l).sort(function (a, b) { return a.name.localeCompare(b.name); });
     vs.forEach(function (v) { var o = document.createElement('option'); o.value = l + '|' + v.name; o.textContent = nombreVoz(v); g.appendChild(o); });
     if (!vs.length) { var o2 = document.createElement('option'); o2.value = l + '|'; o2.textContent = g.label + ' · voz del aparato'; g.appendChild(o2); }
@@ -60,13 +60,13 @@ function pintarVoces() {
   sel.value = quiere; if (sel.value !== quiere) sel.value = (sel.querySelector('optgroup:nth-child(' + (['es', 'ca', 'en'].indexOf(lg) + 1) + ') option') || {}).value || '';
 }
 function avisoVoz(t, bien) { $('vozOk').className = bien ? 'ok' : 'av'; $('vozOk').textContent = t; }
-var MSG_VOZ = { sin_sesion: 'Tu sesión ha caducado: vuelve a entrar y prueba otra vez.', sin_permiso: 'Rocío es una voz premium; el pase premium llegará pronto. Sigues con tu voz de siempre.',
-  no_hay: 'Rocío todavía no está disponible. Prueba más tarde.', demasiadas: 'Rocío ya se ha bajado varias veces desde tu cuenta: prueba mañana.', red: 'No he podido bajar a Rocío (¿sin internet?). Prueba otra vez.', corrupta: 'La descarga de Rocío ha salido mal. Prueba otra vez.' };
+var MSG_VOZ = { sin_sesion: 'Tu sesión ha caducado: vuelve a entrar y prueba otra vez.', sin_permiso: 'Ahora mismo no puedo bajar a Rocío. Prueba más tarde; sigues con tu voz de siempre.',
+  no_hay: 'Rocío todavía no está disponible. Prueba más tarde.', demasiadas: 'Rocío ya se ha bajado varias veces desde este aparato o esta cuenta: prueba mañana.', red: 'No he podido bajar a Rocío (¿sin internet?). Prueba otra vez.', corrupta: 'La descarga de Rocío ha salido mal. Prueba otra vez.' };
 var BAJANDO = false;
 $('vozSel').onchange = function () {
   var x = this.value.split('|'), l = x[0], val = x.slice(1).join('|');
   function fija() { ls('mia_perfil', PERFIL[l]); if (val) ls('mia_voz_' + l, val); else ls('mia_voz_' + l, null); }
-  if (val === 'piper:rocio' && !ROCIO) {   // voz premium: se baja sola, si esta cuenta tiene permiso
+  if (val === 'piper:rocio' && !ROCIO) {   // se baja sola, es gratis para todos
     if (BAJANDO) { pintarVoces(); return; }
     if (!ACC.acceso) { avisoVoz(MSG_VOZ[ACC.motivo === 'sin_sesion' ? 'sin_sesion' : 'sin_permiso'], false); pintarVoces(); return; }
     if (!ACC.hay) { avisoVoz(MSG_VOZ.no_hay, false); pintarVoces(); return; }
@@ -417,20 +417,30 @@ MEM.listo.then(CUENTA.exigir).then(function () {
   pinta();
 })();
 
-/* v181: cerebro pequeño en el aparato (opcional) */
+/* v198: el cerebro propio de Pony (en el aparato). Viene puesto: aquí se ve cómo va, se quita para liberar sitio y se vuelve a poner.
+   Dentro de la app (marco) se usa el de la app, para no cargarlo dos veces; en una pestaña suelta solo se deja bajado. */
 (function () {
   var bt = document.getElementById('cerLocalBt'), es = document.getElementById('cerLocalEst'); if (!bt || !window.CEREBRO_LOCAL) return;
+  var CL = window.CEREBRO_LOCAL, suyo = true;
+  try { if (window.parent !== window && window.parent.CEREBRO_LOCAL) { CL = window.parent.CEREBRO_LOCAL; suyo = false; } } catch (e) {}
   function pintar() {
-    var e = CEREBRO_LOCAL.estado();
-    if (!e.soporta) { bt.hidden = true; es.textContent = 'Tu aparato no tiene memoria suficiente para él.'; return; }
-    bt.textContent = e.listo || e.instalado ? 'Quitar cerebro pequeño' : 'Bajar cerebro pequeño';
-    es.textContent = e.cargando ? ' Bajando…' : e.listo ? ' ✓ Listo.' : e.instalado ? ' Instalado (se carga al abrir la app).' : e.error ? ' ✗ ' + e.error : (e.wifi ? '' : ' Ahora estás con datos móviles: mejor con wifi.');
+    var e = CL.estado(), puesto = e.listo || e.instalado, pc = Math.round((e.avance || 0) * 100);
+    if (!e.soporta) { bt.hidden = true; es.textContent = 'Tu aparato no tiene memoria suficiente para él: Pony sigue con sus reglas y los cerebros de la nube.'; return; }
+    bt.hidden = false; bt.disabled = !!e.cargando;
+    bt.textContent = e.cargando ? 'Bajando…' : puesto ? 'Quitar (libera 535 MB)' : 'Bajar ahora (535 MB)';
+    es.textContent = e.cargando ? (e.fase === 'bajando' ? 'Bajando… ' + pc + ' %' : 'Preparándolo…')
+      : e.listo ? '✓ Puesto y listo' + (e.lento ? ' (en este aparato va lento: hoy contestan los demás).' : '.')
+      : e.instalado ? '✓ Bajado: se carga al abrir la app.'
+      : e.error ? '✗ No se ha podido: ' + e.error
+      : e.apartado ? 'Este aparato se quedó sin memoria al cargarlo. Puedes volver a probar.'
+      : e.quitado ? 'Quitado. Puedes volver a ponerlo cuando quieras.'
+      : (e.wifi ? 'Aún no está en este aparato.' : 'Aún no está en este aparato. Ahora estás con datos móviles: mejor con wifi.');
   }
   bt.addEventListener('click', function () {
-    var e = CEREBRO_LOCAL.estado();
-    if (e.listo || e.instalado) { CEREBRO_LOCAL.quitar().then(pintar); return; }
-    bt.disabled = true;
-    CEREBRO_LOCAL.bajar(function (f) { es.textContent = ' Bajando… ' + Math.round(f * 100) + ' %'; }).then(function () { bt.disabled = false; pintar(); });
+    var e = CL.estado();
+    if (e.listo || e.instalado) { bt.disabled = true; CL.quitar().then(pintar); return; }
+    CL.bajar(function () { pintar(); }, suyo ? { sinCargar: 1 } : null).then(pintar); pintar();
   });
+  try { (suyo ? window : window.parent).addEventListener('mia-cerebro', pintar); } catch (e) {}
   pintar();
 })();

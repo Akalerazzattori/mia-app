@@ -330,6 +330,7 @@ var IC={sigue:'<img class="ico" src="iconos/seguir.webp" alt="" draggable="false
  pausa0:'<svg class="ic" viewBox="0 0 24 24" fill="currentColor"><rect x="6.2" y="5" width="4.2" height="14" rx="2.1"/><rect x="13.6" y="5" width="4.2" height="14" rx="2.1"/></svg>',
  sigue0:'<svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M8.5 6.2 17.6 12l-9.1 5.8z"/></svg>'};
 var BURT=0;function aviso(html,ms){var b=$('burbuja');if(!b)return;b.innerHTML=html;b.classList.add('on');clearTimeout(BURT);BURT=setTimeout(function(){b.classList.remove('on')},ms||4500)}
+window.MIA_AVISO=aviso;   // v198: mia_web.js avisa con la burbuja (p. ej. «estoy bajando mi cerebro propio»)
 try{document.body.appendChild($('burbuja'));$('burbuja').onclick=function(){this.classList.remove('on')}}catch(e){}
 try{var pz0=parseFloat(localStorage.getItem('mia_pausa'));if(pz0>=1&&pz0<=4){$('pause').value=pz0;$('pv').textContent=pz0+' s'}}catch(e){}
 $('pause').oninput=function(){$('pv').textContent=this.value+' s';try{localStorage.setItem('mia_pausa',this.value)}catch(e){}};
@@ -468,34 +469,49 @@ function tonoLeer(texto,dur){ // cómo has hablado, comparado con cómo hablas n
 /* ---------- perfiles (voz + idioma en un solo selector) ---------- */
 var PERFILES=[{id:'es-ES',lang:'es-ES',n:'Mía · Español'},{id:'ca-ES',lang:'ca-ES',n:'Mía · Català'},{id:'en-US',lang:'en-US',n:'Mía · English'}];
 // Voces Piper que van DENTRO de un idioma (se calculan en el propio aparato). Rocío = Mía · Español con acento andaluz.
-var PIPER={es:[{id:'rocio',premium:true,nombre:'Rocío',acento:'andaluz, de Cádiz',n:'Rocío (andaluz · premium ★)',saludo:'Hola, soy Rocío, de Cádiz. ¿Qué tal suena mi acento?'}]};
+var PIPER={es:[{id:'rocio',premium:false,nombre:'Rocío',acento:'andaluz, de Cádiz',n:'Rocío (andaluz)',saludo:'Hola, soy Rocío, de Cádiz. ¿Qué tal suena mi acento?'}]};
 var VOZ_PERFIL='mia';   // 'mia' = voz normal; si no, el id de la voz Piper elegida (solo castellano)
 function perfilDe(id){return PERFILES.filter(function(p){return p.id===id})[0]||PERFILES[0]}
 function vozElegida(l){try{return localStorage.getItem('mia_voz_'+l)||''}catch(e){return''}}
 // Qué voces premium puede usar ESTA persona (lo dice el servidor; no cuenta como descarga): para que Mía sepa a qué voces tiene acceso
 var VOZ_ACC={};
-function sondeaAcceso(){try{if(!window.VozPiper||!VozPiper.acceso)return;(PIPER.es||[]).forEach(function(v){if(!v.premium)return;VozPiper.acceso(v.id).then(function(r){VOZ_ACC[v.id]=r||{}},function(){})})}catch(e){}}
+function sondeaAcceso(){try{if(!window.VozPiper||!VozPiper.acceso)return;(PIPER.es||[]).forEach(function(v){VozPiper.acceso(v.id).then(function(r){VOZ_ACC[v.id]=r||{}},function(){})})}catch(e){}}
 // Cómo se describe la voz en la ficha: nombre, acento y de dónde sale
 function vozTxt(){if(VOZ_PERFIL!=='mia'){var v=(PIPER.es||[]).filter(function(z){return z.id===VOZ_PERFIL})[0];if(v)return v.nombre+' (voz sintética con acento '+v.acento+(v.premium?', premium':'')+', guardada en este aparato)'}return ''}
 function vocesTxt(){var t=[];(PIPER.es||[]).forEach(function(v){var a=VOZ_ACC[v.id]||{},ins=PIPER_INST[v.id]===true;
- t.push(v.nombre+' ('+v.acento+(v.premium?', premium':'')+'): '+(VOZ_PERFIL===v.id?'es la que tiene puesta ahora':ins?'ya está guardada en este aparato':a.acceso?'tiene acceso y se baja sola al elegirla':a.motivo==='sin_sesion'?'no consta (no hay sesión iniciada)':a.motivo==='red'?'no consta (sin conexión)':a.hay===false&&a.acceso?'aún no está disponible':'sin acceso todavía: el pase premium llegará pronto'))});
+ t.push(v.nombre+' ('+v.acento+(v.premium?', premium':'')+'): '+(VOZ_PERFIL===v.id?'es la que tiene puesta ahora':ins?'ya está guardada en este aparato':a.acceso?'tiene acceso y se baja sola al elegirla':a.motivo==='sin_sesion'?'no consta (no hay sesión iniciada)':a.motivo==='red'?'no consta (sin conexión)':a.hay===false&&a.acceso?'aún no está disponible':'no se ha podido comprobar ahora; prueba más tarde'))});
  return t.join('; ')}
 // Al volver a Mía desde Ajustes (el navegador la restaura sin recargarla) hay que releer qué voz se eligió
 function refrescaVoz(){try{var g=localStorage.getItem('mia_perfil')||'';if(PERFILES.some(function(p){return p.id===g}))$('lang').value=perfilDe(g).lang;calcVozPerfil();sondeaAcceso();if(VOZ_PERFIL!=='mia'&&window.VozPiper)VozPiper.preparar(VOZ_PERFIL).catch(function(){})}catch(e){}}
 window.refrescaVoz=refrescaVoz;window.addEventListener('pageshow',refrescaVoz);setTimeout(sondeaAcceso,1500);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')refrescaVoz()});
-function calcVozPerfil(){var l=$('lang').value.slice(0,2),e=vozElegida(l);VOZ_PERFIL=(e.indexOf('piper:')===0&&(PIPER[l]||[]).length)?e.slice(6):'mia';return VOZ_PERFIL}
+function calcVozPerfil(){var l=$('lang').value.slice(0,2),e=vozElegida(l);VOZ_PERFIL=(e.indexOf('piper:')===0&&(PIPER[l]||[]).length)?e.slice(6):(l==='es'&&!e&&rocioDeSerie()?'rocio':'mia');return VOZ_PERFIL}
 (function(){var g='';try{g=localStorage.getItem('mia_perfil')||''}catch(e){}
  // antes Rocío era un perfil aparte: pasa a ser una voz de Mía · Español
  if(g==='es-AND'){g='es-ES';try{localStorage.setItem('mia_perfil',g);localStorage.setItem('mia_voz_es','piper:rocio')}catch(e){}}
  if(!PERFILES.some(function(p){return p.id===g}))g='es-ES';
  $('lang').value=perfilDe(g).lang;calcVozPerfil();
- if(VOZ_PERFIL!=='mia'&&window.VozPiper){var vp0=VOZ_PERFIL;VozPiper.hay(vp0).then(function(h){PIPER_INST[vp0]=h;if(h)VozPiper.preparar(vp0).catch(function(){});else{try{localStorage.removeItem('mia_voz_es')}catch(e){}calcVozPerfil();fillVoices()}})}})();
+ if(VOZ_PERFIL!=='mia'&&window.VozPiper){var vp0=VOZ_PERFIL;VozPiper.hay(vp0).then(function(h){PIPER_INST[vp0]=h;if(h)VozPiper.preparar(vp0).catch(function(){});else{try{if(vozElegida('es'))localStorage.removeItem('mia_voz_es')}catch(e){}calcVozPerfil();fillVoices()}})}})();
 // En la app las voces Piper están siempre en la lista (se calculan en el aparato). En el servidor viejo del Fujitsu, solo si están instaladas.
 var PIPER_OK=!!window.VozPiper;
 if(PIPER_OK)(PIPER.es||[]).forEach(function(v){VozPiper.hay(v.id).then(function(h){PIPER_INST[v.id]=h;muestraBotonVoz();try{fillVoices()}catch(e){}})});
 if(!PIPER_OK)fetch('/voces').then(function(r){return r.json()}).then(function(ids){if(Array.isArray(ids)&&ids.indexOf('rocio')>=0){PIPER_OK=true;fillVoices()}}).catch(function(){});
 // Elegir los archivos de la voz (rocio.onnx + rocio.onnx.json) desde este aparato. No se suben a ningún sitio.
-$('vozrocio').onclick=function(){pedirVoz(PIPER.es[0],function(){})};
+$('vozrocio').onclick=function(){bajaRocio(true)};
+// Rocío es la voz de serie de Mía en español: se baja sola la primera vez (con wifi o datos; son ~60 MB, en paralelo) y Mía espera a tenerla para hablar,
+// así no hay cambio de voz a mitad. Si falla (sin internet…), habla con la normal y lo reintenta otro día. Quien ya eligió otra voz, la conserva.
+var BAJANDO_R=false,BAJA_P=null,FALLO_R=false,ESPERA_R=false;
+function rocioDeSerie(){try{var c=navigator.connection;return !!(window.VozPiper&&!FALLO_R&&!vozElegida('es')&&!localStorage.getItem('mia_rocio_auto')&&(localStorage.getItem('mia_perfil')||'es-ES')==='es-ES'&&navigator.onLine!==false&&!(c&&c.saveData))}catch(e){return false}}
+function bajaRocio(manual){var v=PIPER.es[0];if(!window.VozPiper||PIPER_INST[v.id]===true)return BAJA_P||Promise.resolve();if(BAJANDO_R)return BAJA_P;BAJANDO_R=true;ESPERA_R=true;
+ if(manual)info('Bajando a Rocío… 0 %');
+ var tope=setTimeout(function(){ESPERA_R=false},90000);
+ BAJA_P=VozPiper.bajar(v.id,function(n){if(manual)info('Bajando a Rocío… '+n+' %')}).then(function(){PIPER_INST[v.id]=true;muestraBotonVoz();
+  try{if(manual||(!vozElegida('es')&&!localStorage.getItem('mia_rocio_auto')&&(localStorage.getItem('mia_perfil')||'es-ES')==='es-ES')){localStorage.setItem('mia_voz_es','piper:'+v.id);localStorage.setItem('mia_perfil','es-ES')}localStorage.setItem('mia_rocio_auto','1')}catch(e){}
+  calcVozPerfil();try{fillVoices()}catch(e){}
+  if(manual)info('✓ Rocío está lista')},function(e){FALLO_R=true;calcVozPerfil();if(manual)info(e&&e.codigo==='no_hay'?'Rocío todavía no está disponible. Prueba más tarde.':'No he podido bajar a Rocío (¿sin internet?). Prueba otra vez.')}).then(function(){clearTimeout(tope);BAJANDO_R=false;ESPERA_R=false});
+ return BAJA_P}
+// ¿Mía debe esperar a Rocío antes de hablar? (solo mientras se está bajando la primera vez)
+function esperaRocio(forzar){return !!(BAJANDO_R&&ESPERA_R&&BAJA_P&&VOZ_PERFIL==='rocio'&&(forzar||$('lang').value.slice(0,2))==='es')}
+try{if(rocioDeSerie()){BAJANDO_R=true;ESPERA_R=true;BAJA_P=VozPiper.hay('rocio').then(function(h){BAJANDO_R=false;if(h){ESPERA_R=false;return}return bajaRocio(false)},function(){BAJANDO_R=false;ESPERA_R=false})}}catch(e){}
 function muestraBotonVoz(){try{$('vozrocio').style.display=(window.VozPiper&&!PIPER_INST.rocio)?'':'none'}catch(e){}}
 function pedirVoz(v,siNo){var f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.onnx,.json,application/json,application/octet-stream';
  f.onchange=function(){status('Guardando la voz de '+v.n+' en este aparato…');
@@ -520,7 +536,7 @@ function fillVoices(){
  PERFILES.forEach(function(pf){var l=pf.id.slice(0,2),g=document.createElement('optgroup');g.label={es:'Español',ca:'Català',en:'English'}[l];
   var pp=PIPER_OK?(PIPER[l]||[]):[],vs=vocesDe(l),mej=mejorVoz(l);
   vs.sort(function(a,b){return (b===mej)-(a===mej)||a.name.localeCompare(b.name)});
-  pp.forEach(function(v){var o=document.createElement('option');o.value=l+'|piper:'+v.id;o.textContent=v.n+(PIPER_INST[v.id]===false?' · sin archivos aquí':'');g.appendChild(o)});
+  pp.forEach(function(v){var o=document.createElement('option');o.value=l+'|piper:'+v.id;o.textContent=v.n+(PIPER_INST[v.id]===false?' · se baja al elegirla':'');g.appendChild(o)});
   vs.forEach(function(v){var o=document.createElement('option');o.value=l+'|'+v.name;o.textContent=nombreVoz(v);g.appendChild(o)});
   if(!vs.length){var o=document.createElement('option');o.value=l+'|';o.textContent=g.label+' · '+L('voz del aparato','veu de l\'aparell','device voice');g.appendChild(o)}
   sel.appendChild(g);
@@ -533,7 +549,7 @@ function fillVoices(){
    VozPiper.hay(v.id).then(function(h){
     if(h){aplica();fija(val);PIPER_INST[v.id]=true;status('Preparando la voz…');VozPiper.preparar(v.id).catch(function(){});say(v.saludo,'contenta',null,'es')}
     else{PIPER_INST[v.id]=false;try{if((localStorage.getItem('mia_voz_'+l)||'').indexOf('piper:')===0)localStorage.removeItem('mia_voz_'+l)}catch(e){}calcVozPerfil();fillVoices();   // no se queda elegida: sigue la voz de antes
-     muestraBotonVoz();info(L('Rocío aún no está en este aparato. Pulsa «🎙 Instalar la voz de Rocío» aquí abajo y elige sus 2 archivos.','Rocío encara no és en aquest aparell. Prem «🎙 Instalar la veu de Rocío» aquí sota i tria els 2 fitxers.','Rocío isn\'t on this device yet. Tap “🎙 Instalar la voz de Rocío” below and pick her 2 files.'))}});return}
+     bajaRocio(true)}});return}
   aplica();fija(val);fillVoices();sayFijo('Hola, así sueno ahora.','Hola, ara sono així.','contenta',null,'Hi, this is how I sound now.')}
 }
 if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=fillVoices;fillVoices()}
@@ -559,6 +575,7 @@ var ultimaFrase='',ultimaContenido='';var COMODIN_RE=/^(¿Cómo\? Esa no la he p
 // red de seguridad: una etiqueta de emoción ((pícara), [contenta]…) nunca se enseña ni se dice
 var EMO_ETQ=/[\[(]\s*(reposo|contenta|riendo|triste|enfadada|sorprendida|p[ií]cara|cansada|curiosa|enamorada|cantando|asustada|pensando|dormida|hablando|llorando|escuchando|girando|saludando)\s*[\])]/gi;
 function say(text,emotion,after,forzar,reanudar){
+ if(esperaRocio(forzar)){status('Preparando la voz…');BAJA_P.then(function(){say(text,emotion,after,forzar,reanudar)});return}
  RESP_PEND=false;
  // v136: la persona ha eliminado su mensaje (mal transcrito): la respuesta a ese mensaje ya no se dice
  if(!reanudar&&TURNO&&TURNO.borrado&&Date.now()-TURNO.borrado<45000){if(window.__capt){var cp0=window.__capt;window.__capt=null;setTimeout(function(){cp0('')},0)}if(active)setTimeout(followUp,0);return}
@@ -1037,7 +1054,7 @@ function miniApp(t,raw){var m;t=t.replace(new RegExp(MB_PRE),'');
  if(/\balguien (?:mas )?(?:puede |podra |podria )?(?:leer|lee|ver|ve|escuchar|escucha|oir|oye)\b|\bse lo (?:cuentas|dices|pasas|vendes) a\b|\b(?:vendes|compartes) (?:mis|lo que)\b|\bquien (?:mas )?(?:lee|ve|escucha) lo que (?:te )?(?:digo|hablo|cuento)\b/.test(t))return privacidadMia();
  if(/^como (?:lo )?(?:borro|elimino|quito) (?:todo|mis datos|la memoria|tu memoria|las conversaciones|mis conversaciones|lo que sabes de mi|mi cuenta)$/.test(t))return L('La memoria y las conversaciones, en Ajustes ⚙ ▸ Memoria y datos. La cuenta entera, en Ajustes ⚙ ▸ Tu cuenta. Por voz no lo borro: así nadie lo hace por ti.','La memòria i les converses, a Ajustos ⚙ ▸ Memòria i dades. El compte sencer, a Ajustos ⚙ ▸ El teu compte. Per veu no ho esborro: així ningú no ho fa per tu.','Memory and conversations are in Settings ⚙ ▸ Memory and data. The whole account, in Settings ⚙ ▸ Your account. I don\'t delete it by voice: that way nobody can do it for you.');
  if(/\b(?:te puedo|puedo|se puede) cambiar (?:tu|el) nombre\b|\bcambiarte el nombre\b|\bte puedo llamar de otra (?:forma|manera)\b/.test(t))return L('Me llamo Mía y el nombre no se puede cambiar 🙂. Ahora, apodos cariñosos acepto.','Em dic Mia i el nom no es pot canviar 🙂. Ara, malnoms carinyosos, sí que n\'accepto.','My name is Mía and it can\'t be changed 🙂. Affectionate nicknames, though, I\'ll accept.');
- if(/^(?:quiero|ponme|pon|me pones) (?:la voz de )?rocio$|^quiero (?:hablar con|oir a) rocio$/.test(t)&&!estadoRespuesta(t))return L('Rocío es mi voz premium ★, con acento de Cádiz. Se elige en Ajustes ⚙ ▸ Personalización ▸ Voz; si sale con candado, es que aún no tienes acceso.','La Rocío és la meva veu prèmium ★, amb accent de Cadis. Es tria a Ajustos ⚙ ▸ Personalització ▸ Veu; si surt amb cadenat, és que encara no hi tens accés.','Rocío is my premium ★ voice, with a Cádiz accent. You choose it in Settings ⚙ ▸ Personalisation ▸ Voice; if it shows a padlock, you don\'t have access yet.');
+ if(/^(?:quiero|ponme|pon|me pones) (?:la voz de )?rocio$|^quiero (?:hablar con|oir a) rocio$/.test(t)&&!estadoRespuesta(t))return L('Rocío es mi voz con acento de Cádiz, gratis para todos. Se elige en Ajustes ⚙ ▸ Personalización ▸ Voz y se baja sola.','La Rocío és la meva veu amb accent de Cadis, gratis per a tothom. Es tria a Ajustos ⚙ ▸ Personalització ▸ Veu i es baixa sola.','Rocío is my voice with a Cádiz accent, free for everyone. You choose it in Settings ⚙ ▸ Personalisation ▸ Voice and she downloads by herself.');
  if(/^(?:es|eres|esto es) gratis$|^(?:cuanto|que) (?:cuesta|vale|cobras)(?: usarte| hablar contigo| la app)?$/.test(t))return L('Hoy, sí: hablar conmigo no te cuesta nada. Cada día hay una energía ⚡ del cerebro de M.I.A.; cuando se acaba, sigo contigo en modo básico, también gratis.','Avui, sí: parlar amb mi no et costa res. Cada dia hi ha una energia ⚡ del cervell de M.I.A.; quan s\'acaba, segueixo amb tu en mode bàsic, també gratis.','Today, yes: talking to me costs you nothing. Every day there\'s some energy ⚡ for the M.I.A. brain; when it runs out, I stay with you in basic mode, also free.');
  // Más órdenes que no puede cumplir
  if(/^(?:apaga|enciende|baja|sube|pon) (?:la |las |el )?(?:luz|luces|calefaccion|aire|tele|television|lavadora|persiana|persianas)\b|^(?:pide|pideme|encarga|compra|comprame|reserva|reservame) (?:una |un |unas |unos )?[a-z]/.test(t)&&!/\b(?:recordatorio|alarma|cita)\b/.test(t))return L('Eso no lo puedo hacer: no controlo tu casa ni compro cosas, solo hablo contigo aquí. Si quieres, te pongo un recordatorio para que no se te olvide ⏰.','Això no ho puc fer: no controlo la teva casa ni compro coses, només parlo amb tu aquí. Si vols, et poso un recordatori perquè no se t\'oblidi ⏰.','I can\'t do that: I don\'t control your home or buy things, I only talk with you here. If you like, I\'ll set you a reminder so you don\'t forget ⏰.');
@@ -2061,7 +2078,7 @@ function reply(raw,reint){window.RAW_ACT=raw;
   if(d.local){privAplicar(d.privado||PRIV);info('🔒 Modo privado · Pony, aquí mismo'+(PRIV.sin_memoria?' · sin memoria':'')+tonoTxt());return privado(raw)}
   if(d.reply&&d.modelo!=='minipony'&&d.energia&&d.energia.pct!==null&&d.energia.pct<=15&&d.energia.pct>0&&avisoEne()){d.reply+=' Por cierto, me queda poca energía por hoy: pronto pasaré a modo Pony.'}
   if(d.reply&&/\b024\b/.test(d.reply))cuidaCuenta('nube');   // v151
-  if(d.reply){var tq=tonoTxt();ULT_CEREBRO=d.modelo==='minipony'?'Pony':(({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.',local:'Cerebro pequeño (en tu móvil)'})[d.modelo]||d.modelo);if(d.modelo==='minipony'){info(d.local_mem?'🐴 Pony · leyendo tu memoria aquí mismo (no se envía a nadie)':'🐴 Pony · orden de memoria, sin gastar nada')}else{modoMini(false);info('🧠 '+({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'}[d.modelo]||d.modelo)+(d.otra?' · hablas con otra persona: no uso tus recuerdos'+(NOMBRE?' de '+NOMBRE:''):(d.recuerdos?' · usó '+d.recuerdos+' recuerdo'+(d.recuerdos>1?'s':'')+' tuyo'+(d.recuerdos>1?'s':''):' · sin recuerdos'))+(d.apunto?' · 📝 apuntado en «Lo que sé de ti»':'')+tq)}var axm=window.ACCIONES?ACCIONES.deModelo(d.reply,raw,LG()):null;if(axm){d.reply=(axm.texto+(axm.pregunta?' '+axm.pregunta:'')).trim()||d.reply}   // v176: la marca [[accion:…]] del cerebro nunca se lee en voz alta; si la persona lo pidió, se le pregunta «¿lo hago?»
+  if(d.reply){var tq=tonoTxt();ULT_CEREBRO=d.modelo==='minipony'?'Pony':(({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.',local:'Pony (mi cerebro, en tu móvil)'})[d.modelo]||d.modelo);if(d.modelo==='minipony'){info(d.local_mem?'🐴 Pony · leyendo tu memoria aquí mismo (no se envía a nadie)':'🐴 Pony · orden de memoria, sin gastar nada')}else if(d.modelo==='local'){if(d.sin_nube)modoMini(true,d.sin_nube.vuelve);info(L('🐴 Pony · mi cerebro, aquí en tu móvil, sin gastar nada','🐴 Pony · el meu cervell, aquí al teu mòbil, sense gastar res','🐴 Pony · my own brain, here on your phone, at no cost')+tq)}else{modoMini(false);info('🧠 '+({gemini:'Gemini',cloudflare:'Gemma (Cloudflare)',groq:'Groq',cerebras:'Cerebras',mistral:'Mistral',openrouter:'OpenRouter',pollinations:'Pollinations',mia:'Cerebro de M.I.A.'}[d.modelo]||d.modelo)+(d.otra?' · hablas con otra persona: no uso tus recuerdos'+(NOMBRE?' de '+NOMBRE:''):(d.recuerdos?' · usó '+d.recuerdos+' recuerdo'+(d.recuerdos>1?'s':'')+' tuyo'+(d.recuerdos>1?'s':''):' · sin recuerdos'))+(d.apunto?' · 📝 apuntado en «Lo que sé de ti»':'')+tq)}var axm=window.ACCIONES?ACCIONES.deModelo(d.reply,raw,LG()):null;if(axm){d.reply=(axm.texto+(axm.pregunta?' '+axm.pregunta:'')).trim()||d.reply}   // v176: la marca [[accion:…]] del cerebro nunca se lee en voz alta; si la persona lo pidió, se le pregunta «¿lo hago?»
   var sl=d.emotion==='dormida',tl=function(){if(sl){goDormir()}else followUp()};ICO_NUBE=true;setTimeout(function(){ICO_NUBE=false},0);
     if(TEMP){var T=TEMP,dr=String(d.reply).trim(),pre=T.dich;if(!T.parado)T.tail=tl;T.rest=T.parado?'':dr.indexOf(pre)===0?dr.slice(pre.length).trim():dr;if(T.fin)restoTemp(T);return}
     say(d.reply,sl?'cansada':emoFiltro(raw,d.reply,d.emotion),tl);return}

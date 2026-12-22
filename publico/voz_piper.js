@@ -49,33 +49,33 @@
   function borrar(id) { delete S[id]; return op('readwrite', function (s) { return s.delete(id); }); }
   function hay(id) { return leer(id).then(function (v) { return !!v; }).catch(function () { return false; }); }
 
-  // v96: voces premium. El modelo no está en la app: lo sirve el servidor de M.I.A. solo a cuentas con permiso (plan plus o «regalo»).
+  // Las voces propias (Rocío…) son gratis para todos. Van como archivos normales de la web (voces/<id>/meta.json + trozos 0.bin, 1.bin…):
+  // Cloudflare los sirve gratis y sin pasar por el servidor ni pedir cuenta. Se bajan una vez y se guardan en este aparato.
   function fallo(c) { var e = new Error(c); e.codigo = c; return e; }
-  function acceso(id) {   // ¿puede esta cuenta usar la voz? ¿ya está subida? (no cuenta como descarga)
-    return fetch('/api/voz/' + id + '/acceso', { credentials: 'same-origin' }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        if (r.status === 200) return { acceso: true, hay: !!d.hay, bytes: d.bytes || 0 };
-        return { acceso: false, motivo: r.status === 401 ? 'sin_sesion' : 'sin_permiso' };
-      });
+  var VOCES = new URL('voces/', document.baseURI).href;
+  function acceso(id) {   // ¿está publicada la voz? (siempre hay acceso: es para todos)
+    return fetch(VOCES + id + '/meta.json', { cache: 'no-store' }).then(function (r) {
+      return r.ok ? r.json().then(function (d) { return { acceso: true, hay: true, bytes: d.bytes || 0 }; }) : { acceso: true, hay: false, bytes: 0 };
     }).catch(function () { return { acceso: false, motivo: 'red' }; });
   }
-  // Baja la voz (con porcentaje) y la guarda en este aparato. Errores: sin_sesion · sin_permiso · no_hay · demasiadas · red · corrupta
+  // Baja la voz (con porcentaje) y la guarda en este aparato. Errores: no_hay · red · corrupta
   function bajar(id, progreso) {
     progreso = progreso || function () {};
-    function chequeo(r) {
-      if (r.status === 401) throw fallo('sin_sesion'); if (r.status === 403) throw fallo('sin_permiso'); if (r.status === 404) throw fallo('no_hay');
-      if (r.status === 429) throw fallo('demasiadas'); if (!r.ok) throw fallo('red'); return r;
+    function pide(u, n) {   // cada archivo se reintenta (la red del móvil falla a ratos)
+      return fetch(u, { cache: 'no-store' }).then(function (r) {
+        if (r.status === 404) throw fallo('no_hay'); if (!r.ok) throw fallo('red'); return r;
+      }).catch(function (e) { if (e && e.codigo === 'no_hay') throw e; if (n > 0) return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return pide(u, n - 1); }); throw fallo('red'); });
     }
     progreso(0);
-    return fetch('/api/voz/' + id + '/meta', { credentials: 'same-origin' }).then(chequeo).then(function (r) { return r.json(); }).then(function (meta) {
-      var partes = [], hechos = 0;
-      function uno(i) {
-        if (i >= meta.partes) return Promise.resolve();
-        return fetch('/api/voz/' + id + '/' + i, { credentials: 'same-origin' }).then(chequeo).then(function (r) { return r.arrayBuffer(); }).then(function (b) {
-          partes.push(b); hechos += b.byteLength; progreso(Math.min(99, Math.round(100 * hechos / meta.bytes))); return uno(i + 1);
+    return pide(VOCES + id + '/meta.json', 1).then(function (r) { return r.json(); }).then(function (meta) {
+      var partes = [], hechos = 0, ps = [];
+      function uno(i) {   // los trozos se bajan a la vez (más rápido); se guardan en su orden
+        return pide(VOCES + id + '/' + i + '.bin', 2).then(function (r) { return r.arrayBuffer(); }).then(function (b) {
+          partes[i] = b; hechos += b.byteLength; progreso(Math.min(99, Math.round(100 * hechos / meta.bytes)));
         });
       }
-      return uno(0).then(function () {
+      for (var i = 0; i < meta.partes; i++) ps.push(uno(i));
+      return Promise.all(ps).then(function () {
         if (hechos !== meta.bytes) throw fallo('corrupta');
         return guardar(id, [new File(partes, id + '.onnx'), new File([meta.cfg], id + '.onnx.json')]);   // se guarda ya; el motor se prepara al hablar (o ahora, sin esperar)
       });
