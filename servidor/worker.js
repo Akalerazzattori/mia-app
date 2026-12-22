@@ -887,18 +887,13 @@ async function adminSalir(env, req) {
 }
 /* ---------- voces premium (v96): Rocío y las que vengan ----------
    El modelo vive en un KV privado (binding VOCES), en trozos de 16 MB, y NUNCA tiene una dirección pública:
-   solo lo sirve este Worker a una cuenta con permiso. Permiso = plan «plus» o correo en la lista de «regalos» (Panel ▸ Voces).
-   Tope: VOZ_TOPE_DIA descargas al día por cuenta (cada /meta cuenta una). No se puede impedir del todo que alguien extraiga el
+   solo lo sirve este Worker, sin dirección pública. 22/12: Rocío es para TODOS desde el primer momento (con cuenta, con Google o sin cuenta); ya no hay plan ni regalos.
+   Tope: VOZ_TOPE_DIA descargas al día por cuenta, o por conexión si no hay cuenta (cada /meta cuenta una). No se puede impedir del todo que alguien extraiga el
    modelo (se calcula en su aparato): se hace difícil y queda apuntado quién lo baja. */
 const VOZ_ID = /^[a-z][a-z0-9_]{1,19}$/, VOZ_TROZO = 16 * 1024 * 1024, VOZ_MAX_TROZOS = 12, VOZ_TOPE_DIA = 3, VOZ_VENTANA = 2 * 3600;
 const VOZ_CATALOGO = ['rocio'];   // voces premium que M.I.A. conoce; las próximas se añaden aquí
 async function vozMeta(env, id) { if (!env.VOCES) return null; try { return await env.VOCES.get('voz:' + id + ':meta', 'json'); } catch (e) { return null; } }
-async function vozPermiso(env, u, id) {
-  if (u.plan === 'plus') return true;
-  // M3: un regalo va a un correo y el correo de una cuenta con contraseña no está verificado: solo vale en cuentas unidas a Google
-  if (!u.google) return false;
-  return !!(await env.DB.prepare('SELECT 1 AS x FROM voz_acceso WHERE id = ? AND email = ?').bind(id, String(u.email).toLowerCase()).first());
-}
+async function vozPermiso(env, u, id) { return true; }   // 22/12: voz para todo el mundo (la tabla voz_acceso y el Panel ▸ Voces ▸ regalos quedan sin efecto)
 // Usuario: /api/voz/<id>/acceso (no cuenta) · /meta (cuenta una descarga) · /<n> (trozo; solo tras un /meta reciente)
 async function vozUsuario(env, req, u, url) {
   const [, , , id, qué] = url.pathname.split('/');
@@ -1411,6 +1406,7 @@ export default {
       let u = await quienEs(env, req);
       // v106: sin cuenta también se puede probar a Mía (unas pocas respuestas del cerebro al día) y denunciar una respuesta
       if (!u && m === 'POST' && (p === '/api/pensar' || p === '/api/denuncia')) u = await invitado(env, req);
+      if (!u && m === 'GET' && p.startsWith('/api/voz/')) u = await invitado(env, req);   // 22/12: la voz de Rocío también se baja sin cuenta
       if (!u) return json({ error: 'sin sesión' }, 401);
       if (p === '/api/yo' && m === 'GET') { const aj = await ajustes(env), us = await env.DB.prepare('SELECT n FROM uso WHERE uid = ? AND dia = ?').bind(u.id, hoy()).first();
         const tope = parseInt(u.plan === 'plus' ? aj.plus_dia : aj.prueba_dia, 10) || 0;
