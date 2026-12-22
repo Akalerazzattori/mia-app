@@ -54,6 +54,27 @@
     .catch(function (e) { apunta('✗ FALLO en el paso «' + (lee().paso || '?') + '»: ' + String((e && e.message) || e).slice(0, 300)); paso('error'); $('ir').disabled = false; });
   }
   $('ir').addEventListener('click', prueba);
+  // v202: cuánta memoria deja el navegador a una página antes de matarla o negarse. Va pidiendo de 50 en 50 MB (y usándola de verdad),
+  // apuntando cada escalón ANTES de pedir el siguiente. Así se sabe qué tamaño de modelo cabría en este aparato, sin bajar nada.
+  function medir() {
+    $('medir').disabled = true; $('ir').disabled = true;
+    apunta('— Mido la memoria que deja este aparato —');
+    var PAG = 65536, ESC = 50 * 1048576 / PAG, mem, mbs = 0;
+    try { mem = new WebAssembly.Memory({ initial: 1, maximum: 65536 }); } catch (e) { try { mem = new WebAssembly.Memory({ initial: 1, maximum: 32768 }); } catch (e2) { apunta('✗ No deja ni empezar: ' + e2.message); $('medir').disabled = false; $('ir').disabled = false; return; } }
+    function fin(t) { mem = null; var o = lee(); delete o.mem; pon(o); apunta(t); $('medir').disabled = false; $('ir').disabled = false; }
+    function escalon() {
+      if (mbs >= 3000) return fin('✓ Memoria: llega a ' + mbs + ' MB sin problema (no sigo midiendo).');
+      var o = lee(); o.mem = mbs + 50; pon(o);   // «voy a por estos MB»: si la página muere aquí, al volver se sabe
+      try {
+        var antes = mem.grow(ESC) * PAG;
+        new Uint8Array(mem.buffer, antes, ESC * PAG).fill(1);   // usarla de verdad (si no, el sistema no la cuenta)
+      } catch (e) { return fin('✓ Memoria: el navegador se niega a dar más de ' + mbs + ' MB (sin reiniciarse): ' + String(e.message || e).slice(0, 80)); }
+      mbs += 50; if (mbs % 100 === 0) apunta('   ' + mbs + ' MB ✓');
+      setTimeout(escalon, 120);
+    }
+    escalon();
+  }
+  $('medir').addEventListener('click', medir);
   $('copiar').addEventListener('click', function () {
     var t = (lee().log || []).join('\n');
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { $('copiar').textContent = 'Copiado ✓'; }, function () { $('copiar').textContent = 'No he podido copiar: haz una captura'; });
@@ -65,6 +86,7 @@
   });
   // si la vez anterior se quedó a medias (la página se reinició), se dice dónde
   var o = lee(), N = { motor: 'al cargar el motor', bajar: 'mientras bajaba el modelo', cargar: 'al cargar el modelo en la memoria', leer: 'al leer sus instrucciones', hablar: 'al contestar' };
+  if (o.mem) { apunta('⚠ Memoria: la página se reinició al pasar de ' + (o.mem - 50) + ' MB (iba a por ' + o.mem + ' MB).'); $('aviso').textContent = 'La página se reinició midiendo la memoria: aguantó ' + (o.mem - 50) + ' MB. Ya está apuntado abajo: copia el resultado.'; delete o.mem; pon(o); }
   if (o.paso && N[o.paso]) { apunta('⚠ La página se reinició ' + N[o.paso] + '.'); $('aviso').textContent = 'La vez anterior la página se reinició ' + N[o.paso] + '. Puedes volver a probar: la descarga sigue donde iba.'; paso('reinicio'); }
   pinta();
 })();
