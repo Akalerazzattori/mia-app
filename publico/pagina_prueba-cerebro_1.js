@@ -31,7 +31,7 @@
   var CTX = 1024;
   function prueba() {
     $('ir').disabled = true; $('ir2').disabled = true; var t0 = Date.now(), ult = -1;
-    apunta('— Empieza la prueba' + (CTX === 256 ? ' (variante ligera: contexto 512 y lotes pequeños)' : '') + ' —');
+    apunta('— Empieza la prueba' + (CTX === 256 ? ' (SOLO PROCESADOR, sin tarjeta gráfica)' : ' (normal, con tarjeta gráfica si la hay)') + ' —');
     aparato().then(function () { paso('motor'); apunta('1/5 Cargando el motor…'); return motor(); })
     .then(function (w) {
       paso('bajar'); apunta('2/5 Bajando el modelo (535 MB)…'); t0 = Date.now();
@@ -43,9 +43,11 @@
       apunta('   ✓ bajado en ' + Math.round((Date.now() - t0) / 1000) + ' s');
       paso('cargar'); apunta('3/5 Cargándolo en la memoria (aquí es donde puede faltar memoria)…'); t0 = Date.now();
       var o = lee(); o.motor = []; pon(o);
-      return W.loadModelFromUrl(M.url, CTX === 256 ? { n_ctx: 512, n_batch: 64, useCache: true } : { n_ctx: 1024, useCache: true });
+      // v205: «solo procesador» = n_gpu_layers 0 (el motor no toca la tarjeta gráfica). En el iPhone 13 mini el modelo cargaba bien y la página
+      // moría en el primer cálculo, justo tras reservar la memoria de la tarjeta gráfica (WebGPU).
+      return W.loadModelFromUrl(M.url, CTX === 256 ? { n_ctx: 1024, n_gpu_layers: 0, useCache: true } : { n_ctx: 1024, useCache: true });
     }).then(function () {
-      apunta('   ✓ cargado en ' + Math.round((Date.now() - t0) / 1000) + ' s · hilos: ' + (W.getNumThreads ? W.getNumThreads() : 1));
+      apunta('   ✓ cargado en ' + Math.round((Date.now() - t0) / 1000) + ' s · hilos: ' + (W.getNumThreads ? W.getNumThreads() : 1) + ' · tarjeta gráfica: ' + ((lee().motor || []).join(' ').indexOf('WebGPU') >= 0 ? 'sí la usa' : 'no la usa'));
       paso('leer'); apunta('4/5 Leyendo sus instrucciones…'); t0 = Date.now();
       return W.createChatCompletion({ messages: CEREBRO_LOCAL.mensajes(['hola'], { estado: 'sin_grande' }), max_tokens: 1, temperature: 0, stream: false, chat_template_kwargs: { enable_thinking: false } });
     }).then(function () {
