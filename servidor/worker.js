@@ -1392,6 +1392,9 @@ export default {
         if (!segundaLlave(env)) return paginaAdmin(ENTRAR_ADMIN, { error });
         const nonce = await nonceAdmin(env);   // para Google: vale 10 minutos y una sola vez (firmado: no se guarda nada al pintar la página)
         return paginaAdmin(ENTRAR_ADMIN, { google: env.GOOGLE_CLIENT_ID, nonce, error }); }
+      if (p.startsWith('/api/modelo/') && m === 'GET' && env.LIMITE_MODELO) {   // freno por IP (60 trozos al minuto: el modelo entero son ~30 trozos); sin esto, bajarlo en bucle gasta el cupo diario de todos
+        try { if (!(await env.LIMITE_MODELO.limit({ key: ipDe(req) })).success) return new Response('Demasiadas descargas. Espera un minuto.', { status: 429, headers: { 'Retry-After': '60', 'Access-Control-Allow-Origin': webPublica(env) || 'null', 'Vary': 'Origin' } }); } catch (e) {}
+      }
       if (p.startsWith('/api/modelo/') && (m === 'GET' || m === 'HEAD' || m === 'OPTIONS')) return await modeloR2(env, req, p);   // v181: el cerebro pequeño (GGUF) se sirve desde R2
       // v199: las 4 piezas de la voz de Rocío pasan por aquí solo para CONTAR (un número por día, sin IP ni nada personal) y
       // sirven el mismo archivo de siempre. Nunca se corta una descarga: es un aviso para el Creador, no un freno.

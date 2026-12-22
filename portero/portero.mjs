@@ -42,6 +42,8 @@ const servidor = http.createServer(async (req, res) => {
     if (req.url === '/__portero') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end('ok'); }
     const host = hostPublico(req);
     if (!host || !SECRETO) { res.writeHead(421, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Dirección no permitida'); }
+    // El modelo del cerebro pequeño (535 MB) NO pasa por aquí: la app lo pide a la dirección directa de Cloudflare. Así nadie gasta el ancho de banda de Render.
+    if (req.url.startsWith('/api/modelo/')) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end('No encontrado'); }
     const cab = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (!FUERA_IDA.has(k) && v !== undefined) cab.set(k, Array.isArray(v) ? v.join(', ') : v);
     cab.set('X-Mia-Portero', SECRETO); cab.set('X-Mia-Host', host);
