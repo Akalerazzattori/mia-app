@@ -67,7 +67,7 @@ const ESQUEMA = [
 ];
 // columnas añadidas después (una base ya creada no las tiene): se añaden una vez; si ya existen, falla y se ignora
 const COLUMNAS_NUEVAS = ['ALTER TABLE usuarios ADD COLUMN google TEXT', 'ALTER TABLE usuarios ADD COLUMN llave TEXT',
-  'ALTER TABLE usuarios ADD COLUMN peso INTEGER', 'ALTER TABLE usuarios ADD COLUMN nconvs INTEGER', 'ALTER TABLE usuarios ADD COLUMN plus_hasta INTEGER'];   // peso/nconvs: tope por cuenta (S7)
+  'ALTER TABLE usuarios ADD COLUMN peso INTEGER', 'ALTER TABLE usuarios ADD COLUMN nconvs INTEGER', 'ALTER TABLE usuarios ADD COLUMN plus_hasta INTEGER', 'ALTER TABLE pagos ADD COLUMN gestion TEXT'];   // peso/nconvs: tope por cuenta (S7)
 let preparado = null;
 function preparar(env) {
   if (!preparado) preparado = env.DB.batch(ESQUEMA.map((s) => env.DB.prepare(s)))
@@ -668,6 +668,8 @@ async function firmaPaddleOk(secreto, cab, cuerpo) {
   let bien = false; for (const h of hs) if (await iguales(h, esperado)) bien = true;
   return bien;
 }
+// C1: «pase» = firma del servidor sobre el uid (con el secreto de los avisos). Va en customData al abrir el pago y se comprueba al recibir el aviso.
+async function paseDePago(env, uid) { return (await hmacHex(env.PADDLE_WEBHOOK_SECRET, 'plus-uid:' + uid)).slice(0, 40); }
 async function pagoPaddle(env, req) {
   if (!env.PADDLE_WEBHOOK_SECRET) return json({ error: 'no existe' }, 404);
   const cuerpo = await req.text();
@@ -681,15 +683,20 @@ async function pagoPaddle(env, req) {
   if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM pagos_eventos WHERE t < ?').bind(ahora() - 30 * DIA_SEG).run();
   const uid = String(sub.custom_data && sub.custom_data.uid || ''), usuario = uid && await env.DB.prepare('SELECT id FROM usuarios WHERE id = ?').bind(uid).first();
   if (!usuario) { await registrarAdmin(env, 'pago: ' + tipo + ' sin cuenta conocida (' + id.slice(0, 20) + ')'); return json({ ok: 1, sin_cuenta: 1 }); }
+  // Auditoría 22/12 (C1): el uid lo pone el navegador al abrir el pago; solo vale si trae el pase firmado por este servidor (ver paseDePago)
+  if (String(sub.custom_data && sub.custom_data.pase || '') !== await paseDePago(env, uid)) { await registrarAdmin(env, 'pago: ' + tipo + ' con pase no válido (' + id.slice(0, 20) + ')'); return json({ ok: 1, pase: 0 }); }
   const occ = Math.floor(Date.parse(d.occurred_at || '') / 1000) || ahora();
-  const previo = await env.DB.prepare('SELECT ocurrido FROM pagos WHERE uid = ?').bind(uid).first();
+  const previo = await env.DB.prepare('SELECT ocurrido, sub, estado, hasta FROM pagos WHERE uid = ?').bind(uid).first();
   if (previo && previo.ocurrido > occ) return json({ ok: 1, antiguo: 1 });
+  // C1: con una suscripción viva, un aviso de otra suscripción distinta no la pisa
+  if (previo && previo.sub && sub.id && previo.sub !== String(sub.id).slice(0, 60) && previo.hasta > ahora()) { await registrarAdmin(env, 'pago: ' + tipo + ' de otra suscripción ignorado (cuenta ' + uid.slice(0, 4) + '…)'); return json({ ok: 1, otra_suscripcion: 1 }); }
+  const urlGestion = String(sub.management_urls && sub.management_urls.cancel || ''), gestion = /^https:\/\/[a-z0-9.-]*paddle\.com\/[^\s"'<>]{0,500}$/i.test(urlGestion) ? urlGestion : null;   // enlace de Paddle para cancelar (nombre del campo: por confirmar en sandbox)
   const estado = String(sub.status || ''), fin = Math.floor(Date.parse(sub.current_billing_period && sub.current_billing_period.ends_at || sub.next_billed_at || '') / 1000);
   const vivo = estado === 'active' || estado === 'trialing' || estado === 'past_due';   // past_due: Paddle reintenta el cobro; se mantiene hasta que acabe el periodo
   const hasta = vivo ? (fin > 0 ? fin : ahora() + 35 * DIA_SEG) + PAGO_CORTESIA : 0;
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO pagos(uid, sub, estado, hasta, ocurrido) VALUES(?, ?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET sub = excluded.sub, estado = excluded.estado, hasta = excluded.hasta, ocurrido = excluded.ocurrido')
-      .bind(uid, String(sub.id || '').slice(0, 60), estado.slice(0, 20), hasta, occ),
+    env.DB.prepare('INSERT INTO pagos(uid, sub, estado, hasta, ocurrido, gestion) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET sub = excluded.sub, estado = excluded.estado, hasta = excluded.hasta, ocurrido = excluded.ocurrido, gestion = COALESCE(excluded.gestion, gestion)')
+      .bind(uid, String(sub.id || '').slice(0, 60), estado.slice(0, 20), hasta, occ, gestion),
     vivo ? env.DB.prepare("UPDATE usuarios SET plan = 'plus', plus_hasta = ? WHERE id = ?").bind(hasta, uid)
          : env.DB.prepare("UPDATE usuarios SET plan = 'prueba', plus_hasta = NULL WHERE id = ? AND plus_hasta IS NOT NULL").bind(uid)]);
   await registrarAdmin(env, 'pago: ' + tipo + ' → ' + (vivo ? 'Plus hasta ' + new Date(hasta * 1000).toISOString().slice(0, 10) : 'sin Plus') + ' (cuenta ' + uid.slice(0, 4) + '…)');
@@ -1108,6 +1115,12 @@ async function adminApi(env, req, url) {
 
 /* v113: revisión de la configuración (pestaña «Configuración» del panel). Solo dice SI cada cosa está puesta, nunca su valor.
    Sirve para ver de un vistazo lo que se puede haber desconfigurado en Cloudflare o en Google. */
+// Plus L3: lo que la app necesita para abrir el pago de Paddle. Solo si están puestos el token del navegador (público por diseño) y el precio; si no, la app sigue con «Avisarme».
+function pagosPublicos(env) {
+  const t = String(env.PADDLE_CLIENT_TOKEN || ''), pr = String(env.PADDLE_PRICE_ID || '');
+  if (!/^(live|test)_[A-Za-z0-9]{10,80}$/.test(t) || !/^pri_[a-z0-9]{10,40}$/.test(pr)) return null;
+  return { token: t, precio: pr, entorno: t.startsWith('test_') ? 'sandbox' : 'live', texto: String(env.PADDLE_PRECIO_TEXTO || '').slice(0, 30) };
+}
 async function resumenPlus(env, aj) {   // Plus L2: para el Panel (cuántas personas Plus y cuánto llevan gastado este mes)
   const mes = mesActual(), t = ahora();
   const [n, g] = await Promise.all([env.DB.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE plan = 'plus' AND (plus_hasta IS NULL OR plus_hasta > ?)").bind(t).first(),
@@ -1413,7 +1426,7 @@ export default {
       }
       await preparar(env);
       if (p === '/api/estado' && m === 'GET') { const aj = await ajustes(env);
-        return json({ registro: aj.registro === '1', google: env.GOOGLE_CLIENT_ID || '', robot: robotActivo(env) ? env.TURNSTILE_SITE : '', invitado: parseInt(aj.invitado_dia, 10) || 0, web: webPublica(env) }); }
+        return json({ registro: aj.registro === '1', google: env.GOOGLE_CLIENT_ID || '', robot: robotActivo(env) ? env.TURNSTILE_SITE : '', invitado: parseInt(aj.invitado_dia, 10) || 0, web: webPublica(env), pagos: pagosPublicos(env) }); }
       if (p === '/api/google' && m === 'POST') return await conGoogle(env, req);
       if (p === '/api/visita' && m === 'POST') return await contarVisita(env, req);
       if (p.startsWith('/api/push/') && (m === 'POST' || p === '/api/push/llave')) return await pushApi(env, req, p);   // v155: avisos con la app cerrada (sin cuenta)
@@ -1434,7 +1447,9 @@ export default {
       if (p === '/api/yo' && m === 'GET') { const aj = await ajustes(env), us = await env.DB.prepare('SELECT n FROM uso WHERE uid = ? AND dia = ?').bind(u.id, hoy()).first();
         const tope = parseInt(u.plan === 'plus' ? aj.plus_dia : aj.prueba_dia, 10) || 0;
         let mes; if (u.plan === 'plus') { const tm = parseInt(aj.plus_mes_micro, 10) || 0, g = (await env.DB.prepare('SELECT n FROM uso WHERE uid = ? AND dia = ?').bind('eur:' + u.id, mesActual()).first())?.n || 0; mes = tm ? Math.min(100, Math.round(100 * g / tm)) : 0; }
-        return json({ uid: u.id, ...datosPublicos(u), cerebro: { tope, usadas: us?.n || 0, ...(mes === undefined ? {} : { mes }) } }); }
+        const gestion = u.plan === 'plus' ? (await env.DB.prepare('SELECT gestion FROM pagos WHERE uid = ?').bind(u.id).first())?.gestion || null : null;   // Plus L3: enlace de Paddle para cancelar o cambiar la tarjeta
+        return json({ uid: u.id, ...datosPublicos(u), ...(gestion ? { gestion } : {}), cerebro: { tope, usadas: us?.n || 0, ...(mes === undefined ? {} : { mes }) } }); }
+      if (p === '/api/pagos/pase' && m === 'GET') { if (!env.PADDLE_WEBHOOK_SECRET || String(u.id).startsWith('inv:')) return json({ error: 'no existe' }, 404); return json({ uid: u.id, pase: await paseDePago(env, u.id) }, 200, { 'Cache-Control': 'no-store' }); }   // C1
       if (p.startsWith('/api/voz/') && m === 'GET') return await vozUsuario(env, req, u, url);
       if (p === '/api/sync' && m === 'GET') return await bajar(env, url, u);
       if (p === '/api/noticias' && m === 'GET') return await noticias(env, url);
