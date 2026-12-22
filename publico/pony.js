@@ -5,10 +5,10 @@
 var PONY = (function () {
   'use strict';
   var U = MEM.util, st = U.sinTildes;
-  var BASE = ['gemini', 'groq', 'openrouter', 'mia', 'pollinations'];
+  var BASE = ['gemini', 'groq', 'openrouter', 'deepseek', 'mia', 'pollinations'];   // deepseek (de pago, con tu clave) va tras los gratis
   // Pony combina: lo fácil va a un cerebro rápido y ligero; lo difícil o de actualidad, al mejor (Gemini). Así el bueno dura todo el día.
   // El cerebro de M.I.A. (cupo compartido) va después de los tuyos; Pollinations, siempre el último. Pony va delante de todos (en la cara).
-  var LIGERO = ['groq', 'openrouter', 'gemini', 'mia', 'pollinations'];
+  var LIGERO = ['groq', 'openrouter', 'gemini', 'deepseek', 'mia', 'pollinations'];
   var DIFICIL_RE = /\b(explica|explicame|por que|porque|como funciona|analiza|compara|resume|resumeme|escribe|escribeme|redacta|ayudame a|planifica|plan para|receta|codigo|programa|traduce|traduceme|calcula|diferencia entre|que opinas|aconsejame|consejo|razona|paso a paso|historia de|cuentame (la|el) historia)\b/;
   function dificil(texto, web) { var t = st(texto); return web || t.length > 140 || DIFICIL_RE.test(t); }
   var EMOS = 'reposo contenta riendo triste enfadada sorprendida picara cansada curiosa enamorada cantando asustada pensando dormida llorando girando saludando'.split(' ');   // v112: girando y saludando son movimientos de Maui
