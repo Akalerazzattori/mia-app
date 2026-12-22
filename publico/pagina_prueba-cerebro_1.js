@@ -149,8 +149,16 @@
   // Plan: modelo pequeño con a40; si no pasa, con a20; y con el que pase, el modelo recortado. PLAN: [modelo, lote, etiqueta, motor].
   // v212: en el iPhone el modelo pequeño pasó entero con el motor B (a20) y el recortado aguantó más pero cayó al leer 100 palabras y
   // escribía a 1,6 s por trozo. Se prueba el recortado con el motor más acolchado: C (funciones de más de 10 KB) y, si cae, D (más de 5 KB).
-  var PLAN = [['poda', 32, 'Recortado · motor C', 'wllama-compat-c10000.wasm'], ['poda', 32, 'Recortado · motor D', 'wllama-compat-c5000.wasm']];
-  function toca(pl) { return pl.i === 0 || !(pl.ok || [])[0]; }   // el D solo si cayó el C
+  // v213: en el iPhone el motor C (10 KB) cayó al leer 100 palabras y el D (5 KB) llegó más lejos que ninguno (leyó 100 palabras en 12 s);
+  // su último reinicio lo provocó Marc sin querer porque la página parecía parada. Se prueba solo el D y se enseña un contador vivo.
+  var PLAN = [['poda', 32, 'Recortado · motor D', 'wllama-compat-c5000.wasm']];
+  function toca(pl) { return true; }
+  var T_PASO = Date.now(), P_ULT = '';
+  setInterval(function () {
+    var o = lee(); if (!o.plan || !o.plan.curso) return;
+    var ps = String(o.paso || '').replace('esc:', '').replace(/ \(iba.*$/, ''); if (ps !== P_ULT) { P_ULT = ps; T_PASO = Date.now(); }
+    $('aviso').textContent = '⏳ Trabajando: «' + ps + '» · ' + Math.round((Date.now() - T_PASO) / 1000) + ' s. Es normal que un paso tarde hasta un minuto. No toques nada ni recargues. Si la página se reinicia sola, vuelve a abrir este enlace y sigue sola.';
+  }, 1000);
   function resumen() { var r = (lee().plan || {}).res || []; $('resumen').textContent = r.join('\n'); $('caja').className = r.length ? '' : 'oculto'; }
   function liberar() { var w = W; W = null; try { return w && w.exit ? Promise.resolve(w.exit()).catch(function () {}) : Promise.resolve(); } catch (e) { return Promise.resolve(); } }
   function sigue() {
