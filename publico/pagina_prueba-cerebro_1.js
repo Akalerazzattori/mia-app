@@ -11,7 +11,43 @@
   function paso(n) { var o = lee(); o.paso = n; pon(o); }
   function pinta() { $('log').textContent = (lee().log || []).join('\n'); }
   function mb(n) { return Math.round(n / 1048576) + ' MB'; }
-  function motor() {
+  // v212: acolchado hecho en el propio aparato (mismo método que tools/cerebro/acolchar.py): así se pueden probar umbrales más bajos sin
+  // subir motores de 40-100 MB. El motor pide «wllama-compat-cNNNN.wasm» y se le entrega el acolchado desde la memoria (no sale a la red).
+  var PADS = {}, fetch0 = window.fetch;
+  window.fetch = function (u) { var m = /wllama-compat-(c\d+)\.wasm/.exec(String((u && u.url) || u)); if (m && PADS[m[1]]) return Promise.resolve(new Response(PADS[m[1]], { status: 200, headers: { 'Content-Type': 'application/wasm' } })); return fetch0.apply(this, arguments); };
+  function acolchar(b, UMB, DEST) {
+    function leb(i) { var r = 0, sh = 0, x; do { x = b[i++]; r += (x & 0x7f) * Math.pow(2, sh); sh += 7; } while (x >= 0x80); return [r, i]; }
+    function enc(n) { var o = []; for (;;) { var x = n % 128; n = Math.floor(n / 128); if (n) o.push(x | 0x80); else { o.push(x); break; } } return new Uint8Array(o); }
+    var i = 8, si = -1, sj = 0, sk = 0, t;
+    while (i < b.length) { var id = b[i]; t = leb(i + 1); if (id === 10) { si = i; sj = t[1]; sk = t[1] + t[0]; break; } i = t[1] + t[0]; }
+    if (si < 0) throw new Error('wasm sin código');
+    var nops = new Uint8Array(DEST); nops.fill(1);
+    t = leb(sj); var n = t[0], p = t[1], trozos = [], largo = 0, hechas = 0, ini = p;
+    function echa(x) { trozos.push(x); largo += x.length; }
+    for (var f = 0; f < n; f++) {
+      t = leb(p); var tam = t[0], q = t[1], e = q + tam;
+      if (tam > UMB && tam < DEST) {
+        if (p > ini) echa(b.subarray(ini, p));
+        var j = q, nl; t = leb(j); nl = t[0]; j = t[1];
+        for (var k = 0; k < nl; k++) { t = leb(j); j = t[1] + 1; }
+        var rel = DEST - tam - 5;
+        echa(enc(DEST)); echa(b.subarray(q, j)); echa(new Uint8Array([2, 0x40, 0x0c, 0])); echa(nops.subarray(0, rel)); echa(new Uint8Array([0x0b])); echa(b.subarray(j, e));
+        hechas++; ini = e;
+      }
+      p = e;
+    }
+    if (p > ini) echa(b.subarray(ini, p));
+    var cab = enc(n);
+    return { n: hechas, blob: new Blob([b.subarray(0, si), new Uint8Array([10]), enc(cab.length + largo), cab].concat(trozos, [b.subarray(sk)]), { type: 'application/wasm' }) };
+  }
+  function preparaMotor() {
+    var m = /wllama-compat-(c(\d+))\.wasm/.exec(COMPAT || ''); if (!m || PADS[m[1]]) return Promise.resolve();
+    return fetch0('motores/wllama/wllama-compat.wasm').then(function (r) { return r.arrayBuffer(); }).then(function (a) {
+      var r = acolchar(new Uint8Array(a), +m[2], 160000); PADS[m[1]] = r.blob; apunta('   Motor retocado en el aparato: ' + r.n + ' funciones, ' + mb(r.blob.size));
+    });
+  }
+  function motor() { return W ? Promise.resolve(W) : preparaMotor().then(motor0); }
+  function motor0() {
     if (W) return Promise.resolve(W);
     return import('./motores/wllama/wllama.min.js').then(function (m) {
       // v204: lo que va diciendo el motor por dentro se apunta en el aparato línea a línea: si la página muere, al volver se ve lo último que hizo
@@ -97,7 +133,10 @@
     .then(leer(8)).then(leer(30)).then(leer(100))
     .then(function () { esc('leer sus instrucciones', '   Leo sus instrucciones (276 trozos)…');
       return W.createChatCompletion({ messages: CEREBRO_LOCAL.mensajes(['hola'], { estado: 'sin_grande' }), max_tokens: 1, temperature: 0, stream: false, chat_template_kwargs: { enable_thinking: false } }); })
-    .then(function () { hecho('instrucciones'); paso('fin'); apunta('✓✓ ESCALERA SUPERADA (' + cual + ', lote ' + lote + ').'); botones(false); return ''; })
+    .then(function () { hecho('instrucciones'); esc('contestar de verdad', '   Contesto a «hola mía, qué tal estás»…'); var n = 0, t1 = 0;
+      return W.createChatCompletion({ messages: CEREBRO_LOCAL.mensajes(['hola mía, qué tal estás'], { estado: 'sin_grande' }), max_tokens: 30, temperature: 0.6, stream: true, chat_template_kwargs: { enable_thinking: false },
+        onData: function () { n++; if (!t1) t1 = Date.now() - t0; if (n % 5 === 0) paso('esc:contestar (iba por el trozo ' + n + ', ' + seg() + ')'); } }).then(function () { hecho('contestar ' + n + ' (1ª a los ' + Math.round(t1 / 100) / 10 + ' s)', n + ' trozos en '); }); })
+    .then(function () { paso('fin'); apunta('✓✓ ESCALERA SUPERADA (' + cual + ', lote ' + lote + ').'); botones(false); return ''; })
     .catch(function (e) { var er = String((e && e.message) || e).slice(0, 120); apunta('✗ FALLO en «' + String(lee().paso || '?').replace('esc:', '') + '»: ' + er); var m = lee().motor || []; if (m.length) apunta('Lo último del motor:\n   ' + m.slice(-8).join('\n   ')); var d = String(lee().paso || '?').replace('esc:', ''); paso('error'); botones(false); return 'error en «' + d + '»: ' + er; });
   }
   [['e1', 'mini', 2], ['e2', 'mini', 8], ['e3', 'mini', 32], ['e4', 'poda', 2]].forEach(function (x) { $(x[0]).addEventListener('click', function () { var o = lee(); delete o.plan; pon(o); COMPAT = ''; escalera(x[1], x[2]); }); });
@@ -108,13 +147,10 @@
   // grandes y iOS mata la página unos segundos después de empezar a calcular. Arreglo que dan allí: rellenar esas funciones hasta 160 000
   // bytes para que OMG se las salte. Dos motores así: a40 (las de más de 40 KB, 8 funciones) y a20 (las de más de 20 KB, 46 funciones).
   // Plan: modelo pequeño con a40; si no pasa, con a20; y con el que pase, el modelo recortado. PLAN: [modelo, lote, etiqueta, motor].
-  var PLAN = [['mini', 32, 'Pequeño · motor A', 'wllama-compat-a40.wasm'], ['mini', 32, 'Pequeño · motor B', 'wllama-compat-a20.wasm'], ['poda', 32, 'Recortado (el de verdad)', '']];
-  function toca(pl) {   // ¿se prueba el paso pl.i?  el B solo si falló el A; el recortado solo si pasó alguno (y con ese motor)
-    var ok = pl.ok || [];
-    if (pl.i === 1) return !ok[0];
-    if (pl.i === 2) return !!(ok[0] || ok[1]);
-    return true;
-  }
+  // v212: en el iPhone el modelo pequeño pasó entero con el motor B (a20) y el recortado aguantó más pero cayó al leer 100 palabras y
+  // escribía a 1,6 s por trozo. Se prueba el recortado con el motor más acolchado: C (funciones de más de 10 KB) y, si cae, D (más de 5 KB).
+  var PLAN = [['poda', 32, 'Recortado · motor C', 'wllama-compat-c10000.wasm'], ['poda', 32, 'Recortado · motor D', 'wllama-compat-c5000.wasm']];
+  function toca(pl) { return pl.i === 0 || !(pl.ok || [])[0]; }   // el D solo si cayó el C
   function resumen() { var r = (lee().plan || {}).res || []; $('resumen').textContent = r.join('\n'); $('caja').className = r.length ? '' : 'oculto'; }
   function liberar() { var w = W; W = null; try { return w && w.exit ? Promise.resolve(w.exit()).catch(function () {}) : Promise.resolve(); } catch (e) { return Promise.resolve(); } }
   function sigue() {
@@ -124,14 +160,14 @@
       pl.fin = 1; delete pl.curso; pon(o); resumen(); botones(false);
       $('aviso').textContent = 'Prueba terminada. Pulsa «Copiar el resultado» y pégaselo a Claude.'; return;
     }
-    var v = PLAN[pl.i]; COMPAT = v[3] || ((pl.ok || [])[0] ? PLAN[0][3] : PLAN[1][3]);
+    var v = PLAN[pl.i]; COMPAT = v[3];
     pl.curso = 1; pl.t = []; pl.motor = COMPAT; pon(o); botones(true);
     $('aviso').textContent = 'Probando… No toques nada. Si la página se reinicia o sale un aviso de error, vuelve a abrir este enlace: sigue sola.';
     escalera(v[0], v[1]).then(function (mal) { cierra(mal ? '✗ ' + mal : '✓ superada', 800); });
   }
   function cierra(txt, espera) {
     var o = lee(), pl = o.plan; if (!pl || pl.i >= PLAN.length) return;
-    pl.res.push(PLAN[pl.i][2] + (pl.i === 2 ? ' · motor ' + (/a40/.test(pl.motor || '') ? 'A' : 'B') : '') + ': ' + (pl.t || []).join(' · ') + ' → ' + txt);
+    pl.res.push(PLAN[pl.i][2] + ': ' + (pl.t || []).join(' · ') + ' → ' + txt);
     pl.ok = pl.ok || []; pl.ok[pl.i] = txt.indexOf('✓') === 0 ? 1 : 0;
     pl.i++; delete pl.curso; pl.t = []; pon(o); resumen();
     liberar().then(function () { setTimeout(sigue, espera); });
