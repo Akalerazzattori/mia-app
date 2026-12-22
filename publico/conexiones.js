@@ -11,12 +11,14 @@ var CONEX = (function () {
       nota: 'Muy rápido y gratis (cupo diario). Groq dice que no usa lo que le preguntas para entrenar.' },
     openrouter: { nombre: 'OpenRouter', como: 'unclic', web: 'https://openrouter.ai',
       nota: 'Un clic, sin copiar claves. Usa sus modelos gratis (cupo diario pequeño); algunos pueden usar lo preguntado para entrenar.' },
+    deepseek: { nombre: 'DeepSeek (China, de pago)', como: 'clave', web: 'https://platform.deepseek.com/api_keys', prefijo: 'sk-',
+      nota: 'Opcional y de pago con TU clave (muy barato: unos 0,15 $ por millón de palabras-pieza de entrada). Sus servidores están en China y pueden usar lo que preguntas para mejorar su servicio: NO es privado. Va el último de tus cerebros de pago, nunca de serie.' },
     pollinations: { nombre: 'Pollinations (sin cuenta)', como: 'sincuenta', web: 'https://pollinations.ai',
       nota: 'Sin cuenta ni clave. Muy limitado (aprox. 1 pregunta cada 15 s) y solo para uso personal. Lo preguntado va a sus servidores.' },
     mia: { nombre: 'Cerebro de M.I.A.', como: 'cuenta', web: '',
       nota: 'Incluido con tu cuenta: unas cuantas respuestas al día, para que M.I.A. funcione desde el primer minuto. Si conectas tus cerebros, se guarda para cuando los tuyos se agoten.' }
   };
-  var LISTA = ['gemini', 'groq', 'openrouter', 'pollinations'];
+  var LISTA = ['gemini', 'groq', 'openrouter', 'deepseek', 'pollinations'];
   function lget(k) { try { return localStorage.getItem('mia_con_' + k) || ''; } catch (e) { return ''; } }
   var callado = false;
   function lset(k, v) {
@@ -154,6 +156,14 @@ var CONEX = (function () {
     return fl ? fl.then(textoFlujo) : pedir('https://api.groq.com/openai/v1/chat/completions', cab, op.ms || 15000).then(chatTexto);
   }
 
+  /* ---------- DeepSeek (China): con TU clave y de pago; formato OpenAI. Sin «pensar» por dentro (más rápido y más barato) ---------- */
+  function deepseek(sistema, hist, op) {
+    var cab = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + clave('deepseek') },
+      body: JSON.stringify({ model: op.modelo || 'deepseek-flash', messages: [{ role: 'system', content: sistema }].concat(hist), max_tokens: 900, temperature: 0.9, thinking: { type: 'disabled' }, stream: !!op.alTexto }) };
+    var fl = pedirFlujo('https://api.deepseek.com/chat/completions', cab, op.ms || 20000, sacarChat, op.alTexto);
+    return fl ? fl.then(textoFlujo) : pedir('https://api.deepseek.com/chat/completions', cab, op.ms || 20000).then(chatTexto);
+  }
+
   /* ---------- Pollinations: sin cuenta (último recurso antes de Pony) ---------- */
   function pollinations(sistema, hist, op) {
     return pedir('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -185,7 +195,7 @@ var CONEX = (function () {
         throw e;
       });
   }
-  var FN = { gemini: gemini, groq: groq, openrouter: openrouter, pollinations: pollinations, mia: mia };
+  var FN = { gemini: gemini, groq: groq, openrouter: openrouter, deepseek: deepseek, pollinations: pollinations, mia: mia };
   function llamar(p, sistema, hist, op) { return FN[p](sistema, hist, op || {}); }
 
   function exportar() { var o = {}; LISTA.forEach(function (p) { if (lget(p)) o[p] = lget(p); }); return o; }

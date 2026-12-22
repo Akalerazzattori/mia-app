@@ -82,7 +82,7 @@
       if (window.privMirar) window.privMirar();
     }
     var v = tarjeta({ id: 'mia-permisos', titulo: '¿Puedo usar la nube para contestarte?',
-      texto: 'Para lo que no sé contestar sola, pregunto a cerebros de IA de otras empresas: el mío en Cloudflare y, si los conectas, Google Gemini, Groq, OpenRouter o Pollinations. Les envío tu mensaje, tu nombre y lo que sé de ti (en algunos iPhone, también tu voz para pasarla a texto). Si prefieres que no, contesto solo yo aquí, en tu móvil: sé menos cosas, pero nada sale de aquí. Lo cambias cuando quieras en Ajustes ▸ Memoria y datos ▸ 🔒 Modo privado.',
+      texto: 'Para lo que no sé contestar sola, pregunto a cerebros de IA de otras empresas: el mío en Cloudflare y, si los conectas, Google Gemini, Groq, OpenRouter, Pollinations o DeepSeek (este último con servidores en China). Les envío tu mensaje, tu nombre y lo que sé de ti (en algunos iPhone, también tu voz para pasarla a texto). Si prefieres que no, contesto solo yo aquí, en tu móvil: sé menos cosas, pero nada sale de aquí. Lo cambias cuando quieras en Ajustes ▸ Memoria y datos ▸ 🔒 Modo privado.',
       extra: extra,
       botones: [{ t: 'Sí, usa la nube', pri: 1, fn: function () { poner(true); } }, { t: 'Solo en mi móvil', sec: 1, fn: function () { poner(false); } }] });
     if (v) { try { sessionStorage.setItem('mia_perm_visto', '1'); } catch (e) {} }

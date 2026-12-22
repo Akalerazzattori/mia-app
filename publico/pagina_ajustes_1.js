@@ -172,6 +172,12 @@ function pintarCerebros() {
       '<li>Pulsa <b>copiar</b> (la clave empieza por <code>gsk_</code>; solo se enseña una vez).</li>' +
       '<li>Vuelve aquí, pégala abajo y pulsa <b>Guardar</b>.</li></ol>' +
       '<div class="fila"><input type="password" id="k_groq" placeholder="Pega aquí la clave (gsk_…)" autocomplete="off" style="flex:1"><button class="pri" data-guardar="groq">Guardar</button></div></details>';
+    if (p === 'deepseek' && !on) h += '<details><summary>Conectar paso a paso (de pago, con tu clave)</summary><ol>' +
+      '<li>Abre <a href="' + I.web + '" target="_blank" rel="noopener">la plataforma de DeepSeek</a>, crea cuenta y añade saldo (tú pagas; es muy barato).</li>' +
+      '<li>Pulsa <b>«Create new API key»</b> y copia la clave (empieza por <code>sk-</code>; solo se enseña una vez).</li>' +
+      '<li>Vuelve aquí, marca el aviso, pega la clave y pulsa <b>Guardar</b>.</li></ol>' +
+      '<label class="sw"><input type="checkbox" id="aviso_deepseek"><span><b>Entiendo que lo que pregunte irá a servidores de DeepSeek en China</b>, que puede usarlo para mejorar su servicio y que esto NO es privado. Para charlas con datos personales, mejor otro cerebro o el 🔒 Modo privado.</span></label>' +
+      '<div class="fila"><input type="password" id="k_deepseek" placeholder="Pega aquí la clave (sk-…)" autocomplete="off" style="flex:1"><button class="pri" data-guardar="deepseek">Guardar</button></div></details>';
     if (p === 'pollinations') h += '<label class="sw"><input type="checkbox" data-poll="1"' + (on ? ' checked' : '') + '><span>Usar Pollinations como último recurso (antes de Pony)</span></label>';
     if (on) h += '<div class="fila"><button data-probar="' + p + '">Probar</button>' + (p !== 'pollinations' ? '<button data-quitar="' + p + '">Desconectar</button>' : '') + '</div>';
     h += '<div class="res" id="r_' + p + '"></div></div>';
@@ -181,7 +187,8 @@ function pintarCerebros() {
 $('cerebros').addEventListener('click', function (ev) {
   var b = ev.target.closest('button'); if (!b) return;
   if (b.dataset.or) { b.textContent = 'Abriendo OpenRouter…'; CONEX.orEmpezar(VUELTA).catch(function (e) { $('r_openrouter').textContent = '✗ ' + e.message; }); }
-  if (b.dataset.guardar) { var v = $('k_' + b.dataset.guardar).value.trim(); if (!v) return; CONEX.poner(b.dataset.guardar, v); pintarCerebros(); probar(b.dataset.guardar); }
+  if (b.dataset.guardar) { var v = $('k_' + b.dataset.guardar).value.trim(); if (!v) return;
+    if (b.dataset.guardar === 'deepseek' && !$('aviso_deepseek').checked) { $('r_deepseek').textContent = '✗ Marca antes el aviso: lo que preguntes irá a servidores en China.'; return; } CONEX.poner(b.dataset.guardar, v); pintarCerebros(); probar(b.dataset.guardar); }
   if (b.dataset.quitar) { if (confirm('¿Desconectar ' + CONEX.INFO[b.dataset.quitar].nombre + '? Se borra su clave de tu cuenta y de tus aparatos.')) { CONEX.poner(b.dataset.quitar, ''); pintarCerebros(); pintarEstado(); } }
   if (b.dataset.probar) probar(b.dataset.probar);
 });
