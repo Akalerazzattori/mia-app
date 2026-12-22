@@ -68,14 +68,14 @@
     }
     progreso(0);
     return pide(VOCES + id + '/meta.json', 1).then(function (r) { return r.json(); }).then(function (meta) {
-      var partes = [], hechos = 0;
-      function uno(i) {
-        if (i >= meta.partes) return Promise.resolve();
+      var partes = [], hechos = 0, ps = [];
+      function uno(i) {   // los trozos se bajan a la vez (más rápido); se guardan en su orden
         return pide(VOCES + id + '/' + i + '.bin', 2).then(function (r) { return r.arrayBuffer(); }).then(function (b) {
-          partes.push(b); hechos += b.byteLength; progreso(Math.min(99, Math.round(100 * hechos / meta.bytes))); return uno(i + 1);
+          partes[i] = b; hechos += b.byteLength; progreso(Math.min(99, Math.round(100 * hechos / meta.bytes)));
         });
       }
-      return uno(0).then(function () {
+      for (var i = 0; i < meta.partes; i++) ps.push(uno(i));
+      return Promise.all(ps).then(function () {
         if (hechos !== meta.bytes) throw fallo('corrupta');
         return guardar(id, [new File(partes, id + '.onnx'), new File([meta.cfg], id + '.onnx.json')]);   // se guarda ya; el motor se prepara al hablar (o ahora, sin esperar)
       });

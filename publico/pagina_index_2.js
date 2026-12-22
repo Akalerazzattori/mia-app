@@ -483,28 +483,34 @@ function vocesTxt(){var t=[];(PIPER.es||[]).forEach(function(v){var a=VOZ_ACC[v.
 // Al volver a Mía desde Ajustes (el navegador la restaura sin recargarla) hay que releer qué voz se eligió
 function refrescaVoz(){try{var g=localStorage.getItem('mia_perfil')||'';if(PERFILES.some(function(p){return p.id===g}))$('lang').value=perfilDe(g).lang;calcVozPerfil();sondeaAcceso();if(VOZ_PERFIL!=='mia'&&window.VozPiper)VozPiper.preparar(VOZ_PERFIL).catch(function(){})}catch(e){}}
 window.refrescaVoz=refrescaVoz;window.addEventListener('pageshow',refrescaVoz);setTimeout(sondeaAcceso,1500);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')refrescaVoz()});
-function calcVozPerfil(){var l=$('lang').value.slice(0,2),e=vozElegida(l);VOZ_PERFIL=(e.indexOf('piper:')===0&&(PIPER[l]||[]).length)?e.slice(6):'mia';return VOZ_PERFIL}
+function calcVozPerfil(){var l=$('lang').value.slice(0,2),e=vozElegida(l);VOZ_PERFIL=(e.indexOf('piper:')===0&&(PIPER[l]||[]).length)?e.slice(6):(l==='es'&&!e&&rocioDeSerie()?'rocio':'mia');return VOZ_PERFIL}
 (function(){var g='';try{g=localStorage.getItem('mia_perfil')||''}catch(e){}
  // antes Rocío era un perfil aparte: pasa a ser una voz de Mía · Español
  if(g==='es-AND'){g='es-ES';try{localStorage.setItem('mia_perfil',g);localStorage.setItem('mia_voz_es','piper:rocio')}catch(e){}}
  if(!PERFILES.some(function(p){return p.id===g}))g='es-ES';
  $('lang').value=perfilDe(g).lang;calcVozPerfil();
- if(VOZ_PERFIL!=='mia'&&window.VozPiper){var vp0=VOZ_PERFIL;VozPiper.hay(vp0).then(function(h){PIPER_INST[vp0]=h;if(h)VozPiper.preparar(vp0).catch(function(){});else{try{localStorage.removeItem('mia_voz_es')}catch(e){}calcVozPerfil();fillVoices()}})}})();
+ if(VOZ_PERFIL!=='mia'&&window.VozPiper){var vp0=VOZ_PERFIL;VozPiper.hay(vp0).then(function(h){PIPER_INST[vp0]=h;if(h)VozPiper.preparar(vp0).catch(function(){});else{try{if(vozElegida('es'))localStorage.removeItem('mia_voz_es')}catch(e){}calcVozPerfil();fillVoices()}})}})();
 // En la app las voces Piper están siempre en la lista (se calculan en el aparato). En el servidor viejo del Fujitsu, solo si están instaladas.
 var PIPER_OK=!!window.VozPiper;
 if(PIPER_OK)(PIPER.es||[]).forEach(function(v){VozPiper.hay(v.id).then(function(h){PIPER_INST[v.id]=h;muestraBotonVoz();try{fillVoices()}catch(e){}})});
 if(!PIPER_OK)fetch('/voces').then(function(r){return r.json()}).then(function(ids){if(Array.isArray(ids)&&ids.indexOf('rocio')>=0){PIPER_OK=true;fillVoices()}}).catch(function(){});
 // Elegir los archivos de la voz (rocio.onnx + rocio.onnx.json) desde este aparato. No se suben a ningún sitio.
 $('vozrocio').onclick=function(){bajaRocio(true)};
-// Rocío es de serie: se baja sola (con wifi) la primera vez; hasta que llega, Mía habla con la voz normal del móvil. Si la persona ya eligió otra voz, se respeta.
-var BAJANDO_R=false;
-function bajaRocio(manual){var v=PIPER.es[0];if(!window.VozPiper||BAJANDO_R||PIPER_INST[v.id]===true)return;BAJANDO_R=true;
+// Rocío es la voz de serie de Mía en español: se baja sola la primera vez (con wifi o datos; son ~60 MB, en paralelo) y Mía espera a tenerla para hablar,
+// así no hay cambio de voz a mitad. Si falla (sin internet…), habla con la normal y lo reintenta otro día. Quien ya eligió otra voz, la conserva.
+var BAJANDO_R=false,BAJA_P=null,FALLO_R=false,ESPERA_R=false;
+function rocioDeSerie(){try{var c=navigator.connection;return !!(window.VozPiper&&!FALLO_R&&!vozElegida('es')&&!localStorage.getItem('mia_rocio_auto')&&(localStorage.getItem('mia_perfil')||'es-ES')==='es-ES'&&navigator.onLine!==false&&!(c&&c.saveData))}catch(e){return false}}
+function bajaRocio(manual){var v=PIPER.es[0];if(!window.VozPiper||PIPER_INST[v.id]===true)return BAJA_P||Promise.resolve();if(BAJANDO_R)return BAJA_P;BAJANDO_R=true;ESPERA_R=true;
  if(manual)info('Bajando a Rocío… 0 %');
- VozPiper.bajar(v.id,function(n){if(manual)info('Bajando a Rocío… '+n+' %')}).then(function(){PIPER_INST[v.id]=true;muestraBotonVoz();
-  var puesta=false;try{if(manual||(!vozElegida('es')&&!localStorage.getItem('mia_rocio_auto')&&(localStorage.getItem('mia_perfil')||'es-ES')==='es-ES')){localStorage.setItem('mia_voz_es','piper:'+v.id);localStorage.setItem('mia_perfil','es-ES');puesta=true}localStorage.setItem('mia_rocio_auto','1')}catch(e){}
+ var tope=setTimeout(function(){ESPERA_R=false},90000);
+ BAJA_P=VozPiper.bajar(v.id,function(n){if(manual)info('Bajando a Rocío… '+n+' %')}).then(function(){PIPER_INST[v.id]=true;muestraBotonVoz();
+  try{if(manual||(!vozElegida('es')&&!localStorage.getItem('mia_rocio_auto')&&(localStorage.getItem('mia_perfil')||'es-ES')==='es-ES')){localStorage.setItem('mia_voz_es','piper:'+v.id);localStorage.setItem('mia_perfil','es-ES')}localStorage.setItem('mia_rocio_auto','1')}catch(e){}
   calcVozPerfil();try{fillVoices()}catch(e){}
-  if(puesta)info('✓ Mía ya habla con la voz de Rocío')},function(e){if(manual)info(e&&e.codigo==='no_hay'?'Rocío todavía no está disponible. Prueba más tarde.':'No he podido bajar a Rocío (¿sin internet?). Prueba otra vez.')}).then(function(){BAJANDO_R=false})}
-setTimeout(function(){try{if(window.VozPiper&&VozPiper.buenaRed())VozPiper.hay('rocio').then(function(h){if(!h&&!localStorage.getItem('mia_rocio_auto'))bajaRocio(false)})}catch(e){}},5000);
+  if(manual)info('✓ Rocío está lista')},function(e){FALLO_R=true;calcVozPerfil();if(manual)info(e&&e.codigo==='no_hay'?'Rocío todavía no está disponible. Prueba más tarde.':'No he podido bajar a Rocío (¿sin internet?). Prueba otra vez.')}).then(function(){clearTimeout(tope);BAJANDO_R=false;ESPERA_R=false});
+ return BAJA_P}
+// ¿Mía debe esperar a Rocío antes de hablar? (solo mientras se está bajando la primera vez)
+function esperaRocio(forzar){return !!(BAJANDO_R&&ESPERA_R&&BAJA_P&&VOZ_PERFIL==='rocio'&&(forzar||$('lang').value.slice(0,2))==='es')}
+try{if(rocioDeSerie()){BAJANDO_R=true;ESPERA_R=true;BAJA_P=VozPiper.hay('rocio').then(function(h){BAJANDO_R=false;if(h){ESPERA_R=false;return}return bajaRocio(false)},function(){BAJANDO_R=false;ESPERA_R=false})}}catch(e){}
 function muestraBotonVoz(){try{$('vozrocio').style.display=(window.VozPiper&&!PIPER_INST.rocio)?'':'none'}catch(e){}}
 function pedirVoz(v,siNo){var f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.onnx,.json,application/json,application/octet-stream';
  f.onchange=function(){status('Guardando la voz de '+v.n+' en este aparato…');
@@ -568,6 +574,7 @@ var ultimaFrase='',ultimaContenido='';var COMODIN_RE=/^(¿Cómo\? Esa no la he p
 // red de seguridad: una etiqueta de emoción ((pícara), [contenta]…) nunca se enseña ni se dice
 var EMO_ETQ=/[\[(]\s*(reposo|contenta|riendo|triste|enfadada|sorprendida|p[ií]cara|cansada|curiosa|enamorada|cantando|asustada|pensando|dormida|hablando|llorando|escuchando|girando|saludando)\s*[\])]/gi;
 function say(text,emotion,after,forzar,reanudar){
+ if(esperaRocio(forzar)){status('Preparando la voz…');BAJA_P.then(function(){say(text,emotion,after,forzar,reanudar)});return}
  RESP_PEND=false;
  // v136: la persona ha eliminado su mensaje (mal transcrito): la respuesta a ese mensaje ya no se dice
  if(!reanudar&&TURNO&&TURNO.borrado&&Date.now()-TURNO.borrado<45000){if(window.__capt){var cp0=window.__capt;window.__capt=null;setTimeout(function(){cp0('')},0)}if(active)setTimeout(followUp,0);return}
