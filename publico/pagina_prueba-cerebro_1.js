@@ -17,7 +17,7 @@
       // v204: lo que va diciendo el motor por dentro se apunta en el aparato línea a línea: si la página muere, al volver se ve lo último que hizo
       var reg = function () { var t = Array.prototype.slice.call(arguments).map(function (x) { if (x && typeof x === 'object') { try { return (x.message ? x.message + ' ' : '') + JSON.stringify(x); } catch (e) { return String(x); } } return String(x); }).join(' ').replace(/\s+/g, ' ').slice(0, 170); if (!t) return; var o = lee(); o.motor = (o.motor || []).concat([t]).slice(-30); pon(o); };
       W = new m.Wllama({ default: 'motores/wllama/wllama.wasm' }, { suppressNativeLog: false, allowOffline: true, logger: { debug: reg, log: reg, warn: reg, error: reg } });
-      W.setCompat({ wasm: 'motores/wllama/wllama-compat.wasm' });
+      W.setCompat({ wasm: 'motores/wllama/' + (COMPAT || 'wllama-compat.wasm') });
       return W;
     });
   }
@@ -28,7 +28,7 @@
     if (n.storage && n.storage.estimate) return n.storage.estimate().then(function (e) { apunta('Sitio: usado ' + mb(e.usage || 0) + ' de ' + mb(e.quota || 0)); }).catch(function () {});
     return Promise.resolve();
   }
-  var CTX = 1024, SOLO_MEM = 0;
+  var CTX = 1024, SOLO_MEM = 0, COMPAT = '';
   // v207: modelos de prueba, en el mismo almacén que el de verdad. «mini»: diccionario recortado y solo 4 de las 24 capas (181 MB): contesta
   // tonterías, solo sirve para ver si el motor calcula en este aparato cuando sobra memoria. «poda»: el modelo entero con el diccionario
   // recortado a escritura latina y emojis (440 MB): contesta igual que el de verdad.
@@ -100,33 +100,45 @@
     .then(function () { hecho('instrucciones'); paso('fin'); apunta('✓✓ ESCALERA SUPERADA (' + cual + ', lote ' + lote + ').'); botones(false); return ''; })
     .catch(function (e) { var er = String((e && e.message) || e).slice(0, 120); apunta('✗ FALLO en «' + String(lee().paso || '?').replace('esc:', '') + '»: ' + er); var m = lee().motor || []; if (m.length) apunta('Lo último del motor:\n   ' + m.slice(-8).join('\n   ')); var d = String(lee().paso || '?').replace('esc:', ''); paso('error'); botones(false); return 'error en «' + d + '»: ' + er; });
   }
-  [['e1', 'mini', 2], ['e2', 'mini', 8], ['e3', 'mini', 32], ['e4', 'poda', 2]].forEach(function (x) { $(x[0]).addEventListener('click', function () { var o = lee(); delete o.plan; pon(o); escalera(x[1], x[2]); }); });
+  [['e1', 'mini', 2], ['e2', 'mini', 8], ['e3', 'mini', 32], ['e4', 'poda', 2]].forEach(function (x) { $(x[0]).addEventListener('click', function () { var o = lee(); delete o.plan; pon(o); COMPAT = ''; escalera(x[1], x[2]); }); });
   // v208: UN solo botón. Hace las cuatro escaleras seguidas y, si la página se reinicia a media prueba, al volver a cargarse lo apunta y sigue
   // sola con la siguiente. Si la primera (modelo pequeño, de 2 en 2) no pasa, las demás no aportan nada y se acaba ahí (menos reinicios).
-  var PLAN = [['mini', 2, 'Pequeño de 2 en 2'], ['mini', 8, 'Pequeño de 8 en 8'], ['mini', 32, 'Pequeño de 32 en 32'], ['poda', 2, 'Recortado de 2 en 2']];
+  // v209: el fallo encaja con el WebKit bug 304810 (abierto, reproducido en Safari 26.6.1 / iOS 26.6.2): en los módulos hechos con «Asyncify»
+  // (nuestro motor «compat», el que usa Safari porque no tiene JSPI) el compilador rápido de Safari (OMG) gasta gigas al compilar funciones
+  // grandes y iOS mata la página unos segundos después de empezar a calcular. Arreglo que dan allí: rellenar esas funciones hasta 160 000
+  // bytes para que OMG se las salte. Dos motores así: a40 (las de más de 40 KB, 8 funciones) y a20 (las de más de 20 KB, 46 funciones).
+  // Plan: modelo pequeño con a40; si no pasa, con a20; y con el que pase, el modelo recortado. PLAN: [modelo, lote, etiqueta, motor].
+  var PLAN = [['mini', 32, 'Pequeño · motor A', 'wllama-compat-a40.wasm'], ['mini', 32, 'Pequeño · motor B', 'wllama-compat-a20.wasm'], ['poda', 32, 'Recortado (el de verdad)', '']];
+  function toca(pl) {   // ¿se prueba el paso pl.i?  el B solo si falló el A; el recortado solo si pasó alguno (y con ese motor)
+    var ok = pl.ok || [];
+    if (pl.i === 1) return !ok[0];
+    if (pl.i === 2) return !!(ok[0] || ok[1]);
+    return true;
+  }
   function resumen() { var r = (lee().plan || {}).res || []; $('resumen').textContent = r.join('\n'); $('caja').className = r.length ? '' : 'oculto'; }
   function liberar() { var w = W; W = null; try { return w && w.exit ? Promise.resolve(w.exit()).catch(function () {}) : Promise.resolve(); } catch (e) { return Promise.resolve(); } }
   function sigue() {
     var o = lee(), pl = o.plan; if (!pl) return;
-    if (pl.i >= PLAN.length || (pl.i > 0 && !pl.ok0)) {
-      if (pl.i < PLAN.length) pl.res.push('(Las demás no se prueban: sin la primera no aportan.)');
-      pl.i = PLAN.length; pl.fin = 1; delete pl.curso; pon(o); resumen(); botones(false);
+    while (pl.i < PLAN.length && !toca(pl)) pl.i++;
+    if (pl.i >= PLAN.length) {
+      pl.fin = 1; delete pl.curso; pon(o); resumen(); botones(false);
       $('aviso').textContent = 'Prueba terminada. Pulsa «Copiar el resultado» y pégaselo a Claude.'; return;
     }
-    pl.curso = 1; pl.t = []; pon(o); botones(true);
-    $('aviso').textContent = 'Probando ' + (pl.i + 1) + ' de ' + PLAN.length + '… No toques nada. Si la página se reinicia o sale un aviso de error, vuelve a abrir este enlace: sigue sola.';
-    escalera(PLAN[pl.i][0], PLAN[pl.i][1]).then(function (mal) { cierra(mal ? '✗ ' + mal : '✓ superada', 800); });
+    var v = PLAN[pl.i]; COMPAT = v[3] || ((pl.ok || [])[0] ? PLAN[0][3] : PLAN[1][3]);
+    pl.curso = 1; pl.t = []; pl.motor = COMPAT; pon(o); botones(true);
+    $('aviso').textContent = 'Probando… No toques nada. Si la página se reinicia o sale un aviso de error, vuelve a abrir este enlace: sigue sola.';
+    escalera(v[0], v[1]).then(function (mal) { cierra(mal ? '✗ ' + mal : '✓ superada', 800); });
   }
   function cierra(txt, espera) {
     var o = lee(), pl = o.plan; if (!pl || pl.i >= PLAN.length) return;
-    pl.res.push(PLAN[pl.i][2] + ': ' + (pl.t || []).join(' · ') + ' → ' + txt);
-    if (pl.i === 0) pl.ok0 = txt.indexOf('✓') === 0 ? 1 : 0;
+    pl.res.push(PLAN[pl.i][2] + (pl.i === 2 ? ' · motor ' + (/a40/.test(pl.motor || '') ? 'A' : 'B') : '') + ': ' + (pl.t || []).join(' · ') + ' → ' + txt);
+    pl.ok = pl.ok || []; pl.ok[pl.i] = txt.indexOf('✓') === 0 ? 1 : 0;
     pl.i++; delete pl.curso; pl.t = []; pon(o); resumen();
     liberar().then(function () { setTimeout(sigue, espera); });
   }
   $('todo').addEventListener('click', function () {
     var o = lee(); o.log = []; o.motor = []; delete o.mem; o.paso = '';
-    o.plan = { i: 0, res: [((navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh|Windows|Linux)[^;)]*/) || ['?'])[0] + ' · ' + ((navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/) || [''])[0]))], t: [] };
+    o.plan = { i: 0, ok: [], res: [((navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh|Windows|Linux)[^;)]*/) || ['?'])[0] + ' · ' + ((navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/) || [''])[0]) + (window.WebAssembly && WebAssembly.Suspending ? ' · OJO: este navegador no usa el motor de iPhone' : ''))], t: [] };
     pon(o); pinta(); resumen(); sigue();
   });
   $('copiar2').addEventListener('click', function () {
