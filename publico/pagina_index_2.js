@@ -2,6 +2,8 @@
 (function(){
 var $=function(i){return document.getElementById(i)};
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+/* v202: en Chrome para iPhone el reconocimiento de voz del navegador sale «bloqueado» aunque des permiso (no es de Chrome: es de iOS). Se anota y, desde entonces (3 días), Mía oye grabando cada frase y pasándola a texto en la nube (`OIDO_G`, con permiso de nube). */
+var SRBLOQ=false;try{var tsb=+localStorage.getItem('mia_sr_bloq');SRBLOQ=!!(tsb&&Date.now()-tsb<3*864e5)}catch(e){}
 /* ---------- EMOCIONES ---------- */
 var R=72,CY=275,CX={L:330,R:670};
 var BASE={f:.32,ang:0,pup:0,lt:0,tilt:0,gx:0,gy:0,sc:1,heart:0};
@@ -2303,7 +2305,7 @@ setInterval(function(){if(!CAIDO||!REMOTO)return;fetchT('/perfil',4000).then(fun
 if('serviceWorker' in navigator&&location.protocol==='https:'){var swHabia=!!navigator.serviceWorker.controller,swRecarga=false;
  // v187: la app instalada se actualiza sola. Busca versión nueva al abrir, al volver a ella (el móvil la deja dormida, no la cierra), al recuperar la conexión y cada 30 min.
  // Al llegar la nueva: si no estás hablando con ella se recarga al momento; si estás, sale un aviso «Hay versión nueva» y se recarga al tocarlo o en cuanto quedes libre. La sesión (cookie) y los datos (localStorage/IndexedDB) no se tocan.
- var libre=function(){return !speaking&&!(committed+interim).trim()&&!$('typed').value};
+ var libre=function(){return !speaking&&!active&&!(committed+interim).trim()&&!$('typed').value};   // v202: con Mía despierta no se recarga sola (en el iPhone volvía a salir «toca para despertar» justo tras el primer toque)
  var avisoSW=function(){if($('swAviso'))return;var d=document.createElement('button');d.id='swAviso';d.type='button';d.textContent='✨ Hay versión nueva · toca para actualizar';
   d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:99999;padding:10px 16px;border-radius:20px;border:1px solid #c9a24a;background:#1b1419;color:#f3e9d2;font:600 14px system-ui,sans-serif;box-shadow:0 4px 18px #0008';
   d.onclick=function(){recargaSW()};document.body.appendChild(d)};
@@ -2927,7 +2929,7 @@ function onResult(e){LV_SR=.85;
 function startSR(){
  if(PRIV.local&&!REMOTO){if(active&&awake&&!speaking)escucharLocal();return}
  if(!active)return;
- if(!SR){if(OIDO_G&&!speaking)OIDO_G.empezar();return}
+ if(!SR||SRBLOQ){if(OIDO_G&&!speaking)OIDO_G.empezar();return}
  if(IOS&&speaking)return;
  if(LOCAL&&!awake)return;
  var now=Date.now();if(!speaking){if(now-lastStart<2500)quick++;else quick=0}lastStart=now;
@@ -2942,6 +2944,7 @@ function startSR(){
   var c=ev.error;
   if(c==='no-speech'||c==='aborted')return;
   if((c==='not-allowed'||c==='service-not-allowed')&&!AUDIO_OK){SALUDO_PEND=SALUDO_PEND||saludoTxt();status(textoEstado());return}
+  if(IOS&&OIDO_G&&(c==='not-allowed'||c==='service-not-allowed')){SRBLOQ=true;try{localStorage.setItem('mia_sr_bloq',String(Date.now()))}catch(e){}try{rec.onend=null}catch(e){}diag(L('El iPhone no deja a este navegador oírte en directo ('+c+'): te escucho grabando cada frase.','L\'iPhone no deixa a aquest navegador sentir-te en directe ('+c+'): t\'escolto gravant cada frase.','The iPhone doesn\'t let this browser hear you live ('+c+'): I\'ll listen by recording each phrase.'),1);setTimeout(function(){if(active&&!speaking)startSR()},200);return}
   if(c==='not-allowed'||c==='service-not-allowed'){active=false;diag('Chrome ha bloqueado el reconocimiento de voz ('+c+'). Mira el candado de la barra de direcciones.',1);uiOff()}
   else if(c==='audio-capture'){active=false;diag('Chrome no encuentra ningún micrófono.',1);uiOff()}
   else if(c==='network'){diag('Chrome no llega al servicio de voz de Google. ¿Hay internet?',1)}
@@ -2954,7 +2957,7 @@ function startSR(){
 /* ---------- oído de reserva: si el aparato no tiene reconocimiento de voz (p. ej. la app instalada en algunos iPhone),
    Mía graba cada frase (empieza cuando oye voz, termina tras un silencio) y la pasa a texto en el servidor (Whisper). ---------- */
 var OIDO_DUR=0;
-var OIDO_G=(!SR&&window.MIA_WEB&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)?(function(){
+var OIDO_G=((!SR||IOS)&&window.MIA_WEB&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)?(function(){
  var st=null,an=null,ac=null,mr=null,trozos=[],oye=false,silDesde=0,ini=0,vivo=false,tm=0;
  function nivel(){var a=new Uint8Array(an.fftSize);an.getByteTimeDomainData(a);var m=0;for(var i=0;i<a.length;i++){var v=Math.abs(a[i]-128);if(v>m)m=v}return m/128}
  function bucle(){if(!vivo)return;var lv=nivel(),t=Date.now();
@@ -3084,10 +3087,11 @@ $('go').onclick=function(){
  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
  diag('Pidiendo permiso de micrófono…');
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){diag('Este navegador no deja usar el micrófono desde aquí.',1);return}
- navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){
-  micStream=s;meter(s);active=true;try{localStorage.setItem('mia_on','1')}catch(e){}$('go').classList.add('on');$('go').title='Dormir';
+ MIC_PIDE=true;navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){
+  MIC_PIDE=false;if(IOS){try{s.getTracks().forEach(function(t){t.stop()})}catch(e){}micStream=null}else{micStream=s;meter(s)}   // v202: en iPhone el micro abierto deja a Mía y a la música casi mudas (sonido al altavoz de llamadas): solo se pedía el permiso; oír, oye el reconocedor
+  active=true;try{localStorage.setItem('mia_on','1')}catch(e){}$('go').classList.add('on');$('go').title='Dormir';
   rest();sfx('despertar');quick=0;empezarOido();pantallaEncendida(true);latido();if(aSala)pub({encender:true});
- }).catch(micError);
+ }).catch(function(e){MIC_PIDE=false;micError(e)});
 };
 $('stopb').onclick=stopSpeaking;
 /* ---------- el micro es el único botón: tocar = despertar / dormir. Si está hablando, tocar la calla y te escucha.
@@ -3121,7 +3125,8 @@ window.MIA_HABLA=function(){return speaking}; window.MIA_DIAG=function(m){try{di
 function gestoReal(e){if(e&&e.isTrusted===false)return;if(e&&e.target&&e.target.closest&&e.target.closest('#entra'))return;   // v195: el botón de entrada lo lleva su propio código   // un .click() de la propia app (arranque automático) no es un gesto: no gasta el desbloqueo
  if(GESTO_OK&&!(window.MUSICA&&MUSICA.dormida&&MUSICA.dormida()))return;GESTO_OK=true;try{desbloquearAudio()}catch(e){}try{if(window.MUSICA)MUSICA.iniciar()}catch(e){}try{if(SALUDO_PEND&&active)saludarYa()}catch(e){}}
 ['touchend','click','keydown'].forEach(function(ev){document.addEventListener(ev,gestoReal,true)});
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&Date.now()-T_OCULTA>15000)GESTO_OK=false;else if(document.visibilityState==='hidden')T_OCULTA=Date.now()});var T_OCULTA=Date.now();   // v191: al volver a la app, el siguiente toque vuelve a desbloquear sonido y música
+var T_OCULTA=0,MIC_PIDE=false,OCULTA_LARGA=false;   // v202: solo cuenta si la app estuvo oculta de verdad (y no mientras sale el aviso del micro)
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){OCULTA_LARGA=!!(T_OCULTA&&!MIC_PIDE&&Date.now()-T_OCULTA>15000);if(OCULTA_LARGA)GESTO_OK=false;T_OCULTA=0}else if(document.visibilityState==='hidden')T_OCULTA=Date.now()});   // v191: al volver a la app, el siguiente toque vuelve a desbloquear sonido y música
 setInterval(function(){var b=$('toca');if(!b)return;var ver=!GESTO_OK&&(SALUDO_PEND||!AUDIO_OK)&&Date.now()-T_ABRIR>900;b.style.display=ver?'':'none'},300);
 var T_ABRIR=Date.now();
 document.addEventListener('pointerdown',function(e){if(e&&e.target&&e.target.closest&&e.target.closest('#entra'))return;if(!AUDIO_OK){desbloquearAudio();PRIMER_TOQUE=Date.now();setTimeout(function(){if(SALUDO_PEND){saludarYa()}else if(active&&!speaking)startSR()},0)}},true);
@@ -3141,7 +3146,7 @@ if(ENTRADA){entradaVer(true);
   try{sfx('despertar')}catch(x){}
   try{if(window.MIA_CUERPO)MIA_CUERPO.haz('vuelta',2)}catch(x){}   // el robot da un par de trompos y vuelve a su sitio
   try{if(!active)$('go').click();else if(SALUDO_PEND)saludarYa()}catch(x){}});   // luego habla (el saludo espera a que acabe el tramo fuerte de la intro)
- document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&GESTO_OK===false&&Date.now()-T_OCULTA>15000)entradaVer(true)});
+ document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&GESTO_OK===false&&OCULTA_LARGA){entradaVer(true);try{if($('swAviso'))recargaSW()}catch(x){}}});
 }
 var quiereOn=false;try{quiereOn=REMOTO?!/[?&]auto=0/.test(location.search):(/[?&]auto=1/.test(location.search)||localStorage.getItem('mia_on')==='1')}catch(e){}
 if(quiereOn&&!ENTRADA)setTimeout(function(){if(!active)$('go').click()},REMOTO?300:1500);

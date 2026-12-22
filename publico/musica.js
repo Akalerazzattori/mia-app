@@ -9,13 +9,13 @@
   'use strict';
   // Catálogo incluido. Una canción solo entra con su ficha de licencia completa (musica/fichas del proyecto).
   var CAT = [
-    { id: 'rising_sun_intro', titulo: 'House of the Rising Sun · intro de Mía', url: 'musica/intro_mia.mp3', alt: 'musica/intro_mia.m4a', incluida: true,
+    { id: 'rising_sun_intro', titulo: 'House of the Rising Sun · intro de Mía', url: 'musica/intro_mia.mp3', urlIos: 'musica/intro_mia_ios.mp3', alt: 'musica/intro_mia.m4a', incluida: true,
       claves: 'house of the rising sun rising sun house sol naciente intro de mia la intro guitarra arranque inicio',
       credito: 'Arreglo propio sobre melodía tradicional, con el SoundFont FluidR3_GM (licencia MIT, Frank Wen).' },
-    { id: 'albeniz_sevilla_intro', titulo: 'Albéniz · Sevilla (Suite española) · intro de Mía', url: 'musica/intro_sevilla.mp3', incluida: true,
+    { id: 'albeniz_sevilla_intro', titulo: 'Albéniz · Sevilla (Suite española) · intro de Mía', url: 'musica/intro_sevilla.mp3', urlIos: 'musica/intro_sevilla_ios.mp3', incluida: true,
       claves: 'sevilla sevillanas albeniz suite espanola intro de albeniz',
       credito: 'Orquestación propia de «Sevilla» (Suite española, Isaac Albéniz, m. 1909, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
-    { id: 'albeniz_cataluna_intro', titulo: 'Albéniz · Cataluña (Suite española) · intro de Mía', url: 'musica/intro_catalunya.mp3', incluida: true,
+    { id: 'albeniz_cataluna_intro', titulo: 'Albéniz · Cataluña (Suite española) · intro de Mía', url: 'musica/intro_catalunya.mp3', urlIos: 'musica/intro_catalunya_ios.mp3', incluida: true,
       claves: 'cataluna catalunya curranda albeniz suite espanola intro de albeniz',
       credito: 'Orquestación propia de «Cataluña» (Suite española, Isaac Albéniz, m. 1909, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' }
   ];
@@ -130,11 +130,14 @@
   var EL = null, usaEL = false;
   // iOS exige que los <audio> se sirvan con «Range» (206) y nuestro servidor no lo hace → NotSupportedError. Solución: bajar el archivo y darlo al <audio> como blob local.
   var BLOBU = {};
+  // v202: en iPhone/iPad el volumen del <audio> no se puede cambiar por código, así que se usa la copia `urlIos`, que lleva la bajada suave y el apagado final grabados.
+  var ES_IOS = /iP(hone|ad|od)/.test(navigator.userAgent || '');
+  function urlEL(c) { return (ES_IOS && c.urlIos) || c.url; }
   function bajaBlob(c) {
     if (BLOBU[c.id] || c.mia) return;
-    BLOBU[c.id] = 'pend'; fetch(c.url).then(function (r) { if (!r.ok) throw new Error('red ' + r.status); return r.blob(); }).then(function (b) { BLOBU[c.id] = URL.createObjectURL(b); }).catch(function (e) { BLOBU[c.id] = ''; ULT_ERR = 'blob: ' + ((e && e.message) || e); });
+    BLOBU[c.id] = 'pend'; fetch(urlEL(c)).then(function (r) { if (!r.ok) throw new Error('red ' + r.status); return r.blob(); }).then(function (b) { BLOBU[c.id] = URL.createObjectURL(b); }).catch(function (e) { BLOBU[c.id] = ''; ULT_ERR = 'blob: ' + ((e && e.message) || e); });
   }
-  function nuevoEL(c) { var u = BLOBU[c.id]; return new Audio(u && u !== 'pend' ? u : c.url); }
+  function nuevoEL(c) { var u = BLOBU[c.id]; return new Audio(u && u !== 'pend' ? u : urlEL(c)); }
   var PRE = {};
   M.precarga = function () {
     var c = M.intro(); if (!c || c.mia || PRE[c.id] || PRE['_p' + c.id]) return; PRE['_p' + c.id] = true; bajaBlob(c);
@@ -150,7 +153,7 @@
   function arranca(c, modo, b, mi) {
     var f = ctx.createBufferSource(); f.buffer = b; var n = ctx.createGain(); f.connect(n); n.connect(nDuck); INFO = infoBuf(b);
     t0 = ctx.currentTime;
-    if (modo === 'intro') { n.gain.setValueAtTime(1, t0); n.gain.setValueAtTime(1, t0 + PLENO_MS / 1000); n.gain.linearRampToValueAtTime(FONDO, t0 + PLENO_MS / 1000 + BAJADA_S); }
+    if (modo === 'intro') { n.gain.setValueAtTime(1, t0); n.gain.setValueAtTime(1, t0 + PLENO_MS / 1000); n.gain.linearRampToValueAtTime(FONDO, t0 + PLENO_MS / 1000 + BAJADA_S); var fin0 = t0 + b.duration; n.gain.setValueAtTime(FONDO, Math.max(t0 + PLENO_MS / 1000 + BAJADA_S, fin0 - 12)); n.gain.linearRampToValueAtTime(0.0001, fin0); }   // v202: y se apaga poco a poco hasta el final, no de golpe
     else { n.gain.setValueAtTime(0.0001, t0); n.gain.linearRampToValueAtTime(1, t0 + 1.5); var fin = t0 + b.duration; n.gain.setValueAtTime(1, Math.max(t0 + 1.5, fin - 3)); n.gain.linearRampToValueAtTime(0.0001, fin); }
     f.onended = function () { if (mi === fichaN) { sonando = false; cargando = false; ultimaVez = Date.now(); } };
     fuente = f; nFade = n; f.start(0); ULT_ERR = ''; sonando = true; cargando = false; ultimaVez = Date.now(); return true;
@@ -205,7 +208,8 @@
   };
   M.hablando = function (b) {
     b = !!b; if (b === hablandoAhora) return; hablandoAhora = b;
-    if (usaEL && EL && sonando) { try { if (b) EL.pause(); else if (!pausada) EL.play(); } catch (e) {} }   // en iPhone el <audio> no tiene volumen: se calla mientras habla Mía y vuelve
+    // v202: en iPhone el <audio> no tiene volumen; con la copia `urlIos` la música ya va bajando sola, así que no se corta cuando habla Mía. Sin esa copia, como antes: se calla mientras habla y vuelve.
+    if (usaEL && EL && sonando && !(ES_IOS && (porId(actualId) || {}).urlIos)) { try { if (b) EL.pause(); else if (!pausada) EL.play(); } catch (e) {} }
     if (ctx && nDuck) nDuck.gain.setTargetAtTime(b ? HABLANDO : 1, ctx.currentTime, b ? 0.25 : 0.9);
   };
   M.parar = function () { if (usaEL && EL) { try { EL.pause(); } catch (e) {} sonando = false; } fichaN++; cargando = false; pausada = false; cortaActual(); try { if (ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) {} };
@@ -375,11 +379,11 @@
   }
 
   // Cada vez que sales de la app y vuelves (más de 15 s), suena otra vez la intro. En iPhone puede hacer falta un toque: el siguiente gesto la despierta.
-  var oculta = 0;
+  var oculta = 0, tOculta = 0;
   document.addEventListener('visibilitychange', function () {
     try {
-      if (document.visibilityState === 'hidden') { oculta = Date.now(); if (sonando) M.parar(); }
-      else if (oculta && Date.now() - oculta > 15000 && M.encendida()) { oculta = 0; window.__musica_hecha = false; M.parar(); M.iniciar(); }
+      if (document.visibilityState === 'hidden') { oculta = Date.now(); clearTimeout(tOculta); tOculta = setTimeout(function () { if (document.visibilityState === 'hidden' && sonando) M.parar(); }, 3000); }   // v202: un parpadeo (el aviso del micrófono) no corta la música
+      else if (oculta) { var largo = Date.now() - oculta > 15000; oculta = 0; if (largo && M.encendida()) { window.__musica_hecha = false; M.parar(); M.iniciar(); } }
     } catch (e) {}
   });
   setTimeout(function () { try { if (M.encendida()) M.precarga(); } catch (e) {} }, 900);
