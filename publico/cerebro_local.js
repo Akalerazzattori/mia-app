@@ -21,7 +21,7 @@
     sha256: '63291484fce35180e4f3cfcb058b5369f3409fc34a6acf401e0395ee7ba50409',
     version: 'v3'
   };
-  var CLAVE = 'cerebro_local';
+  var CLAVE = 'cerebro_local', CARPETA = 'cache';   // CARPETA: donde wllama guarda los modelos dentro del almacén privado del navegador
   var LIMITE_MS = 8000, TOTAL_MS = 20000;   // 8 s para tener algo que decir; con la primera frase ya dicha, hasta 20 s para acabar
   var W = null, cargando = null, listo = false, error = '', lentos = 0;   // lentos: veces seguidas que pasó de 8 s sin decir nada; con 2 se aparta por esta sesión
   var fase = '', avance = 0, ocupado = false, ancla = '', sisCaliente = '', reloj = 0;
@@ -92,6 +92,17 @@
 
   // ---------- estado ----------
   function movil() { var u = navigator.userAgent || ''; return /Android|iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
+  // v201: en iPhone y iPad NO se usa (22/12: en un iPhone real, la app se reinició a los 3 s de empezar a bajarlo y Safari avisó de «problemas
+  // repetidos»: no hay memoria para él en el navegador de iOS). Ahí ni se ofrece, ni se baja, ni se carga el motor; Pony sigue con sus reglas y la nube.
+  function ios() { var u = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
+  // borra lo que hubiera quedado a medias en el aparato (sin cargar el motor)
+  function limpiarIos() {
+    try {
+      var a = ajuste(); if (a.limpio_ios) return;
+      a = { quitado: a.quitado, limpio_ios: 1 }; guardar(a);
+      if (navigator.storage && navigator.storage.getDirectory) navigator.storage.getDirectory().then(function (d) { return d.removeEntry(CARPETA, { recursive: true }); }).catch(function () {});
+    } catch (e) {}
+  }
   // ¿se puede bajar sin preguntar? Solo si se sabe que es wifi o cable, o es un ordenador. En un móvil sin ese dato (iPhone), se pregunta.
   function redBuena() {
     var c = navigator.connection;
@@ -110,8 +121,8 @@
   function estado() {
     var a = ajuste();
     return { instalado: !!a.instalado, version: a.version || '', listo: listo, cargando: !!cargando, error: error, bytes: MODELO.bytes, fase: fase, avance: avance,
-      quitado: !!a.quitado, apartado: (a.fallos || 0) >= 2, lento: lentos >= 2, movil: movil(),
-      soporta: typeof WebAssembly === 'object' && (navigator.deviceMemory == null || navigator.deviceMemory >= 4), wifi: !(navigator.connection && navigator.connection.type === 'cellular') };
+      quitado: !!a.quitado, apartado: (a.fallos || 0) >= 2 || (a.cortes || 0) >= 3, lento: lentos >= 2, movil: movil(),
+      ios: ios(), soporta: typeof WebAssembly === 'object' && !ios() && (navigator.deviceMemory == null || navigator.deviceMemory >= 4), wifi: !(navigator.connection && navigator.connection.type === 'cellular') };
   }
   function motor() {
     if (W) return Promise.resolve(W);
@@ -140,9 +151,12 @@
     });
   }
   function soloBajar(url, progreso) {   // lo deja guardado en el aparato sin cargarlo en la memoria (si se corta, sigue donde iba)
+    // «bajando» marca que hay una descarga en marcha: si la app se cierra de golpe ahí, al abrir se cuenta un corte; con 3 seguidos ya no se baja sola
+    function marca(on) { var a = ajuste(); if (on) a.bajando = Date.now(); else delete a.bajando; guardar(a); }
     return comprobar(url).then(function () { return motor(); }).then(function (w) {
+      marca(true);
       return w.modelManager.downloadModel(url, { progressCallback: function (p) { if (p && p.total) { avance = p.loaded / p.total; if (progreso) progreso(avance); emitir('bajando'); } } });
-    }).then(function () { return true; });
+    }).then(function () { var a = ajuste(); delete a.bajando; a.cortes = 0; guardar(a); return true; }, function (e) { marca(false); throw e; });
   }
   function borrarViejos() {   // con el nuevo ya cargado: fuera los modelos anteriores (y sus trozos a medias)
     if (!W || !W.cacheManager) return;
@@ -188,7 +202,8 @@
   }
   // a mano (botón de Ajustes o «sí» en la tarjeta). op.sinCargar: solo lo deja bajado (Ajustes abierto en otra pestaña: lo cargará la app al abrirse)
   function bajar(progreso, op) {
-    var a = ajuste(); a.activo = true; a.fallos = 0; delete a.quitado; guardar(a);
+    if (!estado().soporta) return Promise.resolve(false);
+    var a = ajuste(); a.activo = true; a.fallos = 0; a.cortes = 0; delete a.quitado; guardar(a);
     if (op && op.sinCargar) {
       return soloBajar(MODELO.url, progreso).then(function () { var b = ajuste(); b.instalado = true; b.url = MODELO.url; b.version = MODELO.version; guardar(b); emitir('bajado'); return true; })
         .catch(function (e) { error = String((e && e.message) || e).slice(0, 160); emitir('error'); return false; });
@@ -205,9 +220,11 @@
   // Al abrir la app (lo llama mia_web.js; Ajustes no, para no cargarlo dos veces). Devuelve qué ha decidido:
   // 'cargar' (ya estaba), 'bajar' (lo baja sola), 'preguntar' (móvil sin saber si hay wifi: que decida la persona), 'no'.
   function arrancar() {
+    if (ios()) { limpiarIos(); return Promise.resolve('no'); }
     var a = ajuste();
     if (a.intento) { a.fallos = (a.fallos || 0) + 1; delete a.intento; guardar(a); }
-    if (a.quitado || (a.fallos || 0) >= 2 || !estado().soporta || listo || cargando) return Promise.resolve('no');
+    if (a.bajando) { a.cortes = (a.cortes || 0) + 1; delete a.bajando; guardar(a); }
+    if (a.quitado || (a.fallos || 0) >= 2 || (a.cortes || 0) >= 3 || !estado().soporta || listo || cargando) return Promise.resolve('no');
     if (a.instalado && a.activo === false) return Promise.resolve('no');
     var viejo = a.instalado && a.url && a.url !== MODELO.url && a.nueva !== MODELO.version ? a.url : '';
     return enCache(viejo || MODELO.url).then(function (esta) {
