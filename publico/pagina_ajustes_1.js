@@ -467,7 +467,17 @@ MEM.listo.then(CUENTA.exigir).then(function () {
   try { if (window.parent !== window && window.parent.CEREBRO_LOCAL) { CL = window.parent.CEREBRO_LOCAL; suyo = false; } } catch (e) {}
   function pintar() {
     var e = CL.estado(), puesto = e.listo || e.instalado, pc = Math.round((e.avance || 0) * 100);
-    if (e.ios) { bt.hidden = true; es.textContent = 'En iPhone y iPad todavía no puede ir: el navegador no le deja memoria suficiente. Pony sigue con sus reglas y los cerebros de la nube.'; return; }
+    if (e.ios) {   // v214: en iPhone y iPad es una opción en pruebas; no se pone sola
+      bt.hidden = false; bt.disabled = !!e.cargando;
+      bt.textContent = e.cargando ? 'Bajando…' : e.apartado ? 'Volver a probar' : puesto ? 'Quitar (libera 440 MB)' : 'Probar en este iPhone (440 MB)';
+      es.textContent = e.cargando ? (e.fase === 'bajando' ? 'Bajando… ' + pc + ' %' : 'Preparándolo… La primera vez tarda unos 2 minutos; mientras, Pony contesta como siempre.')
+        : e.apartado ? 'Se ha apagado solo: el navegador se quedó sin memoria. Puedes volver a probar.'
+        : e.listo ? '✓ Puesto y listo (en pruebas).'
+        : e.instalado ? '✓ Bajado: se carga al abrir la app.'
+        : e.error ? '✗ No se ha podido: ' + e.error
+        : 'En iPhone y iPad está en pruebas: va más lento y, si el navegador se queda sin memoria, se apaga solo. Mejor con wifi.';
+      return;
+    }
     if (!e.soporta) { bt.hidden = true; es.textContent = 'Tu aparato no tiene memoria suficiente para él: Pony sigue con sus reglas y los cerebros de la nube.'; return; }
     bt.hidden = false; bt.disabled = !!e.cargando;
     bt.textContent = e.cargando ? 'Bajando…' : puesto ? 'Quitar (libera 535 MB)' : 'Bajar ahora (535 MB)';
@@ -481,7 +491,7 @@ MEM.listo.then(CUENTA.exigir).then(function () {
   }
   bt.addEventListener('click', function () {
     var e = CL.estado();
-    if (e.listo || e.instalado) { bt.disabled = true; CL.quitar().then(pintar); return; }
+    if ((e.listo || e.instalado) && !(e.ios && e.apartado)) { bt.disabled = true; CL.quitar().then(pintar); return; }
     CL.bajar(function () { pintar(); }, suyo ? { sinCargar: 1 } : null).then(pintar); pintar();
   });
   try { (suyo ? window : window.parent).addEventListener('mia-cerebro', pintar); } catch (e) {}

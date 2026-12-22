@@ -1079,10 +1079,6 @@ window.IDIOMAS_PANTALLAS = {
 "El teu aparell no té prou memòria per a ell: Pony continua amb les seves regles i els cervells del núvol.",
 "Your device doesn't have enough memory for it: Pony carries on with its rules and the cloud brains."
 ],
-"En iPhone y iPad todavía no puede ir: el navegador no le deja memoria suficiente. Pony sigue con sus reglas y los cerebros de la nube.": [
-"A iPhone i iPad encara no pot anar: el navegador no li deixa prou memòria. Pony continua amb les seves regles i els cervells del núvol.",
-"On iPhone and iPad it can't run yet: the browser doesn't give it enough memory. Pony carries on with its rules and the cloud brains."
-],
 "Rocío es gratis para todos: se elige aquí y se baja sola.": [
 "La Rocío és gratis per a tothom: es tria aquí i es baixa sola.",
 "Rocío is free for everyone: pick her here and she downloads by herself."
@@ -1090,6 +1086,34 @@ window.IDIOMAS_PANTALLAS = {
 "Ahora mismo no puedo bajar a Rocío. Prueba más tarde; sigues con tu voz de siempre.": [
 "Ara mateix no puc baixar la Rocío. Prova-ho més tard; continues amb la teva veu de sempre.",
 "I can't download Rocío right now. Try again later; you keep your usual voice."
+],
+"Probar en este iPhone (440 MB)": [
+"Provar en aquest iPhone (440 MB)",
+"Try on this iPhone (440 MB)"
+],
+"Quitar (libera 440 MB)": [
+"Treure (allibera 440 MB)",
+"Remove (frees 440 MB)"
+],
+"Preparándolo… La primera vez tarda unos 2 minutos; mientras, Pony contesta como siempre.": [
+"Preparant-lo… La primera vegada triga uns 2 minuts; mentrestant, Pony contesta com sempre.",
+"Getting it ready… The first time takes about 2 minutes; meanwhile, Pony answers as usual."
+],
+"✓ Puesto y listo (en pruebas).": [
+"✓ Posat i a punt (en proves).",
+"✓ Installed and ready (in testing)."
+],
+"Se ha apagado solo: el navegador se quedó sin memoria. Puedes volver a probar.": [
+"S'ha apagat sol: el navegador s'ha quedat sense memòria. Pots tornar-ho a provar.",
+"It turned itself off: the browser ran out of memory. You can try again."
+],
+"En iPhone y iPad está en pruebas: va más lento y, si el navegador se queda sin memoria, se apaga solo. Mejor con wifi.": [
+"A iPhone i iPad està en proves: va més lent i, si el navegador es queda sense memòria, s'apaga sol. Millor amb wifi.",
+"On iPhone and iPad it is in testing: it is slower and, if the browser runs out of memory, it turns itself off. Better on wifi."
+],
+"Volver a probar": [
+"Tornar-ho a provar",
+"Try again"
 ]
 };
 (function () {
