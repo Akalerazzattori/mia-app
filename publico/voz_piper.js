@@ -81,12 +81,6 @@
       });
     }).then(function () { progreso(100); try { preparar(id).catch(function () {}); } catch (e) {} }, function (e) { throw e && e.codigo ? e : fallo('red'); });
   }
-  // ¿Conviene bajarla sola, sin preguntar? Solo con wifi/cable conocido y sin ahorro de datos. En iPhone y otros navegadores que no dicen
-  // el tipo de conexión no se baja sola (son ~60 MB): se ofrece con un botón.
-  function buenaRed() {
-    var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    return !!(c && !c.saveData && (c.type === 'wifi' || c.type === 'ethernet') && navigator.onLine !== false);
-  }
 
   function preparar(id) {
     if (S[id]) return S[id].prom;
@@ -208,5 +202,5 @@
     return fr;
   }
 
-  window.VozPiper = { _wav: wav, plan: plan, ajuste: ajuste, sumaRitmo: sumaRitmo, etiqueta: ETIQUETA, instalar: instalar, borrar: borrar, hay: hay, acceso: acceso, bajar: bajar, buenaRed: buenaRed, preparar: preparar, lista: lista, trozo: trozo, frases: frases };
+  window.VozPiper = { _wav: wav, plan: plan, ajuste: ajuste, sumaRitmo: sumaRitmo, etiqueta: ETIQUETA, instalar: instalar, borrar: borrar, hay: hay, acceso: acceso, bajar: bajar, preparar: preparar, lista: lista, trozo: trozo, frases: frases };
 })();
