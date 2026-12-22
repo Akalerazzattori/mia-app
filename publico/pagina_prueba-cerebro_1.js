@@ -29,13 +29,18 @@
     return Promise.resolve();
   }
   var CTX = 1024, SOLO_MEM = 0;
+  // v207: modelos de prueba, en el mismo almacén que el de verdad. «mini»: diccionario recortado y solo 4 de las 24 capas (181 MB): contesta
+  // tonterías, solo sirve para ver si el motor calcula en este aparato cuando sobra memoria. «poda»: el modelo entero con el diccionario
+  // recortado a escritura latina y emojis (440 MB): contesta igual que el de verdad.
+  var OTROS = { mini: { f: 'mia-v3-mini.gguf', mb: 181, n: 'modelo PEQUEÑO de prueba (contesta tonterías, es normal)' }, poda: { f: 'mia-v3-poda.gguf', mb: 440, n: 'modelo RECORTADO (el de verdad con menos diccionario)' } }, CUAL = '';
+  function urlM() { return CUAL ? M.url.replace(/[^\/]+$/, OTROS[CUAL].f) : M.url; }
   function prueba() {
     botones(true); var t0 = Date.now(), ult = -1;
-    apunta('— Empieza la prueba' + (CTX === 64 ? ' (MÍNIMA: solo procesador, 1 conversación, contexto 512, lotes de 32, sin atención rápida)' : CTX === 256 ? ' (SOLO PROCESADOR, sin tarjeta gráfica)' : ' (normal, con tarjeta gráfica si la hay)') + ' —');
+    apunta('— Empieza la prueba' + (CTX === 64 ? ' (MÍNIMA: solo procesador, 1 conversación, contexto 512, lotes de 32, sin atención rápida)' : CTX === 256 ? ' (SOLO PROCESADOR, sin tarjeta gráfica)' : ' (normal, con tarjeta gráfica si la hay)') + (CUAL ? ' · ' + OTROS[CUAL].n : '') + ' —');
     aparato().then(function () { paso('motor'); apunta('1/5 Cargando el motor…'); return motor(); })
     .then(function (w) {
-      paso('bajar'); apunta('2/5 Bajando el modelo (535 MB)…'); t0 = Date.now();
-      return w.modelManager.downloadModel(M.url, { progressCallback: function (p) {
+      paso('bajar'); apunta('2/5 Bajando el modelo (' + (CUAL ? OTROS[CUAL].mb : 535) + ' MB)…'); t0 = Date.now();
+      return w.modelManager.downloadModel(urlM(), { progressCallback: function (p) {
         if (!p || !p.total) return; var d = Math.floor(p.loaded / p.total * 10);
         if (d !== ult) { ult = d; apunta('   bajado ' + d * 10 + ' %'); }
       } });
@@ -47,7 +52,7 @@
       // moría en el primer cálculo, justo tras reservar la memoria de la tarjeta gráfica (WebGPU).
       // v206: en el iPhone también moría sin tarjeta gráfica, en el primer cálculo. La «mínima» quita todo lo que gasta memoria de más: una sola
       // conversación a la vez (el motor reserva 4 por defecto: 77 MB de memoria recurrente), contexto 512, lotes de 32 y sin «flash attention».
-      return W.loadModelFromUrl(M.url, CTX === 64 ? { n_ctx: 512, n_batch: 32, n_parallel: 1, flash_attn: false, n_gpu_layers: 0, useCache: true } : CTX === 256 ? { n_ctx: 1024, n_gpu_layers: 0, useCache: true } : { n_ctx: 1024, useCache: true });
+      return W.loadModelFromUrl(urlM(), CTX === 64 ? { n_ctx: 512, n_batch: 32, n_parallel: 1, flash_attn: false, n_gpu_layers: 0, useCache: true } : CTX === 256 ? { n_ctx: 1024, n_gpu_layers: 0, useCache: true } : { n_ctx: 1024, useCache: true });
     }).then(function () {
       apunta('   ✓ cargado en ' + Math.round((Date.now() - t0) / 1000) + ' s · hilos: ' + (W.getNumThreads ? W.getNumThreads() : 1) + ' · tarjeta gráfica: ' + ((lee().motor || []).join(' ').indexOf('WebGPU') >= 0 ? 'sí la usa' : 'no la usa'));
       if (SOLO_MEM) { paso('memcar'); medir(1); return new Promise(function () {}); }
@@ -63,15 +68,17 @@
       return W.createChatCompletion({ messages: CEREBRO_LOCAL.mensajes(['hola mía, qué tal estás'], { estado: 'sin_grande' }), max_tokens: 40, temperature: 0.6, stream: true, chat_template_kwargs: { enable_thinking: false },
         onData: function (ch) { var c = ch && ch.choices && ch.choices[0], d = c && (c.delta || c.message); if (d && d.content) { if (!t1) t1 = Date.now() - t0; r += d.content; } } })
         .then(function () { apunta('   ✓ contesta: «' + r.trim() + '»'); apunta('   primera palabra a los ' + t1 + ' ms · respuesta entera a los ' + (Date.now() - t0) + ' ms'); });
-    }).then(function () { paso('fin'); apunta('✓✓ PRUEBA SUPERADA: este aparato puede con el cerebro a solas.'); botones(false); })
+    }).then(function () { paso('fin'); apunta(CUAL === 'mini' ? '✓✓ PRUEBA SUPERADA con el modelo pequeño: el motor SÍ calcula en este aparato cuando sobra memoria.' : '✓✓ PRUEBA SUPERADA: este aparato puede con el cerebro a solas.'); botones(false); })
     .catch(function (e) { apunta('✗ FALLO en el paso «' + (lee().paso || '?') + '»: ' + String((e && e.message) || e).slice(0, 300)); var m = lee().motor || []; if (m.length) apunta('Lo último del motor:\n   ' + m.slice(-8).join('\n   ')); paso('error'); botones(false); });
   }
-  function botones(q) { ['ir', 'ir2', 'ir3', 'mem2', 'medir'].forEach(function (i) { $(i).disabled = q; }); }
-  $('ir').addEventListener('click', function () { CTX = 1024; SOLO_MEM = 0; prueba(); });
-  $('ir2').addEventListener('click', function () { CTX = 256; SOLO_MEM = 0; prueba(); });
-  $('ir3').addEventListener('click', function () { CTX = 64; SOLO_MEM = 0; prueba(); });
+  function botones(q) { ['ir', 'ir2', 'ir3', 'mem2', 'medir', 'ir4', 'ir5'].forEach(function (i) { $(i).disabled = q; }); }
+  $('ir4').addEventListener('click', function () { CUAL = 'mini'; CTX = 64; SOLO_MEM = 0; prueba(); });
+  $('ir5').addEventListener('click', function () { CUAL = 'poda'; CTX = 64; SOLO_MEM = 0; prueba(); });
+  $('ir').addEventListener('click', function () { CUAL = ''; CTX = 1024; SOLO_MEM = 0; prueba(); });
+  $('ir2').addEventListener('click', function () { CUAL = ''; CTX = 256; SOLO_MEM = 0; prueba(); });
+  $('ir3').addEventListener('click', function () { CUAL = ''; CTX = 64; SOLO_MEM = 0; prueba(); });
   // v206: cuánta memoria queda libre CON el modelo ya cargado (sin calcular nada). Si queda mucha, el fallo no es de memoria.
-  $('mem2').addEventListener('click', function () { CTX = 64; SOLO_MEM = 1; prueba(); });
+  $('mem2').addEventListener('click', function () { CUAL = ''; CTX = 64; SOLO_MEM = 1; prueba(); });
   // v204: cuánta memoria deja el navegador de verdad. Se mide dentro de un «trabajador» (como el motor) y con datos al azar: en la v203 se
   // rellenaba con un dato repetido y el iPhone lo comprime sin gastar memoria, así que salían 3000 MB falsos. Va de 50 en 50 MB y se apunta
   // cada escalón ANTES de pedir el siguiente; si la página muere, al volver se sabe hasta dónde llegó.
