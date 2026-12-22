@@ -367,7 +367,42 @@ function pintarPlus() {
   if (c && c.mes !== undefined && c.mes !== null) $('plusHoy').textContent += ' Este mes llevas el ' + c.mes + ' % de tu cupo de Plus' + (c.mes >= 100 ? ': contesta Pony hasta el día 1.' : '.');   // Plus L1
   $('plusAvisar').textContent = inv ? 'Crea tu cuenta primero' : ya ? '✓ Te avisaremos' : 'Avisarme cuando salga';
   $('plusAvisar').disabled = !inv && !!ya;
+  if (typeof pintarPago === 'function') pintarPago();
 }
+/* Plus L3: pago con Paddle. Solo aparece si el servidor trae pagos (token y precio puestos); si no, todo sigue como «Avisarme». El plan lo pone el aviso de pago
+   al servidor (atado a esta cuenta por customData.uid), nunca esta página: aquí solo se abre el pago y se espera a que el servidor lo confirme. */
+var PAGOS = null;
+function pintarPago() {
+  var d = CUENTA.datos(), inv = CUENTA.invitado(), plus = !!(d && d.plan === 'plus'), venta = !!(PAGOS && !inv);
+  $('plusComprar').hidden = !(venta && !plus);
+  $('plusAvisar').hidden = venta || plus;
+  $('plusGestion').hidden = !(plus && d.gestion);
+  $('plusGestion').onclick = function () { if (d && d.gestion) window.open(d.gestion, '_blank', 'noopener,noreferrer'); };
+  if (plus) $('plusNota').textContent = d.plus_hasta ? 'Mía Plus está activo. Se renueva solo cada mes; si lo cancelas, sigues con Plus hasta ' + new Date(d.plus_hasta * 1000).toLocaleDateString('es') + '.' : 'Mía Plus está activo en tu cuenta.';
+  else if (venta) $('plusNota').textContent = (PAGOS.texto || 'Precio mensual') + ' al mes, IVA incluido. Se renueva cada mes hasta que lo canceles (aquí mismo). Paga Paddle, que se encarga también del IVA y del recibo; Mía no guarda tu tarjeta. Al suscribirte aceptas los Términos (apartado 5) y que Plus empiece ya.';
+}
+function esperarPlus(n) {   // el servidor se entera del pago por un aviso de Paddle: se mira cada 3 s hasta 1 minuto
+  CUENTA.yo().then(function () { pintarPago(); pintarPlus(); if (CUENTA.datos().plan === 'plus') { $('plusRes').textContent = '✓ ¡Ya tienes Mía Plus!'; return; } if (n > 0) setTimeout(function () { esperarPlus(n - 1); }, 3000); else $('plusRes').textContent = 'Pago recibido. Plus puede tardar unos minutos en aparecer: si no sale, vuelve a abrir Ajustes.'; }, function () {});
+}
+$('plusComprar').onclick = function () {
+  var d = CUENTA.datos(); if (!PAGOS || !d || !d.uid) return;
+  $('plusRes').textContent = 'Abriendo el pago…';
+  function abrir() {
+    try {
+      if (PAGOS.entorno === 'sandbox') Paddle.Environment.set('sandbox');
+      Paddle.Initialize({ token: PAGOS.token, eventCallback: function (e) { if (e && e.name === 'checkout.completed') { $('plusRes').textContent = 'Pago hecho. Esperando a que Plus se active…'; esperarPlus(20); } } });
+      fetch('/api/pagos/pase', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (pz) {
+        Paddle.Checkout.open({ items: [{ priceId: PAGOS.precio, quantity: 1 }], customer: d.email ? { email: d.email } : undefined, customData: { uid: pz.uid, pase: pz.pase },
+          settings: { displayMode: 'overlay', locale: 'es', allowLogout: false } });
+        $('plusRes').textContent = '';
+      }).catch(function () { $('plusRes').textContent = 'No he podido abrir el pago. Inténtalo de nuevo en un rato.'; });
+    } catch (e) { $('plusRes').textContent = 'No he podido abrir el pago. Inténtalo de nuevo en un rato.'; }
+  }
+  if (window.Paddle) return abrir();
+  var sc = document.createElement('script'); sc.src = 'https://cdn.paddle.com/paddle/v2/paddle.js'; sc.onload = abrir; sc.onerror = function () { $('plusRes').textContent = 'No he podido cargar el pago. Comprueba tu conexión.'; };
+  document.head.appendChild(sc);
+};
+fetch('/api/estado', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (e) { PAGOS = e && e.pagos || null; pintarPago(); }, function () {});
 $('plusAvisar').onclick = function () {
   if (CUENTA.invitado()) { location.href = 'entrar.html#crear'; return; }
   MEM.set('plus_aviso', new Date().toISOString()); $('plusRes').textContent = '✓ Hecho: te avisaremos cuando salga.'; pintarPlus();
