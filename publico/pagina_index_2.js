@@ -495,7 +495,16 @@ var PIPER_OK=!!window.VozPiper;
 if(PIPER_OK)(PIPER.es||[]).forEach(function(v){VozPiper.hay(v.id).then(function(h){PIPER_INST[v.id]=h;muestraBotonVoz();try{fillVoices()}catch(e){}})});
 if(!PIPER_OK)fetch('/voces').then(function(r){return r.json()}).then(function(ids){if(Array.isArray(ids)&&ids.indexOf('rocio')>=0){PIPER_OK=true;fillVoices()}}).catch(function(){});
 // Elegir los archivos de la voz (rocio.onnx + rocio.onnx.json) desde este aparato. No se suben a ningún sitio.
-$('vozrocio').onclick=function(){pedirVoz(PIPER.es[0],function(){})};
+$('vozrocio').onclick=function(){bajaRocio(true)};
+// Rocío es de serie: se baja sola (con wifi) la primera vez; hasta que llega, Mía habla con la voz normal del móvil. Si la persona ya eligió otra voz, se respeta.
+var BAJANDO_R=false;
+function bajaRocio(manual){var v=PIPER.es[0];if(!window.VozPiper||BAJANDO_R||PIPER_INST[v.id]===true)return;BAJANDO_R=true;
+ if(manual)info('Bajando a Rocío… 0 %');
+ VozPiper.bajar(v.id,function(n){if(manual)info('Bajando a Rocío… '+n+' %')}).then(function(){PIPER_INST[v.id]=true;muestraBotonVoz();
+  var puesta=false;try{if(manual||(!vozElegida('es')&&!localStorage.getItem('mia_rocio_auto')&&(localStorage.getItem('mia_perfil')||'es-ES')==='es-ES')){localStorage.setItem('mia_voz_es','piper:'+v.id);localStorage.setItem('mia_perfil','es-ES');puesta=true}localStorage.setItem('mia_rocio_auto','1')}catch(e){}
+  calcVozPerfil();try{fillVoices()}catch(e){}
+  if(puesta)info('✓ Mía ya habla con la voz de Rocío')},function(e){if(manual)info(e&&e.codigo==='no_hay'?'Rocío todavía no está disponible. Prueba más tarde.':'No he podido bajar a Rocío (¿sin internet?). Prueba otra vez.')}).then(function(){BAJANDO_R=false})}
+setTimeout(function(){try{if(window.VozPiper&&VozPiper.buenaRed())VozPiper.hay('rocio').then(function(h){if(!h&&!localStorage.getItem('mia_rocio_auto'))bajaRocio(false)})}catch(e){}},5000);
 function muestraBotonVoz(){try{$('vozrocio').style.display=(window.VozPiper&&!PIPER_INST.rocio)?'':'none'}catch(e){}}
 function pedirVoz(v,siNo){var f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.onnx,.json,application/json,application/octet-stream';
  f.onchange=function(){status('Guardando la voz de '+v.n+' en este aparato…');
@@ -520,7 +529,7 @@ function fillVoices(){
  PERFILES.forEach(function(pf){var l=pf.id.slice(0,2),g=document.createElement('optgroup');g.label={es:'Español',ca:'Català',en:'English'}[l];
   var pp=PIPER_OK?(PIPER[l]||[]):[],vs=vocesDe(l),mej=mejorVoz(l);
   vs.sort(function(a,b){return (b===mej)-(a===mej)||a.name.localeCompare(b.name)});
-  pp.forEach(function(v){var o=document.createElement('option');o.value=l+'|piper:'+v.id;o.textContent=v.n+(PIPER_INST[v.id]===false?' · sin archivos aquí':'');g.appendChild(o)});
+  pp.forEach(function(v){var o=document.createElement('option');o.value=l+'|piper:'+v.id;o.textContent=v.n+(PIPER_INST[v.id]===false?' · se baja al elegirla':'');g.appendChild(o)});
   vs.forEach(function(v){var o=document.createElement('option');o.value=l+'|'+v.name;o.textContent=nombreVoz(v);g.appendChild(o)});
   if(!vs.length){var o=document.createElement('option');o.value=l+'|';o.textContent=g.label+' · '+L('voz del aparato','veu de l\'aparell','device voice');g.appendChild(o)}
   sel.appendChild(g);
@@ -533,7 +542,7 @@ function fillVoices(){
    VozPiper.hay(v.id).then(function(h){
     if(h){aplica();fija(val);PIPER_INST[v.id]=true;status('Preparando la voz…');VozPiper.preparar(v.id).catch(function(){});say(v.saludo,'contenta',null,'es')}
     else{PIPER_INST[v.id]=false;try{if((localStorage.getItem('mia_voz_'+l)||'').indexOf('piper:')===0)localStorage.removeItem('mia_voz_'+l)}catch(e){}calcVozPerfil();fillVoices();   // no se queda elegida: sigue la voz de antes
-     muestraBotonVoz();info(L('Rocío aún no está en este aparato. Pulsa «🎙 Instalar la voz de Rocío» aquí abajo y elige sus 2 archivos.','Rocío encara no és en aquest aparell. Prem «🎙 Instalar la veu de Rocío» aquí sota i tria els 2 fitxers.','Rocío isn\'t on this device yet. Tap “🎙 Instalar la voz de Rocío” below and pick her 2 files.'))}});return}
+     bajaRocio(true)}});return}
   aplica();fija(val);fillVoices();sayFijo('Hola, así sueno ahora.','Hola, ara sono així.','contenta',null,'Hi, this is how I sound now.')}
 }
 if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=fillVoices;fillVoices()}

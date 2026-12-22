@@ -114,7 +114,7 @@ function uso(){api('uso').then(function(d){var dias=ultimos(14),cer={},oi={};d.d
   '<p class="peq">Todo esto va en el plan gratis de Cloudflare (10.000 «neuronas» al día). No cuesta dinero: al acabarse, se para hasta el día siguiente.</p>';
  barras($('gc'),dias,dias.map(function(x){return cer[x]||0}));barras($('go'),dias,dias.map(function(x){return oi[x]||0}))})}
 
-// ---------- Voces premium: se suben aquí una vez y las baja cada persona (gratis para todos desde el 22/12) ----------
+// ---------- Voces premium: se suben aquí una vez y las baja cada persona con permiso (plan plus o «regalos») ----------
 var NOMBRE_VOZ={rocio:'Rocío (andaluz · beta)'};
 function mb(b){return (Math.round(b/1e5)/10)+' MB'}
 function voces(){api('voz').then(function(d){
@@ -124,7 +124,7 @@ function voces(){api('voz').then(function(d){
    '<p>'+(v.subida?'<b>✓ Subida</b> · '+mb(v.bytes)+' en '+v.partes+' trozos · '+fecha(v.fecha):'<b>Sin subir todavía.</b>')+'</p>'+
    '<p class="peq">Elige los DOS archivos a la vez (<b>'+esc(v.id)+'.onnx</b> y <b>'+esc(v.id)+'.onnx.json</b>). El navegador los parte y los sube. No hay ninguna dirección pública: solo la baja quien tiene permiso.</p>'+
    '<p><input type="file" class="vf" multiple accept=".onnx,.json,application/json,application/octet-stream"> <button class="pri vs">Subir</button> <button class="vb">Borrar del almacén</button></p><div class="peq vr"></div>'+
-   '<h3>Quién puede usarla</h3><p class="peq"><b>Desde el 22/12 la usa todo el mundo</b> (con cuenta, con Google o sin cuenta): esta lista ya no se tiene en cuenta. Un correo por línea:</p>'+
+   '<h3>Quién puede usarla</h3><p class="peq">Cuentas con plan <b>plus</b> y los correos de esta lista (regalos). Un correo por línea:</p>'+
    '<p><textarea class="vm" rows="3" placeholder="tu-correo@gmail.com">'+esc(v.regalos.join('\n'))+'</textarea></p><p><button class="vg">Guardar regalos</button> <span class="peq vgr"></span></p>'+
    '<h3>Descargas</h3><p>Hoy: <b>'+v.hoy+'</b> · Totales: <b>'+v.total+'</b> <span class="peq">(tope: '+d.topeDia+' al día por cuenta)</span></p>'+
    '<table>'+(v.top.map(function(x){return '<tr><td>'+esc(x.email)+(x.bloqueado?' <span class="peq">(bloqueada)</span>':'')+'</td><td>'+x.n+'</td><td><button class="vbl" data-u="'+esc(x.uid)+'" data-b="'+(x.bloqueado?0:1)+'">'+(x.bloqueado?'Desbloquear':'Bloquear')+'</button></td></tr>'}).join('')||'<tr><td class="peq">Nadie la ha bajado todavía.</td></tr>')+'</table></div>'}).join('');

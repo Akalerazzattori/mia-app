@@ -10,7 +10,7 @@ self.addEventListener('message',e=>{if(e.data==='saltar')self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);
  if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/api/')||u.pathname.startsWith('/admin')
-  ||['home','projects','lab'].includes(u.pathname.split('/')[1]))return;   // /home, /projects y /lab son la web de MiaLab (docs/WEB_MIALAB.md): la app no las toca
+  ||u.pathname.startsWith('/voces/')||['home','projects','lab'].includes(u.pathname.split('/')[1]))return;   // /home, /projects y /lab son la web de MiaLab (docs/WEB_MIALAB.md): la app no las toca
  const p=u.pathname.replace(/^\//,'')||'./',propio=p!=='version.txt'&&(F.includes(p)||F.includes(p+'.html')||e.request.mode==='navigate');
  // los archivos de la app: al momento desde el aparato (abre rápido). La versión nueva la trae el propio sw.js al cambiar.
  if(propio){e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match(p+'.html').then(r2=>r2||(e.request.mode==='navigate'?caches.match('index.html'):null)))
