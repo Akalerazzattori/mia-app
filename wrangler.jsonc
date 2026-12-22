@@ -8,7 +8,8 @@
     "run_worker_first": [
       "/api/*",
       "/admin",
-      "/admin/*"
+      "/admin/*",
+      "/voces/rocio/*"
     ]
   },
   "d1_databases": [
@@ -46,6 +47,22 @@
       "namespace_id": "4102",
       "simple": {
         "limit": 20,
+        "period": 60
+      }
+    },
+    {
+      "name": "LIMITE_MODELO",
+      "namespace_id": "4103",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "LIMITE_VOZ",
+      "namespace_id": "4104",
+      "simple": {
+        "limit": 12,
         "period": 60
       }
     }

@@ -17,6 +17,7 @@
   var MODELO = {
     url: 'https://mia-app.akale-razzattori.workers.dev/api/modelo/mia-v3-q4_k_m.gguf',   // R2 (bucket mia-modelos) servido por el Worker con Range y CORS; no pasa por el portero
     bytes: 534707168,
+    etag: '0b981ebbb8b3ecbfa71c6879b61cc964-16',   // ETag del objeto en R2 (cambia si cambia un solo byte): se comprueba ANTES de bajarlo (auditoría 22/12)
     sha256: '63291484fce35180e4f3cfcb058b5369f3409fc34a6acf401e0395ee7ba50409',
     version: 'v3'
   };
@@ -125,8 +126,21 @@
       return (l || []).some(function (e) { return e && e.metadata && e.metadata.originalURL === url && e.size === e.metadata.originalSize; });
     }).catch(function () { return false; });
   }
+  // Antes de la primera descarga: el servidor tiene que servir EXACTAMENTE el modelo esperado (mismo tamaño y mismo ETag). Si alguien cambiara el fichero en R2, no se baja.
+  function comprobar(url) {
+    if (url !== MODELO.url || typeof fetch !== 'function') return Promise.resolve(true);
+    return enCache(url).then(function (esta) {
+      if (esta) return true;   // ya está en el aparato: no hace falta red
+      return fetch(url, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('No he podido comprobar el modelo (' + r.status + ').');
+        var et = String(r.headers.get('ETag') || '').replace(/^W\//, '').replace(/"/g, ''), n = parseInt(r.headers.get('Content-Length') || '0', 10);
+        if (et !== MODELO.etag || n !== MODELO.bytes) throw new Error('El modelo del servidor no es el esperado: no lo bajo.');
+        return true;
+      });
+    });
+  }
   function soloBajar(url, progreso) {   // lo deja guardado en el aparato sin cargarlo en la memoria (si se corta, sigue donde iba)
-    return motor().then(function (w) {
+    return comprobar(url).then(function () { return motor(); }).then(function (w) {
       return w.modelManager.downloadModel(url, { progressCallback: function (p) { if (p && p.total) { avance = p.loaded / p.total; if (progreso) progreso(avance); emitir('bajando'); } } });
     }).then(function () { return true; });
   }

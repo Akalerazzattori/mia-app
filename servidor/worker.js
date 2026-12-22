@@ -80,6 +80,16 @@ function preparar(env) {
 const enc = new TextEncoder();
 const ahora = () => Math.floor(Date.now() / 1000);
 const hoy = () => new Date().toISOString().slice(0, 10);
+// v199: cuenta las descargas de Rocío. 'inst' = pedidas con la pieza 0 (una por instalación), 'rara' = pedidas de más por la misma conexión
+// (más de 12 piezas en un minuto = 3 instalaciones completas). El límite de Cloudflare guarda la conexión unos segundos y se olvida; en la base solo queda un número.
+async function contarVoz(env, req, p) {
+  const dia = hoy(), tipos = [];
+  if (/\/0\.bin$/.test(p)) tipos.push('inst');
+  if (env.LIMITE_VOZ) { try { if (!(await env.LIMITE_VOZ.limit({ key: ipDe(req) })).success) tipos.push('rara'); } catch (e) {} }
+  if (!tipos.length) return;
+  await preparar(env);
+  await env.DB.batch(tipos.map((t) => env.DB.prepare("INSERT INTO visitas(dia, tipo, clave, n) VALUES(?, 'vozdesc', ?, 1) ON CONFLICT(dia, tipo, clave) DO UPDATE SET n = n + 1").bind(dia, t)));
+}
 function hex(buf) { return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
 function azar(n = 32) { const a = new Uint8Array(n); crypto.getRandomValues(a); return hex(a); }
 async function sha(t) { return hex(await crypto.subtle.digest('SHA-256', enc.encode(t))); }
@@ -998,9 +1008,12 @@ async function adminApi(env, req, url) {
       env.DB.prepare("SELECT COUNT(*) AS n FROM denuncias WHERE estado = 'nueva'").first(),
       env.DB.prepare("SELECT COUNT(*) AS n FROM kv WHERE k = 'plus_aviso' AND v <> 'null'").first(),
       env.DB.prepare("SELECT dia, clave, n FROM visitas WHERE tipo = 'cuidado' AND dia >= ?").bind(hace7).all()]);   // v148
+    const vozR = (await env.DB.prepare("SELECT dia, clave, n FROM visitas WHERE tipo = 'vozdesc' AND dia >= ?").bind(hace7).all()).results || [];   // v199
+    const voz = { hoy: 0, rara_hoy: 0, antes: 0 }; vozR.forEach((x) => { if (x.dia === dia) { if (x.clave === 'inst') voz.hoy = x.n; else voz.rara_hoy = x.n; } else if (x.clave === 'inst') voz.antes += x.n; });
+    voz.media = Math.round(voz.antes / 6);
     const cuidado = { hoy: {}, siete: {} }; (cui.results || []).forEach((x) => { cuidado.siete[x.clave] = (cuidado.siete[x.clave] || 0) + x.n; if (x.dia === dia) cuidado.hoy[x.clave] = x.n; });
     return json({ usuarios: us.n, activos_hoy: act.n, activos_7: act7.n, nuevos_hoy: nue.n, nuevos_7: nue7.n, conversaciones: cv.n, mensajes: cv.m,
-      plus: await resumenPlus(env, aj), cerebro_hoy: uso?.n || 0, neuronas_hoy: neu?.n || 0, denuncias_nuevas: den?.n || 0, plus_avisar: plus?.n || 0, oido_hoy: oido?.n || 0, visitas_hoy: vis?.n || 0, visitas_7: vis7?.n || 0, cuidado, ajustes: aj, registro: reg.results });
+      plus: await resumenPlus(env, aj), cerebro_hoy: uso?.n || 0, neuronas_hoy: neu?.n || 0, denuncias_nuevas: den?.n || 0, plus_avisar: plus?.n || 0, oido_hoy: oido?.n || 0, visitas_hoy: vis?.n || 0, visitas_7: vis7?.n || 0, cuidado, voz, ajustes: aj, registro: reg.results });
   }
   if (req.method === 'GET' && p === 'visitas') {
     const dias = Math.min(90, Math.max(1, parseInt(q.get('dias') || '14', 10))), desde = new Date(Date.now() - (dias - 1) * 864e5).toISOString().slice(0, 10);
@@ -1352,7 +1365,7 @@ async function modeloR2(env, req, p) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     req = await delPortero(req, env);
     const url = new URL(req.url), p = url.pathname, m = req.method;
     try {
@@ -1379,7 +1392,13 @@ export default {
         if (!segundaLlave(env)) return paginaAdmin(ENTRAR_ADMIN, { error });
         const nonce = await nonceAdmin(env);   // para Google: vale 10 minutos y una sola vez (firmado: no se guarda nada al pintar la página)
         return paginaAdmin(ENTRAR_ADMIN, { google: env.GOOGLE_CLIENT_ID, nonce, error }); }
+      if (p.startsWith('/api/modelo/') && m === 'GET' && env.LIMITE_MODELO) {   // freno por IP (60 trozos al minuto: el modelo entero son ~30 trozos); sin esto, bajarlo en bucle gasta el cupo diario de todos
+        try { if (!(await env.LIMITE_MODELO.limit({ key: ipDe(req) })).success) return new Response('Demasiadas descargas. Espera un minuto.', { status: 429, headers: { 'Retry-After': '60', 'Access-Control-Allow-Origin': webPublica(env) || 'null', 'Vary': 'Origin' } }); } catch (e) {}
+      }
       if (p.startsWith('/api/modelo/') && (m === 'GET' || m === 'HEAD' || m === 'OPTIONS')) return await modeloR2(env, req, p);   // v181: el cerebro pequeño (GGUF) se sirve desde R2
+      // v199: las 4 piezas de la voz de Rocío pasan por aquí solo para CONTAR (un número por día, sin IP ni nada personal) y
+      // sirven el mismo archivo de siempre. Nunca se corta una descarga: es un aviso para el Creador, no un freno.
+      if (p.startsWith('/voces/rocio/') && m === 'GET') { try { ctx && ctx.waitUntil(contarVoz(env, req, p).catch(() => {})); } catch (e) {} return env.ASSETS.fetch(req); }
       if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
       // contra peticiones desde otras webs: lo que cambia algo tiene que venir de aquí mismo
       // vuelta de Google (modo «ir y volver»): Google envía aquí el carné con un formulario desde accounts.google.com.
