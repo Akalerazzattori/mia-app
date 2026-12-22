@@ -1,11 +1,17 @@
-/* M.I.A. · CEREBRO PEQUEÑO EN EL APARATO (v181).
+/* M.I.A. · CEREBRO PEQUEÑO EN EL APARATO (v181; siempre puesto desde la v198).
    Qwen3.5-0.8B + LoRA propia (v3), formato GGUF Q4_K_M (~535 MB), ejecutado con wllama (llama.cpp en WebAssembly).
-   · Es OPCIONAL: no se baja nada hasta que la persona lo pide (Ajustes). Se baja una vez y queda en el aparato.
-   · Va DESPUÉS de todo lo fijo (crisis, salud, órdenes de memoria, respuestas fijas) y SOLO para encargos, búsquedas,
-     acciones del móvil y charla ligera. Lo grave, lo triste y lo que no sabe, va a los cerebros de siempre.
-   · Si no está listo, tarda más de 8 s o la respuesta no pasa los filtros, no pasa nada: sigue el camino de siempre.
+   · Es parte de Pony: la app lo baja sola una vez (con wifi y sitio; si no lo sabe, pregunta) y queda en el aparato. Se puede quitar en Ajustes.
+   · Va DESPUÉS de todo lo fijo (crisis, salud, órdenes de memoria, respuestas fijas). Contesta primero lo ligero (encargos, búsquedas,
+     acciones del móvil y charla corta) y hace de respaldo cuando no hay cerebros de la nube. Lo grave y lo triste nunca le tocan.
+   · Habla según escribe: en cuanto tiene la primera frase la da (alPrimera) y sigue. Al cargarse lee ya sus instrucciones («calentar»),
+     así la primera respuesta no espera a leerlas (medido: 13 s → 2 s en un ordenador sin tarjeta gráfica).
+   · Si no está listo, en 8 s no tiene nada que decir o la respuesta no pasa los filtros, no pasa nada: sigue el camino de siempre.
+   · Si el aparato se cuelga al cargarlo dos veces, deja de intentarlo solo (se puede reintentar desde Ajustes).
+   · Modelo nuevo (otra «version» y otra «url»): se sigue usando el viejo mientras baja el nuevo; al abrir la vez siguiente carga el nuevo y borra el viejo.
    · El texto «sistema» es el FORMATO CORTO v2.2 (cerebros/prueba_entrenamiento/formato_corto.py): el mismo con el que se entrenó.
-   API: CEREBRO_LOCAL.estado() · .bajar(progreso) · .quitar() · .vale(texto) · .contestar(texto, turnos, capas) → Promise<{reply,emotion}|null> */
+   API: CEREBRO_LOCAL.estado() · .arrancar() · .bajar(progreso, op) · .quitar() · .vale(texto) · .valeRespaldo(texto)
+        · .contestar(texto, turnos, capas, op) → Promise<{reply,emotion}|null> · .medir(texto, tokens)
+   Avisa de lo que hace con el evento «mia-cerebro» en window (detail: {fase, f}). */
 (function () {
   'use strict';
   var MODELO = {
@@ -15,8 +21,9 @@
     version: 'v3'
   };
   var CLAVE = 'cerebro_local';
-  var LIMITE_MS = 8000;
-  var W = null, cargando = null, listo = false, error = '', lentos = 0;   // lentos: veces seguidas que pasó de 8 s; con 2 se aparta por esta sesión
+  var LIMITE_MS = 8000, TOTAL_MS = 20000;   // 8 s para tener algo que decir; con la primera frase ya dicha, hasta 20 s para acabar
+  var W = null, cargando = null, listo = false, error = '', lentos = 0;   // lentos: veces seguidas que pasó de 8 s sin decir nada; con 2 se aparta por esta sesión
+  var fase = '', avance = 0, ocupado = false, ancla = '', sisCaliente = '', reloj = 0;
 
   function ajuste() { try { return JSON.parse(localStorage.getItem(CLAVE) || '{}') || {}; } catch (e) { return {}; } }
   function guardar(o) { try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch (e) {} }
@@ -46,9 +53,17 @@
     if (lim(c.saber, 240)) L.push((lim(c.fuente, 40) ? 'Saber (fuente: ' + lim(c.fuente, 40) + '): ' : 'Saber: ') + lim(c.saber, 240) + '.');
     return L.join('\n');
   }
+  // Los últimos turnos (como mucho 7, acabando en la persona). La ventana no se corre a cada frase: empieza donde empezó la vez anterior
+  // mientras quepa, y cuando no cabe salta a los 3 últimos. Así el motor reaprovecha lo ya leído en vez de releer la charla entera cada vez.
+  function ventana(turnos) {
+    var n = turnos.length, i = -1;
+    if (ancla) for (var k = Math.max(0, n - 7); k < n - 1; k += 1) if ((n - k) % 2 === 1 && String(turnos[k]) === ancla) { i = k; break; }
+    if (i < 0) { i = Math.max(0, n - 3); if ((n - i) % 2 === 0) i += 1; }
+    ancla = n - i > 1 ? String(turnos[i]) : '';
+    return turnos.slice(i);
+  }
   function mensajes(turnos, capas) {
-    var ms = [{ role: 'system', content: sistema(capas) }], ult = (turnos || []).slice(-7);
-    if (ult.length % 2 === 0) ult = ult.slice(1);
+    var ms = [{ role: 'system', content: sistema(capas) }], ult = ventana(turnos || []);
     ult.forEach(function (t, i) { ms.push({ role: i % 2 === 0 ? 'user' : 'assistant', content: String(t) }); });
     return ms;
   }
@@ -58,19 +73,43 @@
   var IDENTIDAD = /\b(?:quien (?:eres|te (?:ha|hizo|creo|programo))|que eres|como te llamas|quien es (?:tu|el) (?:creador|dueno)|eres (?:un[ao]? )?(?:ia|robot|humano|persona|chatgpt|gemini|pony)|cuantos anos tienes|donde vives|eres (?:chico|chica|hombre|mujer))\b/;
   var ENCARGO = /\b(?:escrib\w+|redact\w+|traduc\w+|resum\w+|program\w+|codigo|poema|cuento|carta|correo|mensaje|lista|recet\w+|busca\w*|investiga|averigua|dime (?:quien|que|cuando|donde|cuanto)|pon(?:me)?|abre|abrir|llama\w*|manda\w*|ruta|mapa|youtube|spotify|whatsapp|sms)\b/;
   function sn(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
-  function vale(texto) {
+  function apta(texto) {   // la frase limpia si le puede tocar; '' si es grave, pregunta quién es Mía o lleva algo tapado
     var t = sn(texto).replace(/[¿?¡!.,;:]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t || GRAVE.test(t) || IDENTIDAD.test(t) || /\[\.\.tapada\]/.test(texto)) return '';
+    return t;
+  }
+  function vale(texto) {   // lo que contesta ANTES que la nube: encargos, búsquedas, acciones y charla corta
+    var t = apta(texto);
     if (!t || t.length > 220) return false;
-    if (GRAVE.test(t) || IDENTIDAD.test(t)) return false;
-    if (/\[\.\.tapada\]/.test(texto)) return false;
     if (ENCARGO.test(t)) return true;
     return t.length <= 90;    // charla ligera: frases cortas
   }
+  function valeRespaldo(texto) {   // lo que contesta cuando NO hay nube (sin cupo, sin claves, modo privado): todo lo que no sea grave
+    var t = apta(texto);
+    return !!t && t.length <= 400;
+  }
 
-  // ---------- estado y descarga ----------
+  // ---------- estado ----------
+  function movil() { var u = navigator.userAgent || ''; return /Android|iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
+  // ¿se puede bajar sin preguntar? Solo si se sabe que es wifi o cable, o es un ordenador. En un móvil sin ese dato (iPhone), se pregunta.
+  function redBuena() {
+    var c = navigator.connection;
+    if (c && c.saveData) return false;
+    if (c && c.type) return c.type === 'wifi' || c.type === 'ethernet';
+    return !movil();
+  }
+  function haySitio() {
+    if (!navigator.storage || !navigator.storage.estimate) return Promise.resolve(true);
+    return navigator.storage.estimate().then(function (e) { return !e || !e.quota || (e.quota - (e.usage || 0)) > MODELO.bytes * 1.3; }).catch(function () { return true; });
+  }
+  function emitir(f, extra) {
+    fase = f; var d = { fase: f, f: avance }; for (var k in (extra || {})) d[k] = extra[k];
+    try { window.dispatchEvent(new CustomEvent('mia-cerebro', { detail: d })); } catch (e) {}
+  }
   function estado() {
     var a = ajuste();
-    return { instalado: !!a.instalado, version: a.version || '', listo: listo, cargando: !!cargando, error: error, bytes: MODELO.bytes,
+    return { instalado: !!a.instalado, version: a.version || '', listo: listo, cargando: !!cargando, error: error, bytes: MODELO.bytes, fase: fase, avance: avance,
+      quitado: !!a.quitado, apartado: (a.fallos || 0) >= 2, lento: lentos >= 2, movil: movil(),
       soporta: typeof WebAssembly === 'object' && (navigator.deviceMemory == null || navigator.deviceMemory >= 4), wifi: !(navigator.connection && navigator.connection.type === 'cellular') };
   }
   function motor() {
@@ -81,60 +120,174 @@
       return W;
     });
   }
-  function cargar(progreso, soloCache) {
+  function enCache(url) {   // ¿está ese modelo entero guardado en el aparato?
+    return motor().then(function (w) { return w.cacheManager.list(); }).then(function (l) {
+      return (l || []).some(function (e) { return e && e.metadata && e.metadata.originalURL === url && e.size === e.metadata.originalSize; });
+    }).catch(function () { return false; });
+  }
+  function soloBajar(url, progreso) {   // lo deja guardado en el aparato sin cargarlo en la memoria (si se corta, sigue donde iba)
+    return motor().then(function (w) {
+      return w.modelManager.downloadModel(url, { progressCallback: function (p) { if (p && p.total) { avance = p.loaded / p.total; if (progreso) progreso(avance); emitir('bajando'); } } });
+    }).then(function () { return true; });
+  }
+  function borrarViejos() {   // con el nuevo ya cargado: fuera los modelos anteriores (y sus trozos a medias)
+    if (!W || !W.cacheManager) return;
+    W.cacheManager.deleteMany(function (e) { return !(e && e.metadata && e.metadata.originalURL === MODELO.url); }).catch(function () {});
+  }
+  // lee ya las instrucciones (y lo que sabe de la persona) para que la primera respuesta no tenga que esperarlas
+  function capasAhora() { try { if (window.PONY && PONY.capasLocal) return PONY.capasLocal(); } catch (e) {} return { estado: 'sin_grande' }; }
+  // Ojo: este modelo solo reaprovecha lo leído si las instrucciones son IGUALES letra a letra (medido). Si cambian (nombre, algo nuevo que sabe,
+  // modo privado, internet), hay que volver a leerlas: alDia() lo hace por detrás en cuanto lo nota, para que no le toque a una respuesta.
+  function calentar(capas) {
+    var sis = sistema(capas || capasAhora());
+    return W.createChatCompletion({ messages: [{ role: 'system', content: sis }, { role: 'user', content: 'hola' }], max_tokens: 1, temperature: 0, stream: false, chat_template_kwargs: { enable_thinking: false } })
+      .then(function () { sisCaliente = sis; }, function () { return null; });
+  }
+  function alDia() {
+    if (!listo || !W || ocupado || (typeof document !== 'undefined' && document.hidden)) return;
+    var c = capasAhora(); if (sistema(c) === sisCaliente) return;
+    ocupado = true; calentar(c).then(function () { ocupado = false; });
+  }
+  // baja (si falta), carga en la memoria y calienta. «intento» marca que se está cargando: si la app se cierra de golpe ahí (aparato sin memoria),
+  // al abrir la vez siguiente se cuenta como fallo, y con dos seguidos no se vuelve a intentar sola.
+  function cargarDe(url, progreso) {
     if (listo) return Promise.resolve(true);
     if (cargando) return cargando;
-    cargando = motor().then(function (w) {
-      return w.loadModelFromUrl(MODELO.url, { n_ctx: 1024, useCache: true, progressCallback: function (p) { if (progreso && p && p.total) progreso(p.loaded / p.total); } });
-    }).then(function () { listo = true; error = ''; var a = ajuste(); a.instalado = true; a.version = MODELO.version; guardar(a); return true; })
-      .catch(function (e) { error = String((e && e.message) || e).slice(0, 160); listo = false; return false; })
-      .then(function (ok) { cargando = null; return ok; });
+    avance = 0;
+    cargando = soloBajar(url, progreso).then(function () {
+      var a = ajuste(); a.intento = Date.now(); guardar(a); emitir('cargando');
+      return W.loadModelFromUrl(url, { n_ctx: 1024, useCache: true });
+    }).then(function () { emitir('calentando'); return calentar(); }).then(function () {
+      listo = true; error = ''; lentos = 0;
+      if (!reloj && window.PONY && PONY.capasLocal) reloj = setInterval(alDia, 12000);
+      var a = ajuste(); a.instalado = true; a.activo = true; a.url = url; a.fallos = 0; delete a.intento;
+      if (url === MODELO.url) { a.version = MODELO.version; delete a.nueva; }
+      guardar(a);
+      if (url === MODELO.url) borrarViejos();
+      return true;
+    }).catch(function (e) {
+      error = String((e && e.message) || e).slice(0, 160); listo = false;
+      var a = ajuste(); delete a.intento; guardar(a);   // un fallo normal (sin red, descarga cortada) no cuenta como cuelgue: se reintenta al abrir otra vez
+      return false;
+    }).then(function (ok) { cargando = null; emitir(ok ? 'listo' : 'error'); return ok; });
     return cargando;
   }
-  function bajar(progreso) { var a = ajuste(); a.activo = true; guardar(a); return cargar(progreso); }
-  function quitar() {
-    var a = ajuste(); a.activo = false; a.instalado = false; guardar(a); listo = false;
-    return (W && W.cacheManager && W.cacheManager.clear ? W.cacheManager.clear() : Promise.resolve()).catch(function () {});
+  // a mano (botón de Ajustes o «sí» en la tarjeta). op.sinCargar: solo lo deja bajado (Ajustes abierto en otra pestaña: lo cargará la app al abrirse)
+  function bajar(progreso, op) {
+    var a = ajuste(); a.activo = true; a.fallos = 0; delete a.quitado; guardar(a);
+    if (op && op.sinCargar) {
+      return soloBajar(MODELO.url, progreso).then(function () { var b = ajuste(); b.instalado = true; b.url = MODELO.url; b.version = MODELO.version; guardar(b); emitir('bajado'); return true; })
+        .catch(function (e) { error = String((e && e.message) || e).slice(0, 160); emitir('error'); return false; });
+    }
+    return cargarDe(MODELO.url, progreso);
   }
-  // al arrancar: si la persona ya lo instaló, se carga en segundo plano (sale de la caché del aparato, sin red)
-  setTimeout(function () { var a = ajuste(); if (a.activo && a.instalado) cargar(null, true); }, 4000);
+  function quitar() {
+    var a = ajuste(); a.activo = false; a.instalado = false; a.quitado = true; delete a.url; delete a.version; delete a.nueva; delete a.intento; guardar(a);
+    listo = false; ancla = ''; sisCaliente = ''; clearInterval(reloj); reloj = 0;
+    var w = W; W = null;
+    return (w ? Promise.resolve().then(function () { return w.exit(); }).catch(function () {}).then(function () { return w.cacheManager.clear(); }) : motor().then(function (m) { return m.cacheManager.clear(); }))
+      .catch(function () {}).then(function () { emitir('quitado'); });
+  }
+  // Al abrir la app (lo llama mia_web.js; Ajustes no, para no cargarlo dos veces). Devuelve qué ha decidido:
+  // 'cargar' (ya estaba), 'bajar' (lo baja sola), 'preguntar' (móvil sin saber si hay wifi: que decida la persona), 'no'.
+  function arrancar() {
+    var a = ajuste();
+    if (a.intento) { a.fallos = (a.fallos || 0) + 1; delete a.intento; guardar(a); }
+    if (a.quitado || (a.fallos || 0) >= 2 || !estado().soporta || listo || cargando) return Promise.resolve('no');
+    if (a.instalado && a.activo === false) return Promise.resolve('no');
+    var viejo = a.instalado && a.url && a.url !== MODELO.url && a.nueva !== MODELO.version ? a.url : '';
+    return enCache(viejo || MODELO.url).then(function (esta) {
+      if (esta && !viejo) { cargarDe(MODELO.url); return 'cargar'; }
+      if (esta && viejo) {   // hay modelo nuevo: se usa el que hay y el nuevo baja por detrás; se estrena al abrir la app la próxima vez
+        cargarDe(viejo).then(function () {
+          if (!redBuena()) return;
+          haySitio().then(function (si) { if (si) soloBajar(MODELO.url).then(function () { var b = ajuste(); b.nueva = MODELO.version; guardar(b); emitir('nueva'); }).catch(function () {}); });
+        });
+        return 'cargar';
+      }
+      if (a.instalado) { a.instalado = false; delete a.url; delete a.nueva; guardar(a); }   // el aparato borró lo guardado: como si no estuviera
+      return haySitio().then(function (si) {
+        if (!si) return 'no';
+        if (!redBuena()) { emitir('preguntar'); return 'preguntar'; }
+        var b = ajuste(); b.activo = true; guardar(b);
+        emitir('bajando', { empieza: 1 }); cargarDe(MODELO.url); return 'bajar';
+      });
+    }).catch(function () { return 'no'; });
+  }
 
   // ---------- contestar ----------
-  var EMOS = ['contenta', 'pensando', 'hablando'];
-  function filtrar(r, texto) {
-    r = String(r || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
-    if (r.length < 2 || r.length > 600) return null;
-    if (/^\s*lo busco\b/i.test(r)) return null;                     // «lo busco»: lo hace el camino de siempre (cerebro grande + búsqueda)
-    if (/(.{12,})\1{2,}/.test(r)) return null;                        // se repite en bucle
-    if (/\b(?:ya (?:lo )?he (?:abierto|llamado|mandado|enviado)|hecho[.!])/i.test(r)) return null;   // no dice «hecho»: la app pregunta antes
-    if (/\b(?:me dijiste|me contaste|recuerdo que)\b/i.test(r)) return null;   // no inventa recuerdos
+  function sinPensar(r) { return String(r || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<think>[\s\S]*$/, ''); }
+  function mala(r) {   // lo que nunca se da por bueno, ni en la primera frase ni en la respuesta entera
+    if (/^\s*lo busco\b/i.test(r)) return true;                     // «lo busco»: lo hace el camino de siempre (cerebro grande + búsqueda)
+    if (/(.{12,})\1{2,}/.test(r)) return true;                        // se repite en bucle
+    if (/\b(?:ya (?:lo )?he (?:abierto|llamado|mandado|enviado)|hecho[.!])/i.test(r)) return true;   // no dice «hecho»: la app pregunta antes
+    if (/\b(?:me dijiste|me contaste|recuerdo que)\b/i.test(r)) return true;   // no inventa recuerdos
+    return false;
+  }
+  function filtrar(r) {
+    r = sinPensar(r).trim();
+    if (r.length < 2 || r.length > 600 || mala(r)) return null;
     return r;
   }
-  function contestar(texto, turnos, capas) {
+  // si se quedó a medias (tope de trozos o de tiempo), se corta en la última frase entera
+  function enteras(r) {
+    r = sinPensar(r).trim();
+    if (/(?:[.!?…»"”)]|\]\])$/.test(r)) return r;
+    var m = r.match(/^[\s\S]*[.!?…](?=\s)/);
+    return m && m[0].trim().length >= 12 ? m[0].trim() : r;
+  }
+  // primera frase entera (para decirla ya): al menos 18 letras, acabada en punto y con algo detrás, y sin marcas a medias
+  function primeraFrase(acum) {
+    var r = sinPensar(acum).replace(/^\s+/, '');
+    if (r.length < 3 || /^lo\s*(?:b(?:u(?:s(?:c(?:o)?)?)?)?)?$/i.test(r)) return '';
+    var m = r.match(/^[\s\S]{18,}?[.!?…](?=\s)/); if (!m) return '';
+    var f = m[0].trim();
+    return /\[\[|\]\]/.test(f) || mala(f) ? '' : f;
+  }
+  // op.alPrimera(frase): se llama una vez, en cuanto hay una primera frase buena; desde ahí la respuesta ya no se retira.
+  // op.respaldo: no hay nube; le toca todo lo que no sea grave.
+  function contestar(texto, turnos, capas, op) {
+    op = op || {};
     var a = ajuste();
-    if (!a.activo || !listo || !W || lentos >= 2 || !vale(texto)) return Promise.resolve(null);
-    var ctl = typeof AbortController === 'function' ? new AbortController() : null, fin = false;
-    var tope = new Promise(function (res) { setTimeout(function () { if (!fin) { lentos++; if (ctl) ctl.abort(); } res(null); }, LIMITE_MS); });
-    var gen = W.createChatCompletion({
-      messages: mensajes((turnos || []).concat([texto]), capas), max_tokens: 80, temperature: 0.6, top_p: 0.9, stream: false,
-      chat_template_kwargs: { enable_thinking: false }, abortSignal: ctl ? ctl.signal : undefined
-    }).then(function (x) {
-      var r = filtrar(x && x.choices && x.choices[0] && x.choices[0].message && x.choices[0].message.content, texto);
-      if (r || !fin) lentos = 0;
+    if (!a.activo || !listo || !W || ocupado || lentos >= 2 || !(op.respaldo ? valeRespaldo(texto) : vale(texto))) return Promise.resolve(null);
+    ocupado = true;
+    var sis = sistema(capas), frio = sis !== sisCaliente;   // frío: le toca releer las instrucciones; si no llega a tiempo no cuenta como aparato lento
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null, fin = false, acum = '', dicha = '', t1, t2;
+    function resultado(cortada) {
+      var r = filtrar(cortada ? enteras(acum) : acum);
+      if (r) r = enteras(r);
+      if (!r && dicha) r = dicha;                                    // lo ya dicho no se retira
+      if (r && dicha && r.indexOf(dicha) !== 0) r = dicha;
       return r ? { reply: r, emotion: 'hablando' } : null;
-    }).catch(function () { return null; });
-    return Promise.race([gen, tope]).then(function (r) { fin = true; return r; });
+    }
+    return new Promise(function (res) {
+      function acabar(x) { if (fin) return; fin = true; clearTimeout(t1); clearTimeout(t2); res(x); }
+      t1 = setTimeout(function () { if (fin || dicha) return; if (!frio) lentos++; if (ctl) ctl.abort(); acabar(null); }, LIMITE_MS);
+      t2 = setTimeout(function () { if (fin) return; if (ctl) ctl.abort(); acabar(resultado(true)); }, TOTAL_MS);
+      W.createChatCompletion({
+        messages: mensajes((turnos || []).concat([texto]), capas), max_tokens: 80, temperature: 0.6, top_p: 0.9, stream: true,
+        chat_template_kwargs: { enable_thinking: false }, abortSignal: ctl ? ctl.signal : undefined,
+        onData: function (ch) {
+          var c = ch && ch.choices && ch.choices[0], d = c && (c.delta || c.message), t = d && d.content;
+          if (!t || fin) return;
+          acum += t;
+          if (!dicha && op.alPrimera) { var p = primeraFrase(acum); if (p) { dicha = p; try { op.alPrimera(p); } catch (e) {} } }
+        }
+      }).then(function () { ocupado = false; sisCaliente = sis; if (!fin) { lentos = 0; acabar(resultado(false)); } },
+              function () { ocupado = false; sisCaliente = ''; acabar(dicha ? resultado(true) : null); });
+    });
   }
 
-  // medida de velocidad (diagnóstico para probar en un móvil): una respuesta sin tope de tiempo; devuelve ms, caracteres y la respuesta cruda
+  // medida de velocidad (diagnóstico para probar en un móvil): una respuesta sin tope de tiempo; devuelve ms, ms hasta el primer trozo, caracteres y la respuesta cruda
   function medir(texto, tokens) {
     if (!listo || !W) return Promise.resolve({ error: 'no está cargado' });
-    var t0 = Date.now();
-    return W.createChatCompletion({ messages: mensajes([texto || 'hola mía, qué tal estás'], { estado: 'grande' }), max_tokens: tokens || 40, temperature: 0.6, stream: false, chat_template_kwargs: { enable_thinking: false } })
-      .then(function (x) { var r = String((x && x.choices && x.choices[0] && x.choices[0].message && x.choices[0].message.content) || ''); var u = x && x.usage || {};
-        return { ms: Date.now() - t0, chars: r.length, usage: u, respuesta: r, hilos: navigator.hardwareConcurrency }; })
+    var t0 = Date.now(), t1 = 0, r = '';
+    return W.createChatCompletion({ messages: mensajes([texto || 'hola mía, qué tal estás'], capasAhora()), max_tokens: tokens || 40, temperature: 0.6, stream: true, chat_template_kwargs: { enable_thinking: false },
+      onData: function (ch) { var c = ch && ch.choices && ch.choices[0], d = c && (c.delta || c.message); if (d && d.content) { if (!t1) t1 = Date.now() - t0; r += d.content; } } })
+      .then(function () { return { ms: Date.now() - t0, primer_ms: t1, chars: r.length, respuesta: r, hilos: W.getNumThreads ? W.getNumThreads() : 1, aislado: !!self.crossOriginIsolated, nucleos: navigator.hardwareConcurrency }; })
       .catch(function (e) { return { ms: Date.now() - t0, error: String((e && e.message) || e) }; });
   }
 
-  window.CEREBRO_LOCAL = { estado: estado, bajar: bajar, quitar: quitar, vale: vale, contestar: contestar, medir: medir, sistema: sistema, mensajes: mensajes, modelo: MODELO };
+  window.CEREBRO_LOCAL = { estado: estado, arrancar: arrancar, bajar: bajar, quitar: quitar, vale: vale, valeRespaldo: valeRespaldo, contestar: contestar, medir: medir, sistema: sistema, mensajes: mensajes, modelo: MODELO,
+    _t: { primeraFrase: primeraFrase, enteras: enteras, filtrar: filtrar, ventana: ventana, redBuena: redBuena, ajuste: ajuste } };
 })();

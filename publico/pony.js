@@ -437,19 +437,33 @@ var PONY = (function () {
       if (fija) { guardarCharla(conv, 'user', texto); guardarCharla(conv, 'assistant', fija); return { reply: fija, emotion: 'contenta', modelo: 'minipony', recuerdos: 0, energia: energia() }; }
       var ot = otraPersona(texto), esOtra = ot[0], quien = ot[1];
       // v181: cerebro pequeño del aparato (opcional). Va después de lo fijo, lo de salud y las órdenes de memoria; solo encargos, búsquedas, acciones y charla ligera
-      var loc = (!solo && !esOtra && window.CEREBRO_LOCAL && CEREBRO_LOCAL.estado().listo && !esSalud(texto) && !tapado.tipos.length && !ordenColada(texto) && !vetado(texto))
-        ? CEREBRO_LOCAL.contestar(texto, turnosAlternos(prev), capasLocal(pv)) : Promise.resolve(null);
+      // v198: es parte de Pony (la app lo baja sola). Contesta primero lo ligero y, si no hay nube (modo privado, sin permiso, sin claves o sin cupo), hace de respaldo
+      // para todo lo que no sea grave. Habla según escribe: su primera frase suena en cuanto está (MIA_PRIMERA), igual que con los cerebros de la nube.
+      var puedeLocal = !solo && !esOtra && window.CEREBRO_LOCAL && CEREBRO_LOCAL.estado().listo && !esSalud(texto) && !tapado.tipos.length && !ordenColada(texto) && !vetado(texto);
+      var ligero = puedeLocal && CEREBRO_LOCAL.vale(texto);
+      function alPrimeraLocal(f) { if (typeof window.MIA_PRIMERA === 'function') window.MIA_PRIMERA({ texto: f, emo: 'hablando' }); }
+      function deLocal(x, extra) {
+        guardarCharla(conv, 'user', texto); guardarCharla(conv, 'assistant', x.reply);
+        var o = { reply: x.reply, emotion: x.emotion, modelo: 'local', recuerdos: 0, energia: energia() }; for (var k in (extra || {})) o[k] = extra[k]; return o;
+      }
+      // «salida» es lo que se iba a devolver sin nube (charla libre de Pony o el aviso de que no hay cerebro): antes se prueba el cerebro del aparato
+      function respaldo(salida) {
+        if (!puedeLocal || ligero || !CEREBRO_LOCAL.valeRespaldo(texto)) return salida;   // lo ligero ya lo intentó arriba: no se le hace esperar dos veces
+        return CEREBRO_LOCAL.contestar(texto, turnosAlternos(prev), capasLocal(pv), { respaldo: 1, alPrimera: alPrimeraLocal })
+          .then(function (x) { return x ? deLocal(x, { respaldo: 1, sin_nube: salida.error ? { vuelve: salida.vuelve, motivo: salida.motivo } : null }) : salida; });
+      }
+      var loc = ligero ? CEREBRO_LOCAL.contestar(texto, turnosAlternos(prev), capasLocal(pv), { alPrimera: alPrimeraLocal }) : Promise.resolve(null);
       return loc.then(function (x) {
-        if (x) { guardarCharla(conv, 'user', texto); guardarCharla(conv, 'assistant', x.reply); return { reply: x.reply, emotion: x.emotion, modelo: 'local', recuerdos: 0, energia: energia() }; }
+        if (x) return deLocal(x);
         return resto();
       });
       function resto() {
-      if (pv.local && !solo) return { local: 1, privado: pv, energia: energia() };
-      // v150: sin permiso para la nube (o aún sin contestar) contesta Pony; lo de salud sin permiso, también
-      if (!solo && permisoNube() !== true) return { local: 1, privado: pv, permiso: permisoNube() === null ? 'pedir' : 'no', energia: energia() };
+      if (pv.local && !solo) return respaldo({ local: 1, privado: pv, energia: energia() });
+      // v150: sin permiso para la nube (o aún sin contestar) contesta Pony; lo de salud sin permiso, también. Si aún no ha contestado al permiso, se le pregunta (sin respaldo)
+      if (!solo && permisoNube() !== true) { var sp = { local: 1, privado: pv, permiso: permisoNube() === null ? 'pedir' : 'no', energia: energia() }; return sp.permiso === 'no' ? respaldo(sp) : sp; }
       if (!solo && saludSinPermiso(texto)) return { local: 1, privado: pv, salud: 1, energia: energia() };
       var ords = orden(solo, texto, WEB.test(texto));
-      if (!ords.length) return { error: 'sin_claves', energia: energia() };
+      if (!ords.length) return respaldo({ error: 'sin_claves', energia: energia() });
       var N = nombre(), NN = N || 'la persona con la que hablas', d = new Date();
       var sistema = PERSONA.replace(/\{N\}/g, NN).replace('Hola, la persona con la que hablas.', 'Hola.') + '\n\nFecha y hora ahora: ' + d.toLocaleString('es-ES', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
       if (!N) sistema += '\n\nTodavía no sabes cómo se llama. No le pongas ningún nombre. Si viene a cuento, pregúntale con naturalidad cómo quiere que le llames (su nombre o un mote), solo una vez.';
@@ -504,7 +518,7 @@ var PONY = (function () {
           primera = true; window.MIA_PRIMERA({ texto: m[0].trim(), emo: c.emo });
         } : null;
         function siguiente() {
-          if (i >= ords.length || fin - Date.now() < 3000) return fallo();
+          if (i >= ords.length || fin - Date.now() < 3000) return primera ? fallo() : respaldo(fallo());   // sin nube: el cerebro del aparato, si puede con ello
           var p = ords[i++];
           if (!solo && bloqueado(p)) return siguiente();
           if (solo) delete EST().cool[p];
@@ -625,7 +639,7 @@ var PONY = (function () {
 
   function olvidarEsperas() { var e = EST(); e.cool = {}; e.motivo = {}; e.sondeo = {}; guardarEst(); }
 
-  return { permisoNube: permisoNube, permisoSalud: permisoSalud, esSalud: esSalud, saludSinPermiso: saludSinPermiso, preguntar: preguntar, energia: energia, estado: estado, olvidarEsperas: olvidarEsperas, reflexionar: reflexionar,
+  return { capasLocal: function () { return capasLocal(PRIV()); }, permisoNube: permisoNube, permisoSalud: permisoSalud, esSalud: esSalud, saludSinPermiso: saludSinPermiso, preguntar: preguntar, energia: energia, estado: estado, olvidarEsperas: olvidarEsperas, reflexionar: reflexionar,
     nombre: nombre, ponerNombre: ponerNombre, contradice: contradice, memoriaMedida: memoriaMedida, _vigila: vigilaRecuerdos, ponerPreferencia: ponerPreferencia, hechos: hechos, _ordenColada: ordenColada, _dichoPorElla: dichoPorElla, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, hoyConv: hoyConv, mejoraTurno: mejoraTurno,
     _t: { persona: persona, hechoMalo: hechoMalo, P2: P2, P3: P3, esPreferencia: esPreferencia, esCorreccion: esCorreccion, analizar429: analizar429, apuntarCorrigiendo: apuntarCorrigiendo, otraPersona: otraPersona, confirmarNombre: confirmarNombre, ordenesMemoria: ordenesMemoria } };
 })();

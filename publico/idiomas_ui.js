@@ -1022,6 +1022,58 @@ window.IDIOMAS_PANTALLAS = {
 "Modo privado, salud, copia y borrar": [
 "Mode privat, salut, còpia i esborrar",
 "Private mode, health, backup and delete"
+],
+"🐴 Su cerebro propio": [
+"🐴 El seu cervell propi",
+"🐴 Its own brain"
+],
+"· también dentro de tu aparato y sin gastar nada: con él Pony charla y te ayuda aunque no haya internet. Se baja una sola vez (535 MB).": [
+"· també dins del teu aparell i sense gastar res: amb ell Pony xerra i t'ajuda encara que no hi hagi internet. Es baixa una sola vegada (535 MB).",
+"· also inside your device and at no cost: with it Pony chats and helps you even offline. It downloads only once (535 MB)."
+],
+"Quitar (libera 535 MB)": [
+"Treure (allibera 535 MB)",
+"Remove (frees 535 MB)"
+],
+"Bajar ahora (535 MB)": [
+"Baixar ara (535 MB)",
+"Download now (535 MB)"
+],
+"Bajando…": [
+"Baixant…",
+"Downloading…"
+],
+"Preparándolo…": [
+"Preparant-lo…",
+"Getting it ready…"
+],
+"✓ Puesto y listo.": [
+"✓ Posat i a punt.",
+"✓ Installed and ready."
+],
+"✓ Bajado: se carga al abrir la app.": [
+"✓ Baixat: es carrega en obrir l'app.",
+"✓ Downloaded: it loads when you open the app."
+],
+"Quitado. Puedes volver a ponerlo cuando quieras.": [
+"Tret. El pots tornar a posar quan vulguis.",
+"Removed. You can put it back whenever you like."
+],
+"Aún no está en este aparato.": [
+"Encara no és en aquest aparell.",
+"Not on this device yet."
+],
+"Aún no está en este aparato. Ahora estás con datos móviles: mejor con wifi.": [
+"Encara no és en aquest aparell. Ara vas amb dades mòbils: millor amb wifi.",
+"Not on this device yet. You're on mobile data now: better on wifi."
+],
+"Este aparato se quedó sin memoria al cargarlo. Puedes volver a probar.": [
+"Aquest aparell es va quedar sense memòria en carregar-lo. Pots tornar-ho a provar.",
+"This device ran out of memory loading it. You can try again."
+],
+"Tu aparato no tiene memoria suficiente para él: Pony sigue con sus reglas y los cerebros de la nube.": [
+"El teu aparell no té prou memòria per a ell: Pony continua amb les seves regles i els cervells del núvol.",
+"Your device doesn't have enough memory for it: Pony carries on with its rules and the cloud brains."
 ]
 };
 (function () {

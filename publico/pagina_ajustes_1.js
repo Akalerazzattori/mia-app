@@ -417,20 +417,30 @@ MEM.listo.then(CUENTA.exigir).then(function () {
   pinta();
 })();
 
-/* v181: cerebro pequeño en el aparato (opcional) */
+/* v198: el cerebro propio de Pony (en el aparato). Viene puesto: aquí se ve cómo va, se quita para liberar sitio y se vuelve a poner.
+   Dentro de la app (marco) se usa el de la app, para no cargarlo dos veces; en una pestaña suelta solo se deja bajado. */
 (function () {
   var bt = document.getElementById('cerLocalBt'), es = document.getElementById('cerLocalEst'); if (!bt || !window.CEREBRO_LOCAL) return;
+  var CL = window.CEREBRO_LOCAL, suyo = true;
+  try { if (window.parent !== window && window.parent.CEREBRO_LOCAL) { CL = window.parent.CEREBRO_LOCAL; suyo = false; } } catch (e) {}
   function pintar() {
-    var e = CEREBRO_LOCAL.estado();
-    if (!e.soporta) { bt.hidden = true; es.textContent = 'Tu aparato no tiene memoria suficiente para él.'; return; }
-    bt.textContent = e.listo || e.instalado ? 'Quitar cerebro pequeño' : 'Bajar cerebro pequeño';
-    es.textContent = e.cargando ? ' Bajando…' : e.listo ? ' ✓ Listo.' : e.instalado ? ' Instalado (se carga al abrir la app).' : e.error ? ' ✗ ' + e.error : (e.wifi ? '' : ' Ahora estás con datos móviles: mejor con wifi.');
+    var e = CL.estado(), puesto = e.listo || e.instalado, pc = Math.round((e.avance || 0) * 100);
+    if (!e.soporta) { bt.hidden = true; es.textContent = 'Tu aparato no tiene memoria suficiente para él: Pony sigue con sus reglas y los cerebros de la nube.'; return; }
+    bt.hidden = false; bt.disabled = !!e.cargando;
+    bt.textContent = e.cargando ? 'Bajando…' : puesto ? 'Quitar (libera 535 MB)' : 'Bajar ahora (535 MB)';
+    es.textContent = e.cargando ? (e.fase === 'bajando' ? 'Bajando… ' + pc + ' %' : 'Preparándolo…')
+      : e.listo ? '✓ Puesto y listo' + (e.lento ? ' (en este aparato va lento: hoy contestan los demás).' : '.')
+      : e.instalado ? '✓ Bajado: se carga al abrir la app.'
+      : e.error ? '✗ No se ha podido: ' + e.error
+      : e.apartado ? 'Este aparato se quedó sin memoria al cargarlo. Puedes volver a probar.'
+      : e.quitado ? 'Quitado. Puedes volver a ponerlo cuando quieras.'
+      : (e.wifi ? 'Aún no está en este aparato.' : 'Aún no está en este aparato. Ahora estás con datos móviles: mejor con wifi.');
   }
   bt.addEventListener('click', function () {
-    var e = CEREBRO_LOCAL.estado();
-    if (e.listo || e.instalado) { CEREBRO_LOCAL.quitar().then(pintar); return; }
-    bt.disabled = true;
-    CEREBRO_LOCAL.bajar(function (f) { es.textContent = ' Bajando… ' + Math.round(f * 100) + ' %'; }).then(function () { bt.disabled = false; pintar(); });
+    var e = CL.estado();
+    if (e.listo || e.instalado) { bt.disabled = true; CL.quitar().then(pintar); return; }
+    CL.bajar(function () { pintar(); }, suyo ? { sinCargar: 1 } : null).then(pintar); pintar();
   });
+  try { (suyo ? window : window.parent).addEventListener('mia-cerebro', pintar); } catch (e) {}
   pintar();
 })();
