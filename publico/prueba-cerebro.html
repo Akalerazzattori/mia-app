@@ -11,13 +11,23 @@ button.sec{background:transparent;border:1px solid #283044;color:#eef1f7;font-we
 button:disabled{opacity:.5}
 #log{white-space:pre-wrap;background:#151924;border:1px solid #283044;border-radius:11px;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace;min-height:120px;word-break:break-word}
 #aviso{color:#ffd27d}
+.oculto{display:none}
+#resumen{white-space:pre-wrap;background:#151924;border:1px solid #6c8cff;border-radius:11px;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace;word-break:break-word;margin-top:10px}
+details{margin-top:22px;color:#c9cfdc}summary{padding:8px 0}#todo{padding:20px;font-size:19px}
 </style></head><body>
 <h1>Prueba del cerebro propio</h1>
-<p>Esta página prueba el cerebro de Mía <b>a solas</b> (sin cara, música ni voz) para saber si este aparato puede con él. Baja 535 MB: mejor con wifi. Va apuntando cada paso; si la página se reinicia, al volver se ve dónde se quedó.</p>
+<p>Prueba el cerebro de Mía <b>a solas</b> en este aparato. Usa wifi. Solo hay que pulsar un botón y esperar unos minutos sin tocar nada.</p>
 <p id="aviso"></p>
+<button id="todo">Probar todo</button>
+<div id="caja" class="oculto"><div id="resumen"></div><button id="copiar2">Copiar el resultado</button></div>
+<details><summary>Otras pruebas y registro completo (no hace falta tocar nada aquí)</summary>
 <button id="ir" class="sec">Prueba normal (con tarjeta gráfica)</button>
-<button id="ir4">1 · Prueba con el modelo PEQUEÑO (181 MB)</button>
-<button id="ir5">2 · Prueba con el modelo RECORTADO (440 MB)</button>
+<button id="e1">1 · Escalera · modelo pequeño · de 2 en 2</button>
+<button id="e2">2 · Escalera · modelo pequeño · de 8 en 8</button>
+<button id="e3">3 · Escalera · modelo pequeño · de 32 en 32</button>
+<button id="e4">4 · Escalera · modelo recortado · de 2 en 2</button>
+<button id="ir4" class="sec">Prueba con el modelo pequeño (181 MB)</button>
+<button id="ir5" class="sec">Prueba con el modelo recortado (440 MB)</button>
 <button id="ir3" class="sec">Prueba mínima (modelo entero)</button>
 <button id="mem2" class="sec">Memoria libre con el modelo cargado</button>
 <button id="ir2" class="sec">Prueba solo procesador (sin tarjeta gráfica)</button>
@@ -25,6 +35,7 @@ button:disabled{opacity:.5}
 <button id="copiar" class="sec">Copiar el resultado</button>
 <button id="borrar" class="sec">Borrar el modelo de este aparato</button>
 <div id="log"></div>
+</details>
 <script src="cerebro_local.js"></script>
 <script src="pagina_prueba-cerebro_1.js"></script>
 </body></html>

@@ -7,7 +7,7 @@
   function lee() { try { return JSON.parse(localStorage.getItem(CL) || '{}') || {}; } catch (e) { return {}; } }
   function pon(o) { try { localStorage.setItem(CL, JSON.stringify(o)); } catch (e) {} }
   function hora() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2); }
-  function apunta(t) { var o = lee(); o.log = (o.log || []).concat([hora() + ' ' + t]).slice(-80); pon(o); pinta(); }
+  function apunta(t) { var o = lee(); o.log = (o.log || []).concat([hora() + ' ' + t]).slice(-160); pon(o); pinta(); }
   function paso(n) { var o = lee(); o.paso = n; pon(o); }
   function pinta() { $('log').textContent = (lee().log || []).join('\n'); }
   function mb(n) { return Math.round(n / 1048576) + ' MB'; }
@@ -71,7 +71,70 @@
     }).then(function () { paso('fin'); apunta(CUAL === 'mini' ? '✓✓ PRUEBA SUPERADA con el modelo pequeño: el motor SÍ calcula en este aparato cuando sobra memoria.' : '✓✓ PRUEBA SUPERADA: este aparato puede con el cerebro a solas.'); botones(false); })
     .catch(function (e) { apunta('✗ FALLO en el paso «' + (lee().paso || '?') + '»: ' + String((e && e.message) || e).slice(0, 300)); var m = lee().motor || []; if (m.length) apunta('Lo último del motor:\n   ' + m.slice(-8).join('\n   ')); paso('error'); botones(false); });
   }
-  function botones(q) { ['ir', 'ir2', 'ir3', 'mem2', 'medir', 'ir4', 'ir5'].forEach(function (i) { $(i).disabled = q; }); }
+  // v208: «escalera». En el iPhone el modelo pequeño calculó una palabra y murió al leer las instrucciones (276 trozos). Aquí se sube poco a
+  // poco y se apunta cada escalón ANTES de darlo y con su tiempo: escribir 40 trozos de uno en uno, y leer textos de 8, 30, 100 y 276 trozos.
+  // El lote (cuántos trozos calcula de golpe) se elige con el botón: 2, 8 o 32 (con 1 el motor se niega a cargar).
+  function escalera(cual, lote) {
+    CUAL = cual; botones(true); var t0 = 0, ult = -1;
+    function esc(n, t) { paso('esc:' + n); apunta(t); t0 = Date.now(); }
+    function seg() { return Math.round((Date.now() - t0) / 100) / 10 + ' s'; }
+    function hecho(corto, mas) { var x = seg(); apunta('      ✓ ' + (mas || '') + x); var o = lee(); if (o.plan) { o.plan.t = (o.plan.t || []).concat([corto + ' ' + x]); pon(o); } }
+    function leer(pal) {
+      return function () {
+        esc('leer ' + pal + ' palabras', '   Leo un texto de ' + pal + ' palabras…'); var tx = []; for (var i = 0; i < pal; i++) tx.push(['casa', 'mesa', 'gato', 'sol', 'pan'][i % 5]);
+        return W.createChatCompletion({ messages: [{ role: 'user', content: tx.join(' ') }], max_tokens: 1, temperature: 0, stream: false, chat_template_kwargs: { enable_thinking: false } }).then(function () { hecho('leer ' + pal); });
+      };
+    }
+    apunta('— Escalera · ' + OTROS[cual].n + ' · lote ' + lote + ' —');
+    return aparato().then(function () { paso('esc:arrancar el motor'); return motor(); })
+    .then(function (w) { paso('esc:bajar el modelo'); apunta('   Bajando (' + OTROS[cual].mb + ' MB)…'); return w.modelManager.downloadModel(urlM(), { progressCallback: function (p) { if (!p || !p.total) return; var d = Math.floor(p.loaded / p.total * 4); if (d !== ult) { ult = d; apunta('   bajado ' + d * 25 + ' %'); } } }); })
+    .then(function () { esc('cargar el modelo', '   Cargando…'); var o = lee(); o.motor = []; pon(o); return W.loadModelFromUrl(urlM(), { n_ctx: 512, n_batch: lote, n_parallel: 1, flash_attn: false, n_gpu_layers: 0, useCache: true }); })
+    .then(function () { hecho('cargar'); esc('calcular una palabra', '   Una palabra…');
+      return W.createChatCompletion({ messages: [{ role: 'user', content: 'hola' }], max_tokens: 1, temperature: 0, stream: false, chat_template_kwargs: { enable_thinking: false } }); })
+    .then(function () { hecho('1 palabra'); esc('escribir 40 trozos', '   Escribo 40 trozos de uno en uno…'); var n = 0;
+      return W.createChatCompletion({ messages: [{ role: 'user', content: 'cuenta del uno al cien' }], max_tokens: 40, temperature: 0.8, stream: true, chat_template_kwargs: { enable_thinking: false },
+        onData: function () { n++; if (n % 5 === 0) { apunta('      ' + n + ' trozos · ' + seg()); paso('esc:escribir (iba por el trozo ' + n + ', ' + seg() + ')'); } } }).then(function () { hecho('escribir ' + n, n + ' trozos en '); }); })
+    .then(leer(8)).then(leer(30)).then(leer(100))
+    .then(function () { esc('leer sus instrucciones', '   Leo sus instrucciones (276 trozos)…');
+      return W.createChatCompletion({ messages: CEREBRO_LOCAL.mensajes(['hola'], { estado: 'sin_grande' }), max_tokens: 1, temperature: 0, stream: false, chat_template_kwargs: { enable_thinking: false } }); })
+    .then(function () { hecho('instrucciones'); paso('fin'); apunta('✓✓ ESCALERA SUPERADA (' + cual + ', lote ' + lote + ').'); botones(false); return ''; })
+    .catch(function (e) { var er = String((e && e.message) || e).slice(0, 120); apunta('✗ FALLO en «' + String(lee().paso || '?').replace('esc:', '') + '»: ' + er); var m = lee().motor || []; if (m.length) apunta('Lo último del motor:\n   ' + m.slice(-8).join('\n   ')); var d = String(lee().paso || '?').replace('esc:', ''); paso('error'); botones(false); return 'error en «' + d + '»: ' + er; });
+  }
+  [['e1', 'mini', 2], ['e2', 'mini', 8], ['e3', 'mini', 32], ['e4', 'poda', 2]].forEach(function (x) { $(x[0]).addEventListener('click', function () { var o = lee(); delete o.plan; pon(o); escalera(x[1], x[2]); }); });
+  // v208: UN solo botón. Hace las cuatro escaleras seguidas y, si la página se reinicia a media prueba, al volver a cargarse lo apunta y sigue
+  // sola con la siguiente. Si la primera (modelo pequeño, de 2 en 2) no pasa, las demás no aportan nada y se acaba ahí (menos reinicios).
+  var PLAN = [['mini', 2, 'Pequeño de 2 en 2'], ['mini', 8, 'Pequeño de 8 en 8'], ['mini', 32, 'Pequeño de 32 en 32'], ['poda', 2, 'Recortado de 2 en 2']];
+  function resumen() { var r = (lee().plan || {}).res || []; $('resumen').textContent = r.join('\n'); $('caja').className = r.length ? '' : 'oculto'; }
+  function liberar() { var w = W; W = null; try { return w && w.exit ? Promise.resolve(w.exit()).catch(function () {}) : Promise.resolve(); } catch (e) { return Promise.resolve(); } }
+  function sigue() {
+    var o = lee(), pl = o.plan; if (!pl) return;
+    if (pl.i >= PLAN.length || (pl.i > 0 && !pl.ok0)) {
+      if (pl.i < PLAN.length) pl.res.push('(Las demás no se prueban: sin la primera no aportan.)');
+      pl.i = PLAN.length; pl.fin = 1; delete pl.curso; pon(o); resumen(); botones(false);
+      $('aviso').textContent = 'Prueba terminada. Pulsa «Copiar el resultado» y pégaselo a Claude.'; return;
+    }
+    pl.curso = 1; pl.t = []; pon(o); botones(true);
+    $('aviso').textContent = 'Probando ' + (pl.i + 1) + ' de ' + PLAN.length + '… No toques nada. Si la página se reinicia o sale un aviso de error, vuelve a abrir este enlace: sigue sola.';
+    escalera(PLAN[pl.i][0], PLAN[pl.i][1]).then(function (mal) { cierra(mal ? '✗ ' + mal : '✓ superada', 800); });
+  }
+  function cierra(txt, espera) {
+    var o = lee(), pl = o.plan; if (!pl || pl.i >= PLAN.length) return;
+    pl.res.push(PLAN[pl.i][2] + ': ' + (pl.t || []).join(' · ') + ' → ' + txt);
+    if (pl.i === 0) pl.ok0 = txt.indexOf('✓') === 0 ? 1 : 0;
+    pl.i++; delete pl.curso; pl.t = []; pon(o); resumen();
+    liberar().then(function () { setTimeout(sigue, espera); });
+  }
+  $('todo').addEventListener('click', function () {
+    var o = lee(); o.log = []; o.motor = []; delete o.mem; o.paso = '';
+    o.plan = { i: 0, res: [((navigator.userAgent.match(/(iPhone|iPad|Android|Macintosh|Windows|Linux)[^;)]*/) || ['?'])[0] + ' · ' + ((navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/) || [''])[0]))], t: [] };
+    pon(o); pinta(); resumen(); sigue();
+  });
+  $('copiar2').addEventListener('click', function () {
+    var t = ((lee().plan || {}).res || []).join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { $('copiar2').textContent = 'Copiado ✓'; }, function () { $('copiar2').textContent = 'No he podido copiar: haz una captura'; });
+    else $('copiar2').textContent = 'No he podido copiar: haz una captura';
+  });
+  function botones(q) { ['todo', 'ir', 'ir2', 'ir3', 'mem2', 'medir', 'ir4', 'ir5', 'e1', 'e2', 'e3', 'e4'].forEach(function (i) { $(i).disabled = q; }); }
   $('ir4').addEventListener('click', function () { CUAL = 'mini'; CTX = 64; SOLO_MEM = 0; prueba(); });
   $('ir5').addEventListener('click', function () { CUAL = 'poda'; CTX = 64; SOLO_MEM = 0; prueba(); });
   $('ir').addEventListener('click', function () { CUAL = ''; CTX = 1024; SOLO_MEM = 0; prueba(); });
@@ -116,8 +179,12 @@
   });
   // si la vez anterior se quedó a medias (la página se reinició), se dice dónde
   var o = lee(), N = { motor: 'al cargar el motor', bajar: 'mientras bajaba el modelo', cargar: 'al cargar el modelo en la memoria', leer: 'al leer sus instrucciones', uno: 'en el primer cálculo, el más pequeño', memcar: 'al medir la memoria con el modelo cargado', hablar: 'al contestar' };
+  var PASO0 = String(o.paso || ''), ENPLAN = !!(o.plan && o.plan.curso);
   if (o.mem) { apunta('⚠ Memoria: la página se reinició al pasar de ' + (o.mem - 50) + ' MB (iba a por ' + o.mem + ' MB).'); $('aviso').textContent = 'La página se reinició midiendo la memoria: aguantó ' + (o.mem - 50) + ' MB. Ya está apuntado abajo: copia el resultado.'; delete o.mem; pon(o); }
-  if (o.paso && N[o.paso] && o.motor && o.motor.length) apunta('Lo último que hizo el motor antes de reiniciarse:\n   ' + o.motor.slice(-12).join('\n   '));
+  if (o.paso && String(o.paso).indexOf('esc:') === 0) N[o.paso] = 'en el escalón «' + o.paso.slice(4) + '»';
+  if (o.paso && N[o.paso] && o.motor && o.motor.length) apunta('Lo último que hizo el motor antes de reiniciarse:\n   ' + o.motor.slice(String(o.paso).indexOf('esc:') === 0 ? -3 : -12).join('\n   '));
   if (o.paso && N[o.paso]) { apunta('⚠ La página se reinició ' + N[o.paso] + '.'); $('aviso').textContent = 'La vez anterior la página se reinició ' + N[o.paso] + '. Puedes volver a probar: la descarga sigue donde iba.'; paso('reinicio'); }
-  pinta();
+  pinta(); resumen();
+  if (ENPLAN) { $('aviso').textContent = 'La página se reinició. Sigo sola con la prueba en un momento…'; cierra('✗ LA PÁGINA SE REINICIÓ en «' + PASO0.replace('esc:', '') + '»', 2500); }
+  else if ((o.plan || {}).fin) $('aviso').textContent = 'Prueba terminada. Pulsa «Copiar el resultado» y pégaselo a Claude.';
 })();
