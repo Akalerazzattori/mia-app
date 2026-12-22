@@ -14,7 +14,9 @@
   function motor() {
     if (W) return Promise.resolve(W);
     return import('./motores/wllama/wllama.min.js').then(function (m) {
-      W = new m.Wllama({ default: 'motores/wllama/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
+      // v204: lo que va diciendo el motor por dentro se apunta en el aparato línea a línea: si la página muere, al volver se ve lo último que hizo
+      var reg = function () { var t = Array.prototype.slice.call(arguments).join(' ').replace(/\s+/g, ' ').slice(0, 170); if (!t) return; var o = lee(); o.motor = (o.motor || []).concat([t]).slice(-30); pon(o); };
+      W = new m.Wllama({ default: 'motores/wllama/wllama.wasm' }, { suppressNativeLog: false, allowOffline: true, logger: { debug: reg, log: reg, warn: reg, error: reg } });
       W.setCompat({ wasm: 'motores/wllama/wllama-compat.wasm' });
       return W;
     });
@@ -26,9 +28,10 @@
     if (n.storage && n.storage.estimate) return n.storage.estimate().then(function (e) { apunta('Sitio: usado ' + mb(e.usage || 0) + ' de ' + mb(e.quota || 0)); }).catch(function () {});
     return Promise.resolve();
   }
+  var CTX = 1024;
   function prueba() {
-    $('ir').disabled = true; var t0 = Date.now(), ult = -1;
-    apunta('— Empieza la prueba —');
+    $('ir').disabled = true; $('ir2').disabled = true; var t0 = Date.now(), ult = -1;
+    apunta('— Empieza la prueba' + (CTX === 256 ? ' (variante ligera: contexto 512 y lotes pequeños)' : '') + ' —');
     aparato().then(function () { paso('motor'); apunta('1/5 Cargando el motor…'); return motor(); })
     .then(function (w) {
       paso('bajar'); apunta('2/5 Bajando el modelo (535 MB)…'); t0 = Date.now();
@@ -39,7 +42,8 @@
     }).then(function () {
       apunta('   ✓ bajado en ' + Math.round((Date.now() - t0) / 1000) + ' s');
       paso('cargar'); apunta('3/5 Cargándolo en la memoria (aquí es donde puede faltar memoria)…'); t0 = Date.now();
-      return W.loadModelFromUrl(M.url, { n_ctx: 1024, useCache: true });
+      var o = lee(); o.motor = []; pon(o);
+      return W.loadModelFromUrl(M.url, CTX === 256 ? { n_ctx: 512, n_batch: 64, useCache: true } : { n_ctx: 1024, useCache: true });
     }).then(function () {
       apunta('   ✓ cargado en ' + Math.round((Date.now() - t0) / 1000) + ' s · hilos: ' + (W.getNumThreads ? W.getNumThreads() : 1));
       paso('leer'); apunta('4/5 Leyendo sus instrucciones…'); t0 = Date.now();
@@ -50,29 +54,35 @@
       return W.createChatCompletion({ messages: CEREBRO_LOCAL.mensajes(['hola mía, qué tal estás'], { estado: 'sin_grande' }), max_tokens: 40, temperature: 0.6, stream: true, chat_template_kwargs: { enable_thinking: false },
         onData: function (ch) { var c = ch && ch.choices && ch.choices[0], d = c && (c.delta || c.message); if (d && d.content) { if (!t1) t1 = Date.now() - t0; r += d.content; } } })
         .then(function () { apunta('   ✓ contesta: «' + r.trim() + '»'); apunta('   primera palabra a los ' + t1 + ' ms · respuesta entera a los ' + (Date.now() - t0) + ' ms'); });
-    }).then(function () { paso('fin'); apunta('✓✓ PRUEBA SUPERADA: este aparato puede con el cerebro a solas.'); $('ir').disabled = false; })
-    .catch(function (e) { apunta('✗ FALLO en el paso «' + (lee().paso || '?') + '»: ' + String((e && e.message) || e).slice(0, 300)); paso('error'); $('ir').disabled = false; });
+    }).then(function () { paso('fin'); apunta('✓✓ PRUEBA SUPERADA: este aparato puede con el cerebro a solas.'); $('ir').disabled = false; $('ir2').disabled = false; })
+    .catch(function (e) { apunta('✗ FALLO en el paso «' + (lee().paso || '?') + '»: ' + String((e && e.message) || e).slice(0, 300)); var m = lee().motor || []; if (m.length) apunta('Lo último del motor:\n   ' + m.slice(-8).join('\n   ')); paso('error'); $('ir').disabled = false; $('ir2').disabled = false; });
   }
-  $('ir').addEventListener('click', prueba);
-  // v202: cuánta memoria deja el navegador a una página antes de matarla o negarse. Va pidiendo de 50 en 50 MB (y usándola de verdad),
-  // apuntando cada escalón ANTES de pedir el siguiente. Así se sabe qué tamaño de modelo cabría en este aparato, sin bajar nada.
+  $('ir').addEventListener('click', function () { CTX = 1024; prueba(); });
+  $('ir2').addEventListener('click', function () { CTX = 256; prueba(); });
+  // v204: cuánta memoria deja el navegador de verdad. Se mide dentro de un «trabajador» (como el motor) y con datos al azar: en la v203 se
+  // rellenaba con un dato repetido y el iPhone lo comprime sin gastar memoria, así que salían 3000 MB falsos. Va de 50 en 50 MB y se apunta
+  // cada escalón ANTES de pedir el siguiente; si la página muere, al volver se sabe hasta dónde llegó.
   function medir() {
-    $('medir').disabled = true; $('ir').disabled = true;
-    apunta('— Mido la memoria que deja este aparato —');
-    var PAG = 65536, ESC = 50 * 1048576 / PAG, mem, mbs = 0;
-    try { mem = new WebAssembly.Memory({ initial: 1, maximum: 65536 }); } catch (e) { try { mem = new WebAssembly.Memory({ initial: 1, maximum: 32768 }); } catch (e2) { apunta('✗ No deja ni empezar: ' + e2.message); $('medir').disabled = false; $('ir').disabled = false; return; } }
-    function fin(t) { mem = null; var o = lee(); delete o.mem; pon(o); apunta(t); $('medir').disabled = false; $('ir').disabled = false; }
-    function escalon() {
+    $('medir').disabled = true; $('ir').disabled = true; $('ir2').disabled = true;
+    apunta('— Mido la memoria de verdad (datos que no se comprimen, dentro de un trabajador) —');
+    var cod = 'var mem=null,P=65536,E=800,x=88172645;onmessage=function(){try{if(!mem)mem=new WebAssembly.Memory({initial:1,maximum:65536});var a=mem.grow(E)*P,u=new Uint32Array(mem.buffer,a,E*P/4);' +
+      'for(var i=0;i<u.length;i++){x^=x<<13;x^=x>>>17;x^=x<<5;u[i]=x}postMessage({ok:1})}catch(e){postMessage({ok:0,m:String(e&&e.message||e)})}}';
+    var w, mbs = 0, reloj = 0;
+    try { w = new Worker(URL.createObjectURL(new Blob([cod], { type: 'text/javascript' }))); } catch (e) { apunta('✗ No puedo crear el trabajador: ' + e.message); $('medir').disabled = false; $('ir').disabled = false; $('ir2').disabled = false; return; }
+    function fin(t) { clearTimeout(reloj); try { w.terminate(); } catch (e) {} var o = lee(); delete o.mem; pon(o); apunta(t); $('medir').disabled = false; $('ir').disabled = false; $('ir2').disabled = false; }
+    function pide() {
       if (mbs >= 3000) return fin('✓ Memoria: llega a ' + mbs + ' MB sin problema (no sigo midiendo).');
-      var o = lee(); o.mem = mbs + 50; pon(o);   // «voy a por estos MB»: si la página muere aquí, al volver se sabe
-      try {
-        var antes = mem.grow(ESC) * PAG;
-        new Uint8Array(mem.buffer, antes, ESC * PAG).fill(1);   // usarla de verdad (si no, el sistema no la cuenta)
-      } catch (e) { return fin('✓ Memoria: el navegador se niega a dar más de ' + mbs + ' MB (sin reiniciarse): ' + String(e.message || e).slice(0, 80)); }
-      mbs += 50; if (mbs % 100 === 0) apunta('   ' + mbs + ' MB ✓');
-      setTimeout(escalon, 120);
+      var o = lee(); o.mem = mbs + 50; pon(o);
+      clearTimeout(reloj); reloj = setTimeout(function () { fin('✓ Memoria: el trabajador dejó de contestar al pasar de ' + mbs + ' MB (la página sigue viva).'); }, 15000);
+      w.postMessage(1);
     }
-    escalon();
+    w.onmessage = function (ev) {
+      if (!ev.data || !ev.data.ok) return fin('✓ Memoria: el navegador se niega a dar más de ' + mbs + ' MB (sin reiniciarse): ' + String((ev.data && ev.data.m) || '').slice(0, 80));
+      mbs += 50; if (mbs % 100 === 0) apunta('   ' + mbs + ' MB ✓');
+      setTimeout(pide, 60);
+    };
+    w.onerror = function (e) { fin('✓ Memoria: el trabajador falló al pasar de ' + mbs + ' MB: ' + String((e && e.message) || '').slice(0, 80)); };
+    pide();
   }
   $('medir').addEventListener('click', medir);
   $('copiar').addEventListener('click', function () {
@@ -87,6 +97,7 @@
   // si la vez anterior se quedó a medias (la página se reinició), se dice dónde
   var o = lee(), N = { motor: 'al cargar el motor', bajar: 'mientras bajaba el modelo', cargar: 'al cargar el modelo en la memoria', leer: 'al leer sus instrucciones', hablar: 'al contestar' };
   if (o.mem) { apunta('⚠ Memoria: la página se reinició al pasar de ' + (o.mem - 50) + ' MB (iba a por ' + o.mem + ' MB).'); $('aviso').textContent = 'La página se reinició midiendo la memoria: aguantó ' + (o.mem - 50) + ' MB. Ya está apuntado abajo: copia el resultado.'; delete o.mem; pon(o); }
+  if (o.paso && N[o.paso] && o.motor && o.motor.length) apunta('Lo último que hizo el motor antes de reiniciarse:\n   ' + o.motor.slice(-12).join('\n   '));
   if (o.paso && N[o.paso]) { apunta('⚠ La página se reinició ' + N[o.paso] + '.'); $('aviso').textContent = 'La vez anterior la página se reinició ' + N[o.paso] + '. Puedes volver a probar: la descarga sigue donde iba.'; paso('reinicio'); }
   pinta();
 })();
