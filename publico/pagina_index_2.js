@@ -258,7 +258,11 @@ function fichaEstado(){var ua=navigator.userAgent,v=null;try{v=mejorVoz($('lang'
   cerebro:quienContesta()||'aún no ha contestado ninguno en esta sesión',
   quien_contesta_ahora:quienContesta()||'aún no ha contestado ninguno en esta sesión',
   capas:capasTxt(),
+  musica:musicaTxt(),
   conexion:navigator.onLine?'con internet':'sin internet',modo_privado:!!PRIV.local}}
+// v224: lo que de verdad hace la música de Mía (para que ningún cerebro diga que «no lleva reproductor» y luego ofrezca botones)
+function musicaTxt(){var n=0;try{n=window.MUSICA?MUSICA.marcadas().length:0}catch(e){}
+ return 'Música de Mía: tengo música propia sin derechos (la intro y '+n+' canciones marcadas en este aparato) que suena dentro de la app, con «ponme música» y «una de las tuyas», y órdenes «otra», «para», «sube/baja». Si prefiere una canción o un artista concreto, le dejo un botón para abrirla en YouTube o Spotify (suena allí, no en la app). Nunca digas que no llevas reproductor ni que dependa de un conector.'}
 // Las capas de Mía: lo que sabe decir de sí misma, con datos reales de esta cuenta
 function capasTxt(){var c=null,pro=[],en=null;try{c=window.CUENTA&&CUENTA.cerebro()}catch(e){}try{pro=(window.CONEX&&CONEX.activos()||[]).filter(function(p){return p!=='mia'})}catch(e){}try{en=window.PONY&&PONY.energia&&PONY.energia()}catch(e){}
  return 'Mi cerebro es el conjunto de TRES NIVELES (no digas «tengo tres capas» ni mezcles el cerebro de M.I.A. con el conjunto): '+
@@ -1313,6 +1317,7 @@ function charla(t,raw,sinNube){var N=NOMBRE?', '+NOMBRE:'',pk=pendDe(),m,w=t.spl
  // 9. Música: botón para YouTube o Spotify (nada sale hasta que lo tocas)
  var mus=/\b(pon(er|me|erme)?|podrias poner|puedes poner|reproduce|reproducir|quiero (oir|escuchar)|ponme)\b.*\b(cancion|canciones|musica|tema|disco)\b|\bpon(me)? (algo de )?musica\b|^(pon|ponme|reproduce) (?!(?:a ver|que|eso|esto|aqui|el volumen|la voz)\b)(.+)$|^(?:quiero|me apetece|me gustaria) (?:oir|escuchar) (?:a |algo de |un poco de )?(?!(?:que|lo que|como|tu|te|eso|esto)\b)(.+)$/;
  if(/\b(youtube|spotify)\b/.test(t)&&/\b(conector|hay|tienes|puedes|podrias|acceder|usar)\b/.test(t))return {r:elige(['¡Sí! 🎵 Dime «pon …» con la canción o el artista y te dejo un botón para abrirla en YouTube o Spotify. Y si te sale un anuncio, yo no he sido 😅','Claro: «pon Despacito» y te dejo el botón 🎵. Nada sale de tu móvil hasta que lo tocas.'],'yt'),e:'contenta'};
+ if(pk==='cancion'&&/^(?:(?:pues|vale|oye|mia|bueno|pon|ponme|ponla|dame) )*(?:una |alguna |la |las |uno )?(?:de )?(?:las |la |los )?(?:tuyas?|tuyos?|mias?|que quieras|que tu quieras|que tu elijas|que tengas|que tienes|cualquiera|la que sea|lo que sea|da igual|me da igual|sorprendeme|elige tu|eliges tu)$/.test(t)&&window.MUSICA&&MUSICA.orden){pend('');var mo=null;try{mo=MUSICA.orden('ponme una de las tuyas','ponme una de las tuyas')}catch(em){mo=null}if(mo)return {r:mo.r,e:mo.e||'contenta'}}
  if(pk==='cancion'&&w<=8&&t.length<=60&&!/^(no|nada|da igual|dejalo)$/.test(t)&&!/^(?:(?:pues|vale|oye|mia|bueno) )*(estoy|estas|tienes|tengo|eres|soy|me siento|que|como|cuando|donde|quien|cual|por que|mi |tu |hoy|ayer|no )/.test(t)){pend('');return cancion(t)}
  if(mus.test(t)&&(w<=7||/cancion|musica/.test(t))&&!/\b(alarma|recordatorio|temporizador|la voz|el volumen|en modo|mas alto|mas bajo)\b/.test(t)){
   var q=t.replace(/^.*?\b(pon(?:er|me|erme)?|reproduce|reproducir|escuchar|oir)\b\s*/,'').replace(/^(a|algo de|un poco de) /,'').replace(/\b(por favor|porfa|una cancion|la cancion|una canciones|algo de musica|musica|un tema|el tema|de nuevo)\b/g,' ').replace(/\s+/g,' ').trim();
