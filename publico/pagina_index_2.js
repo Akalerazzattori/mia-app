@@ -660,7 +660,8 @@ function say(text,emotion,after,forzar,reanudar){
  // Solo habla una frase a la vez: lo que estuviera sonando se corta y sus avisos pendientes quedan anulados
  window.__auraTxt=auraConMarca(text);   // v227: el aura lee la frase para elegir el gesto del dedo fantasma (y el dibujo que pidió el cerebro, [[dibuja: gato]])
  var my=++SAYN;try{au.onended=au.onerror=null;au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
- var antes=(!reanudar&&TURNO&&TURNO.mia)?TURNO.mia.filter(function(x){return x&&x!==ver&&ver.indexOf(x)<0}):[];   // v228: lo que Mía ya dijo en este turno sigue a la vista (antes la segunda frase tapaba la primera hasta el siguiente mensaje)
+ function qe(z){return String(z||'').replace(EMOJI_RE,'').replace(/\s+/g,' ').trim()}   // v233: se compara sin iconitos (el saludo al despertar salía dos veces: con 🌙 y sin él)
+ var antes=[];if(!reanudar&&TURNO&&TURNO.mia){var qv=qe(ver),vistos={};TURNO.mia.slice(TURNO.corte||0).forEach(function(x){var qx=qe(x);if(qx&&qx!==qv&&qv.indexOf(qx)<0&&!vistos[qx]){vistos[qx]=1;antes.push(x)}})}   // v228: lo que Mía ya dijo en este turno sigue a la vista (antes la segunda frase tapaba la primera hasta el siguiente mensaje); v233: sin repetidos y no cruza un despertar
  $('mia').textContent=antes.length?antes.join(' ')+' '+ver:ver;if(BOT&&BOT.length){var bx=document.createElement('span');bx.className='accs';BOT.forEach(function(o){var a=document.createElement('a');a.href=o.u;a.target='_blank';a.rel='noopener';a.className='acc';a.textContent=o.t;bx.appendChild(a)});$('mia').appendChild(bx)}
  if(!reanudar)turnoMia(ver);graceUntil=Date.now()+25000;pub({emo:emotion||'hablando',mia:ver});
  var emo2=emotion||'hablando';
@@ -3080,7 +3081,7 @@ var REMOTO=!!window.MIA_WEB||!/^(localhost|127\.0\.0\.1)$/.test(location.hostnam
 if(REMOTO){try{$('aj').style.display='none'}catch(e){}}
 if(window.MIA_WEB&&!/[?&]emos=1/.test(location.search)){try{$('emosdet').style.display='none'}catch(e){}}   // probar emociones: solo para pruebas en casa, no para quien usa la app
 function empezarOido(){
- if(REMOTO){LOCAL=false;clearInterval(oidoT);hablarTrasActivar=false;DESPERTADAS++;diag(SORDA?L('En este aparato no puedo oírte: escríbeme con ⌨','En aquest aparell no et puc sentir: escriu-me amb ⌨','I can\'t hear you on this device: type to me'):L('Lista ✓','Llesta ✓','Ready ✓'),SORDA);despiertaLocal();
+ if(REMOTO){LOCAL=false;clearInterval(oidoT);hablarTrasActivar=false;DESPERTADAS++;if(TURNO&&TURNO.mia)TURNO.corte=TURNO.mia.length;diag(SORDA?L('En este aparato no puedo oírte: escríbeme con ⌨','En aquest aparell no et puc sentir: escriu-me amb ⌨','I can\'t hear you on this device: type to me'):L('Lista ✓','Llesta ✓','Ready ✓'),SORDA);despiertaLocal();
   var sal=saludoTxt();if(!AUDIO_OK){SALUDO_PEND=sal;$('mia').textContent=sal;status(textoEstado());probarSonidoSolo()}else{try{if(window.MUSICA&&MUSICA.espera()>0)$('mia').textContent=sal}catch(e){}despuesIntro(function(){say(sal,'contenta',followUp)})}return}
  fetch('/oido').then(function(r){return r.json()}).then(function(o){
   if(o.estado==='ok'){LOCAL=true;oidoN=o.n;status('Escuchando en local · di «Oye, Mía»');diag('Oído local ✓ (nada sale del ordenador hasta que dices «Oye, Mía»)');clearInterval(oidoT);oidoT=setInterval(mirarOido,350);if(hablarTrasActivar){hablarTrasActivar=false;despiertaLocal()}}
