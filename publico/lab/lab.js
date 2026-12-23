@@ -36,7 +36,7 @@ const espera=async()=>{while(est.p<1)await new Promise(r=>setTimeout(r,120));awa
 const recorta=(x,n)=>{const k=vivo.width/W,q=sitioMia;x.drawImage(vivo,(q.x-q.s/2)*k,(q.y-q.s/2)*k,q.s*k,q.s*k,0,0,n,n)};let sitioMia={x:0,y:0,s:500};
 const prueba=canvas(24,24),pintado=()=>{if(!vivo||!vivo.width)return false;try{const x=prueba.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,24,24);recorta(x,24);const d=x.getImageData(0,0,24,24).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>140)n++;return n>50}catch(e){return false}};
 const foto7=canvas(700,700);function copiaMia(){if(!pintado())return;const x=foto7.getContext('2d');x.clearRect(0,0,700,700);recorta(x,700);textura('mia',foto7,700,700)}
-async function robot(){if(!window.MAUI)await new Promise((r,f)=>{const s=document.createElement('script');s.src=A+'maui.js?v=40ef9d7a';s.onload=r;s.onerror=f;document.body.append(s)});
+async function robot(){if(!window.MAUI)await new Promise((r,f)=>{const s=document.createElement('script');s.src=A+'maui.js?v=ad65d81e';s.onload=r;s.onerror=f;document.body.append(s)});
  vivo=canvas(10,10);const zona=document.createElement('div');zona.id='zona';$('#ov').append(vivo,zona);CARA=MAUI.monta(vivo,A+'maui/',{toca:zona,sitio:()=>sitioMia,toque:q=>{if(q==='despierta'){CARA.emo('contenta');return}sfx(SFX[q]?q:'suelta')},espiritu:on=>sfx(on?'espiritu':'espirituSe')});try{CARA.emo('contenta')}catch(e){}
  await new Promise(r=>{const t=setInterval(()=>{const d=CARA._dbg();if(d.v>.99&&!d.I){clearInterval(t);r()}},120)});CARA.pausa(true);listaMia=true;console.info('MiaLab: robot listo, pintado',pintado(),vivo.width)}
 
@@ -178,7 +178,7 @@ function paso(dt,t){
  if(p<.5)lam(ka,sa,0);else if(!viva||!paso.pv)lam(kb,sB,1);
 }
 /* ===== Páginas: #proyectos y una ficha por proyecto (en el dominio serán /projects y /projects/nombre) ===== */
-let volver=0;function motoCarga(){const s=document.createElement('script');s.src=A+'moto.js?v=40ef9d7a';document.body.append(s)}
+let volver=0;function motoCarga(){const s=document.createElement('script');s.src=A+'moto.js?v=ad65d81e';document.body.append(s)}
 /* En el dominio las direcciones son de verdad (/home, /projects, /projects/nombre); en la vista previa van con # */
 const donde=()=>{const m=RUT&&location.pathname.match(/^\/projects(?:\/([a-z0-9-]+))?\/?$/);return m?(m[1]?'p-'+m[1]:'proyectos'):location.hash.slice(1)};
 function ruta(){const h=donde(),p=h==='proyectos'?{k:'onda'}:h.startsWith('p-')&&P.find(q=>q.id===h.slice(2));
