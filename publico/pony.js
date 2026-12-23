@@ -393,7 +393,7 @@ var PONY = (function () {
   function recuerdosNube() { return MEM.get('recuerdos_nube', true) !== false; }   // por defecto sí: la memoria es parte de M.I.A. (se puede apagar en Ajustes)
   function orden(solo, texto, web) {
     if (solo) return CONEX.activo(solo) ? [solo] : [];
-    var act = CONEX.activos(), en = energia().det, pref = dificil(texto || '', web) ? BASE : LIGERO;
+    var act = CONEX.activos(), en = energia().det, pref = BASE;   // v228: Gemini (el mejor y con más cupo) primero siempre; antes lo corto iba a Groq/OpenRouter y Gemini quedaba el tercero
     return pref.filter(function (p) { return act.indexOf(p) >= 0; }).sort(function (a, b) {   // primero el que toca por la pregunta; los casi agotados, al final
       if (a === 'pollinations' || b === 'pollinations') return a === 'pollinations' ? 1 : -1;
       var ba = en[a] && en[a].cap && en[a].hoy >= en[a].cap * 0.9 ? 1 : 0, bb = en[b] && en[b].cap && en[b].hoy >= en[b].cap * 0.9 ? 1 : 0;

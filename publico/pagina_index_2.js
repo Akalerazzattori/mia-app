@@ -1083,10 +1083,11 @@ function gustoResp(t){var D=CTX.dice=CTX.dice||{};if(!window.GUSTOS||LG()!=='es'
  if(gu){D.gusto={id:gu.id,ts:Date.now()};ctxGuarda();return gu.r}return null}
 function miniApp(t,raw){var m;t=t.replace(new RegExp(MB_PRE),'');
  var pcp=principioResp(t);if(pcp)return pcp;   // v165
- var gz=gustoResp(t);if(gz){traza(raw,'gusto');return gz}
+ var CER=!nucSin();   // v228: con cerebro grande disponible, gustos, dudas y fichas de lengua las contesta él (antes Pony las cogía aunque el cerebro estuviera)
+ var gz=CER?null:gustoResp(t);if(gz){traza(raw,'gusto');return gz}
  var idm=identidad(t,raw);if(idm)return idm;
- var dd=miniDudas(t);if(dd)return dd;
- var sbm=window.SABER&&SABER.buscar(t);if(sbm&&sbm.t==='lengua'&&/\b(?:es|era|fue|seria|sera|parece|eso|esto|lo que)\b/.test(t)&&!/\bque (?:es|son|significa|quiere decir)\b|\b(?:define|definicion|explica|explicame|significado)\b/.test(t))sbm=null;   // v228: «¿es una metáfora?» sobre lo que acaba de decir es una pregunta para el cerebro, no pedir la definición
+ var dd=CER?null:miniDudas(t);if(dd)return dd;
+ var sbm=window.SABER&&SABER.buscar(t);if(CER&&sbm&&sbm.t==='lengua')sbm=null;if(sbm&&sbm.t==='lengua'&&/\b(?:es|era|fue|seria|sera|parece|eso|esto|lo que)\b/.test(t)&&!/\bque (?:es|son|significa|quiere decir)\b|\b(?:define|definicion|explica|explicame|significado)\b/.test(t))sbm=null;   // v228: «¿es una metáfora?» sobre lo que acaba de decir es una pregunta para el cerebro, no pedir la definición
  if(sbm&&(sbm.u||/^(?:refran|frase hecha|lengua)$/.test(sbm.t)))return sbm.r;   // v110: lo que significa un dicho, y las urgencias de casa, siempre aquí mismo
  // El 15 % de 80 (se lee de lo dicho, para no perder los decimales)
  if((m=String(raw||'').replace(/\s+/g,' ').match(/(\d+(?:[.,]\d+)?)\s*(?:%|por ?ciento)\s+de(?:l)?\s+(\d+(?:[.,]\d+)?)/i))){var a=parseFloat(m[1].replace(',','.')),b=parseFloat(m[2].replace(',','.')),r=Math.round(a*b)/100;
