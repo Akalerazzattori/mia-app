@@ -28,7 +28,7 @@
   var MODELO_IOS = { url: 'https://mia-app.akale-razzattori.workers.dev/api/modelo/mia-v3-poda.gguf', bytes: 440396640, etag: '', version: 'v3-poda' };
   var CLAVE = 'cerebro_local', CARPETA = 'cache';   // CARPETA: donde wllama guarda los modelos dentro del almacén privado del navegador
   var LIMITE_MS = 8000, TOTAL_MS = 20000;   // 8 s para tener algo que decir; con la primera frase ya dicha, hasta 20 s para acabar
-  var W = null, cargando = null, listo = false, error = '', lentos = 0;   // lentos: veces seguidas que pasó de 8 s sin decir nada; con 2 se aparta por esta sesión
+  var W = null, cargando = null, listo = false, error = '', lentos = 0, dichas = 0;   // dichas: respuestas suyas desde que se abrió la app (v216: para poder verlo)   // lentos: veces seguidas que pasó de 8 s sin decir nada; con 2 se aparta por esta sesión
   var fase = '', avance = 0, ocupado = false, ancla = '', sisCaliente = '', reloj = 0, IOS_F = null;
 
   function M() { return ios() ? MODELO_IOS : MODELO; }
@@ -120,7 +120,7 @@
     var a = ajuste();
     return { instalado: !!a.instalado, version: a.version || '', listo: listo, cargando: !!cargando, error: error, bytes: M().bytes, fase: fase, avance: avance,
       quitado: !!a.quitado, apartado: (a.fallos || 0) >= 2 || (a.cortes || 0) >= 3, lento: lentos >= 2, movil: movil(),
-      ios: ios(), encendido_ios: !!a.ios_ok, caliente: !!sisCaliente, soporta: typeof WebAssembly === 'object' && (navigator.deviceMemory == null || navigator.deviceMemory >= 4), wifi: !(navigator.connection && navigator.connection.type === 'cellular') };
+      ios: ios(), encendido_ios: !!a.ios_ok, caliente: !!sisCaliente, contestadas: dichas, soporta: typeof WebAssembly === 'object' && (navigator.deviceMemory == null || navigator.deviceMemory >= 4), wifi: !(navigator.connection && navigator.connection.type === 'cellular') };
   }
   /* Acolchado (iPhone/iPad): las funciones del motor «compat» de más de UMB bytes se rellenan hasta DEST bytes con un bloque que salta por encima de
      «nops» (no se ejecuta nada nuevo). Así el compilador OMG de Safari se las salta y no revienta la memoria. Es la receta del propio bug 304810.
@@ -342,6 +342,7 @@
       if (r) r = enteras(r);
       if (!r && dicha) r = dicha;                                    // lo ya dicho no se retira
       if (r && dicha && r.indexOf(dicha) !== 0) r = dicha;
+      if (r) dichas++;
       return r ? { reply: r, emotion: 'hablando' } : null;
     }
     return new Promise(function (res) {
