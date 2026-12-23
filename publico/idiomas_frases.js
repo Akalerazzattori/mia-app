@@ -3342,6 +3342,14 @@ window.IDIOMAS_FRASES = {
 "encara no està disponible",
 "not available yet"
 ],
+"🔇 El navegador no me deja sonar sola: toca la pantalla y me oyes": [
+"🔇 El navegador no em deixa sonar sola: toca la pantalla i em sentiràs",
+"🔇 The browser won't let me play sound on my own: tap the screen and you'll hear me"
+],
+" · aquí el oído es el de este aparato": [
+" · aquí l'oïda és la d'aquest aparell",
+" · here the ears are this device's"
+],
 "🔇 El móvil no me deja sonar sola: toca la pantalla y me oyes": [
 "🔇 El mòbil no em deixa sonar sola: toca la pantalla i em sentiràs",
 "🔇 Your phone won't let me play sound on my own: tap the screen and you'll hear me"
