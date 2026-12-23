@@ -220,14 +220,15 @@
   // (o en iPhone no lo ha encendido), no se queda ninguno. Vale para iPhone, Android y ordenador.
   function limpiarOtros(w, url) {
     if (!w || !w.cacheManager) return Promise.resolve();
-    var a = ajuste(), nada = a.quitado || (ios() && !a.ios_ok), deja = nada ? [] : [M().url, url, a.instalado ? a.url : ''];
+    var a = ajuste(), nada = a.quitado || (ios() && (!a.ios_ok || (a.fallos || 0) >= 2)), deja   /* iPhone apartado: no se queda ocupando 440 MB; «Volver a probar» lo baja otra vez */ = nada ? [] : [M().url, url, a.instalado ? a.url : ''];
     return w.cacheManager.deleteMany(function (e) { var u = e && e.metadata && e.metadata.originalURL; return !(u && deja.indexOf(u) >= 0); }).catch(function () {});
   }
   // al abrir la app, cuando no toca cargar nada (quitado, apartado, apagado): una vez por versión del modelo, se limpia lo que sobre
   function limpiarAlAbrir() {
-    var a = ajuste(), marca = M().version + (a.quitado ? ':q' : '');
+    var a = ajuste(), fuera = ios() && (a.fallos || 0) >= 2, marca = M().version + (a.quitado ? ':q' : '') + (fuera ? ':f' : '');
+    if (fuera && a.instalado) { a.instalado = false; delete a.url; guardar(a); }
     if (a.limpio === marca) return; a.limpio = marca; guardar(a);
-    if (a.quitado || (ios() && !a.ios_ok)) borrarLeido();
+    if (a.quitado || fuera || (ios() && !a.ios_ok)) borrarLeido();
     motor().then(function (m) { return limpiarOtros(m, ''); }).catch(function () {});
   }
   function borrarViejos() {   // con el nuevo ya cargado: fuera los modelos anteriores (y sus trozos a medias)
