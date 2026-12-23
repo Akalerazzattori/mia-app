@@ -491,7 +491,7 @@ MEM.listo.then(CUENTA.exigir).then(function () {
     bt.hidden = false; bt.disabled = !!e.cargando;
     bt.textContent = e.cargando ? 'Bajando…' : puesto ? 'Quitar (libera 535 MB)' : 'Bajar ahora (535 MB)';
     es.textContent = e.cargando ? (e.fase === 'bajando' ? 'Bajando… ' + pc + ' %' : 'Preparándolo…')
-      : e.listo ? '✓ Puesto y listo' + (e.lento ? ' (en este aparato va lento: hoy contestan los demás).' : '.')
+      : e.listo ? '✓ Puesto y listo' + (e.lento ? ' (en este aparato va lento: hoy contestan los demás).' : '. ' + (e.contestadas ? 'Respuestas suyas desde que abriste la app: ' + e.contestadas + '.' : 'Desde que abriste la app aún no ha contestado ninguna.'))
       : e.instalado ? '✓ Bajado: se carga al abrir la app.'
       : e.error ? '✗ No se ha podido: ' + e.error
       : e.apartado ? 'Este aparato se quedó sin memoria al cargarlo. Puedes volver a probar.'

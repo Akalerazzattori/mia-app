@@ -397,7 +397,7 @@
       if (r) r = enteras(r);
       if (!r && dicha) r = dicha;                                    // lo ya dicho no se retira
       if (r && dicha && r.indexOf(dicha) !== 0) r = dicha;
-      if (r) dichas++;
+      if (r) { dichas++; try { window.dispatchEvent(new CustomEvent('mia-cerebro', { detail: { fase: fase, f: avance, contestadas: dichas } })); } catch (e) {} }   // v219: Ajustes refresca el contador al contestar
       return r ? { reply: r, emotion: 'hablando' } : null;
     }
     return new Promise(function (res) {
