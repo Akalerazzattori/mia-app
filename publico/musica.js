@@ -17,7 +17,22 @@
       credito: 'Orquestación propia de «Sevilla» (Suite española, Isaac Albéniz, m. 1909, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
     { id: 'albeniz_cataluna_intro', titulo: 'Albéniz · Cataluña (Suite española) · intro de Mía', url: 'musica/intro_catalunya.mp3', urlIos: 'musica/intro_catalunya_ios.mp3', incluida: true,
       claves: 'cataluna catalunya curranda albeniz suite espanola intro de albeniz',
-      credito: 'Orquestación propia de «Cataluña» (Suite española, Isaac Albéniz, m. 1909, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' }
+      credito: 'Orquestación propia de «Cataluña» (Suite española, Isaac Albéniz, m. 1909, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
+    { id: 'canon_pachelbel_intro', titulo: 'Pachelbel · Canon en re · intro de Mía', url: 'musica/intro_canon.mp3', incluida: true,
+      claves: 'canon pachelbel canon en re',
+      credito: 'Orquestación propia de «Canon en re» (Johann Pachelbel, m. 1706, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
+    { id: 'satie_gymnopedie_intro', titulo: 'Satie · Gymnopédie n.º 1 · intro de Mía', url: 'musica/intro_gymnopedie.mp3', incluida: true,
+      claves: 'gymnopedie gimnopedia satie gymnopedie 1',
+      credito: 'Orquestación propia de la «Gymnopédie n.º 1» (Erik Satie, m. 1925, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
+    { id: 'greensleeves_intro', titulo: 'Greensleeves (tradicional) · intro de Mía', url: 'musica/intro_greensleeves.mp3', incluida: true,
+      claves: 'greensleeves mangas verdes',
+      credito: 'Orquestación propia de «Greensleeves» (canción tradicional inglesa del s. XVI, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
+    { id: 'beethoven_elisa_intro', titulo: 'Beethoven · Para Elisa · intro de Mía', url: 'musica/intro_elisa.mp3', incluida: true,
+      claves: 'para elisa fur elise beethoven',
+      credito: 'Orquestación propia de «Para Elisa» (Ludwig van Beethoven, m. 1827, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
+    { id: 'beethoven_oda_intro', titulo: 'Beethoven · Oda a la alegría · intro de Mía', url: 'musica/intro_oda.mp3', incluida: true,
+      claves: 'oda a la alegria himno de la alegria beethoven novena sinfonia',
+      credito: 'Orquestación propia de la «Oda a la alegría» (Ludwig van Beethoven, m. 1827, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' }
   ];
   var NIV = [0.20, 0.40, 0.60, 0.80, 1.0];        // los 5 niveles de volumen
   var TOPE = 1.0;                                  // nunca al máximo del aparato
@@ -84,12 +99,21 @@
   M.marcada = function (id) { return M.desmarcadas().indexOf(id) < 0; };
   M.marcar = function (id, b) { var d = M.desmarcadas().filter(function (x) { return x !== id; }); if (!b) d.push(id); ls('mia_musica_off', JSON.stringify(d)); };
   M.marcadas = function () { return M.todas().filter(function (c) { return M.marcada(c.id); }); };
+  // La intro: la que Marc/la persona fijó en Ajustes, o (por defecto) una al azar entre las marcadas, sin repetir la última.
+  var ELEG = null;
+  function azar() {
+    var l = CAT.filter(function (c) { return c.incluida && M.marcada(c.id); }); if (!l.length) return null;
+    var ult = ls('mia_musica_ultima'), l2 = l.filter(function (c) { return c.id !== ult; }), p = l2.length ? l2 : l;
+    var c = p[Math.floor(Math.random() * p.length)]; ls('mia_musica_ultima', c.id); return c;
+  }
+  M.fija = function () { var f = ls('mia_musica_intro'); return f && f !== 'azar' && porId(f) ? f : 'azar'; };
   M.intro = function () {
-    var c = porId(ls('mia_musica_intro')); if (c && M.marcada(c.id)) return c;
-    for (var i = 0; i < CAT.length; i++) if (CAT[i].incluida && M.marcada(CAT[i].id)) return CAT[i];
-    return null;
+    var f = M.fija(), c = f !== 'azar' ? porId(f) : null; if (c && M.marcada(c.id)) return c;
+    if (ELEG && M.marcada(ELEG.id)) return ELEG;
+    return (ELEG = azar());
   };
-  M.elegirIntro = function (id) { if (porId(id)) { ls('mia_musica_intro', id); M.marcar(id, true); } };
+  M.otraIntro = function () { if (M.fija() === 'azar') ELEG = null; return M.intro(); };
+  M.elegirIntro = function (id) { if (id === 'azar') { ls('mia_musica_intro', 'azar'); ELEG = null; } else if (porId(id)) { ls('mia_musica_intro', id); M.marcar(id, true); } };
   M.nivel = function (n) {
     if (n === undefined) { var x = parseInt(ls('mia_musica_niv'), 10); return x >= 1 && x <= NIV.length ? x : 3; }
     n = Math.max(1, Math.min(NIV.length, n | 0)); ls('mia_musica_niv', String(n)); aplicarVol(); return n;
@@ -158,11 +182,30 @@
     f.onended = function () { if (mi === fichaN) { sonando = false; cargando = false; ultimaVez = Date.now(); } };
     fuente = f; nFade = n; f.start(0); ULT_ERR = ''; sonando = true; cargando = false; ultimaVez = Date.now(); return true;
   }
+  // iPhone: el Web Audio sale mudo; las canciones se ponen por el mismo <audio> (ya desbloqueado por la intro) con copia local.
+  function ponEL(c) {
+    fichaN++; cortaActual(); actualId = c.id; ultimaVez = Date.now(); pausada = false; cargando = true; bajaBlob(c);
+    var t0e = Date.now();
+    return new Promise(function (ok) {
+      (function esperaBlob() {
+        var u = BLOBU[c.id];
+        if (u === 'pend' && Date.now() - t0e < 8000) return setTimeout(esperaBlob, 150);
+        try {
+          usaEL = true; if (!EL) EL = new Audio(); EL.src = u && u !== 'pend' ? u : c.url; EL.volume = 1; EL.currentTime = 0;
+          EL.onended = function () { sonando = false; ultimaVez = Date.now(); };
+          var q = EL.play(); sonando = true; cargando = false;
+          if (q && q.catch) q.catch(function (e) { if (e && e.name === 'AbortError') return; ULT_ERR = 'elemento: ' + ((e && e.name) || e); sonando = false; });
+          ok(true);
+        } catch (e) { ULT_ERR = 'elemento: ' + String(e && e.message || e); cargando = false; ok(false); }
+      })();
+    });
+  }
   // Pone una canción. modo 'intro': 4,5 s fuerte y baja a fondo. modo 'tema': entra suave y sigue.
   function poner(c, modo) {
     if (!c) return Promise.resolve(false);
     actualId = c.id; ultimaVez = Date.now();
     if (!grafo()) return Promise.resolve(false);
+    if (/iP(hone|ad|od)/.test(navigator.userAgent || '') && !c.mia && modo === 'tema') return ponEL(c);
     var mi = ++fichaN; cortaActual(); cargando = true; pausada = false; try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
     actualId = c.id; ultimaVez = Date.now();
     if (PRE[c.id] && typeof PRE[c.id] === 'object') { try { return Promise.resolve(arranca(c, modo, PRE[c.id], mi)); } catch (e) { ULT_ERR = 'arranque: ' + String(e && e.message || e); cargando = false; return Promise.resolve(false); } }
@@ -384,7 +427,7 @@
   document.addEventListener('visibilitychange', function () {
     try {
       if (document.visibilityState === 'hidden') { oculta = Date.now(); clearTimeout(tOculta); tOculta = setTimeout(function () { if (document.visibilityState === 'hidden' && sonando) M.parar(); }, 3000); }   // v202: un parpadeo (el aviso del micrófono) no corta la música
-      else if (oculta) { var largo = Date.now() - oculta > 15000; oculta = 0; if (largo && M.encendida()) { window.__musica_hecha = false; M.parar(); M.iniciar(); } }
+      else if (oculta) { var largo = Date.now() - oculta > 15000; oculta = 0; if (largo && M.encendida()) { window.__musica_hecha = false; M.parar(); M.otraIntro(); M.precarga(); M.iniciar(); } }
     } catch (e) {}
   });
   setTimeout(function () { try { if (M.encendida()) M.precarga(); } catch (e) {} }, 900);
