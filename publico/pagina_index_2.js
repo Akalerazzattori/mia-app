@@ -660,7 +660,8 @@ function say(text,emotion,after,forzar,reanudar){
  // Solo habla una frase a la vez: lo que estuviera sonando se corta y sus avisos pendientes quedan anulados
  window.__auraTxt=auraConMarca(text);   // v227: el aura lee la frase para elegir el gesto del dedo fantasma (y el dibujo que pidió el cerebro, [[dibuja: gato]])
  var my=++SAYN;try{au.onended=au.onerror=null;au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
- $('mia').textContent=ver;if(BOT&&BOT.length){var bx=document.createElement('span');bx.className='accs';BOT.forEach(function(o){var a=document.createElement('a');a.href=o.u;a.target='_blank';a.rel='noopener';a.className='acc';a.textContent=o.t;bx.appendChild(a)});$('mia').appendChild(bx)}
+ var antes=(!reanudar&&TURNO&&TURNO.mia)?TURNO.mia.filter(function(x){return x&&x!==ver&&ver.indexOf(x)<0}):[];   // v228: lo que Mía ya dijo en este turno sigue a la vista (antes la segunda frase tapaba la primera hasta el siguiente mensaje)
+ $('mia').textContent=antes.length?antes.join(' ')+' '+ver:ver;if(BOT&&BOT.length){var bx=document.createElement('span');bx.className='accs';BOT.forEach(function(o){var a=document.createElement('a');a.href=o.u;a.target='_blank';a.rel='noopener';a.className='acc';a.textContent=o.t;bx.appendChild(a)});$('mia').appendChild(bx)}
  if(!reanudar)turnoMia(ver);graceUntil=Date.now()+25000;pub({emo:emotion||'hablando',mia:ver});
  var emo2=emotion||'hablando';
  CUR={text:text,emo:emo2,after:after,lang:forzar,pos:0,audio:false};pausaUI(false,true);

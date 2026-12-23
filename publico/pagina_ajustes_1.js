@@ -222,6 +222,7 @@ function pintarEstado() {
   if (e.sin) L.push('Sin cerebros conectados: contesta Pony.');
   else if (e.pct === null) L.push('⚡ Energía: aún aprendiendo. Necesito ver un día en que se acabe el cupo para saber cuánto aguanta.');
   else L.push('⚡ Energía ahora: ' + e.pct + '%' + (e.quedan ? ' (~' + e.quedan + ' respuestas)' : '') + ' · estimación ' + e.conf);
+  if (e.sinCap && e.sinCap.length && e.pct !== null) L.push('   (ese % solo cuenta los cerebros cuyo cupo ya conozco; de ' + e.sinCap.join(', ') + ' aún no sé cuánto aguantan, así que no entran)');
   PONY.estado().forEach(function (s) {
     if (!s.conectado) return;
     var t = '  ' + s.nombre + ': hoy ' + s.hoy + (s.cap.cap ? ' de ~' + s.cap.cap + ' (' + s.cap.conf + ')' : '') + (s.cap.suele ? ' · suele agotarse sobre las ' + s.cap.suele : '');

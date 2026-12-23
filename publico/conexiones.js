@@ -138,7 +138,9 @@ var CONEX = (function () {
     var a = new Uint8Array(48); crypto.getRandomValues(a); var ver = b64url(a);
     try { localStorage.setItem('mia_or_ver', ver); } catch (e) {}
     return crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)).then(function (h) {
-      location.href = 'https://openrouter.ai/auth?callback_url=' + encodeURIComponent(vuelta) + '&code_challenge=' + b64url(h) + '&code_challenge_method=S256';
+      var url = 'https://openrouter.ai/auth?callback_url=' + encodeURIComponent(vuelta) + '&code_challenge=' + b64url(h) + '&code_challenge_method=S256';
+      // v228: Ajustes vive en un marco dentro de la app y OpenRouter no se deja abrir en un marco (se quedaba en blanco): se abre en la ventana entera
+      try { window.top.location.href = url; } catch (e) { location.href = url; }
     });
   }
   function orCanjear(code) {
