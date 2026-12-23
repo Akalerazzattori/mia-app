@@ -28,7 +28,7 @@
   var MODELO_IOS = { url: 'https://mia-app.akale-razzattori.workers.dev/api/modelo/mia-v3-poda.gguf', bytes: 440396640, etag: '', version: 'v3-poda' };
   var CLAVE = 'cerebro_local', CARPETA = 'cache';   // CARPETA: donde wllama guarda los modelos dentro del almacén privado del navegador
   var LIMITE_MS = 8000, TOTAL_MS = 20000;   // 8 s para tener algo que decir; con la primera frase ya dicha, hasta 20 s para acabar
-  var W = null, cargando = null, listo = false, error = '', lentos = 0, dichas = 0;   // dichas: respuestas suyas desde que se abrió la app (v216: para poder verlo)   // lentos: veces seguidas que pasó de 8 s sin decir nada; con 2 se aparta por esta sesión
+  var W = null, cargando = null, listo = false, error = '', lentos = 0, dichas = 0, recuperado = false;   // dichas: respuestas suyas desde que se abrió la app (v216: para poder verlo)   // lentos: veces seguidas que pasó de 8 s sin decir nada; con 2 se aparta por esta sesión
   var fase = '', avance = 0, ocupado = false, ancla = '', sisCaliente = '', reloj = 0, IOS_F = null;
 
   function M() { return ios() ? MODELO_IOS : MODELO; }
@@ -120,7 +120,7 @@
     var a = ajuste();
     return { instalado: !!a.instalado, version: a.version || '', listo: listo, cargando: !!cargando, error: error, bytes: M().bytes, fase: fase, avance: avance,
       quitado: !!a.quitado, apartado: (a.fallos || 0) >= 2 || (a.cortes || 0) >= 3, lento: lentos >= 2, movil: movil(),
-      ios: ios(), encendido_ios: !!a.ios_ok, caliente: !!sisCaliente, contestadas: dichas, soporta: typeof WebAssembly === 'object' && (navigator.deviceMemory == null || navigator.deviceMemory >= 4), wifi: !(navigator.connection && navigator.connection.type === 'cellular') };
+      ios: ios(), encendido_ios: !!a.ios_ok, caliente: !!sisCaliente, contestadas: dichas, recuperado: recuperado, soporta: typeof WebAssembly === 'object' && (navigator.deviceMemory == null || navigator.deviceMemory >= 4), wifi: !(navigator.connection && navigator.connection.type === 'cellular') };
   }
   /* Acolchado (iPhone/iPad): las funciones del motor «compat» de más de UMB bytes se rellenan hasta DEST bytes con un bloque que salta por encima de
      «nops» (no se ejecuta nada nuevo). Así el compilador OMG de Safari se las salta y no revienta la memoria. Es la receta del propio bug 304810.
@@ -176,7 +176,17 @@
     });
   }
   // marca «calculando» (solo iPhone/iPad): si la página muere a media cuenta, al abrir se cuenta como fallo, igual que al cargar
-  function marcaCalc(on) { if (!ios()) return; var a = ajuste(); if (on) a.calc = Date.now(); else delete a.calc; guardar(a); }
+  function marcaCalc(on) { if (!ios()) return; calculando = !!on; if (on && typeof document !== 'undefined' && document.hidden) return; var a = ajuste(); if (on) a.calc = Date.now(); else delete a.calc; guardar(a); }
+  // v217 (iPhone/iPad): si la persona cierra la app o la deja en segundo plano mientras carga o lee (son minutos), el iPhone puede cerrarla sin que
+  // falte memoria. Eso no es un fallo del cerebro: al esconderse la página se quitan las marcas, y al volver se reponen si sigue trabajando.
+  var calculando = false;
+  try {
+    document.addEventListener('visibilitychange', function () {
+      if (!ios()) return; var a = ajuste();
+      if (document.hidden) { if (a.calc || a.intento) { if (a.intento) a.intento_pausa = 1; delete a.calc; delete a.intento; guardar(a); } }
+      else { if (calculando) a.calc = Date.now(); if (a.intento_pausa && cargando && !listo) a.intento = Date.now(); delete a.intento_pausa; guardar(a); }
+    });
+  } catch (e) {}
   function enCache(url) {   // ¿está ese modelo entero guardado en el aparato?
     return motor().then(function (w) { return w.cacheManager.list(); }).then(function (l) {
       return (l || []).some(function (e) { return e && e.metadata && e.metadata.originalURL === url && e.size === e.metadata.originalSize; });
@@ -199,9 +209,26 @@
     // «bajando» marca que hay una descarga en marcha: si la app se cierra de golpe ahí, al abrir se cuenta un corte; con 3 seguidos ya no se baja sola
     function marca(on) { var a = ajuste(); if (on) a.bajando = Date.now(); else delete a.bajando; guardar(a); }
     return comprobar(url).then(function () { return motor(); }).then(function (w) {
+      // v217: antes de bajar o cargar, fuera cualquier cerebro guardado que no sea el vigente ni el que se está usando (pruebas, versiones viejas)
+      return limpiarOtros(w, url).then(function () { return w; });
+    }).then(function (w) {
       marca(true);
       return w.modelManager.downloadModel(url, { progressCallback: function (p) { if (p && p.total) { avance = p.loaded / p.total; if (progreso) progreso(avance); emitir('bajando'); } } });
     }).then(function () { var a = ajuste(); delete a.bajando; a.cortes = 0; guardar(a); return true; }, function (e) { marca(false); throw e; });
+  }
+  // Se queda solo lo que hace falta: el modelo vigente, el que se pide ahora y el que está puesto (mientras el nuevo baja). Si la persona lo quitó
+  // (o en iPhone no lo ha encendido), no se queda ninguno. Vale para iPhone, Android y ordenador.
+  function limpiarOtros(w, url) {
+    if (!w || !w.cacheManager) return Promise.resolve();
+    var a = ajuste(), nada = a.quitado || (ios() && !a.ios_ok), deja = nada ? [] : [M().url, url, a.instalado ? a.url : ''];
+    return w.cacheManager.deleteMany(function (e) { var u = e && e.metadata && e.metadata.originalURL; return !(u && deja.indexOf(u) >= 0); }).catch(function () {});
+  }
+  // al abrir la app, cuando no toca cargar nada (quitado, apartado, apagado): una vez por versión del modelo, se limpia lo que sobre
+  function limpiarAlAbrir() {
+    var a = ajuste(), marca = M().version + (a.quitado ? ':q' : '');
+    if (a.limpio === marca) return; a.limpio = marca; guardar(a);
+    if (a.quitado || (ios() && !a.ios_ok)) borrarLeido();
+    motor().then(function (m) { return limpiarOtros(m, ''); }).catch(function () {});
   }
   function borrarViejos() {   // con el nuevo ya cargado: fuera los modelos anteriores (y sus trozos a medias)
     if (!W || !W.cacheManager) return;
@@ -211,11 +238,36 @@
   function capasAhora() { try { if (window.PONY && PONY.capasLocal) return PONY.capasLocal(); } catch (e) {} return { estado: 'sin_grande' }; }
   // Ojo: este modelo solo reaprovecha lo leído si las instrucciones son IGUALES letra a letra (medido). Si cambian (nombre, algo nuevo que sabe,
   // modo privado, internet), hay que volver a leerlas: alDia() lo hace por detrás en cuanto lo nota, para que no le toque a una respuesta.
+  /* v216 (iPhone/iPad): leer las instrucciones son unos 2 minutos. Lo ya leído se guarda en el aparato (Cache Storage, una sola copia) y al abrir
+     se recupera en vez de releerlo. Vale solo para las mismas instrucciones letra a letra y el mismo modelo; si no, se relee como antes. */
+  var LEIDO = 'mia-cerebro-leido', LEIDO_URL = '/_cerebro_leido';
+  function huella(sis) { var h = 5381, i; for (i = 0; i < sis.length; i++) h = ((h << 5) + h + sis.charCodeAt(i)) | 0; return M().version + ':' + sis.length + ':' + (h >>> 0); }
+  function guardarLeido(sis) {
+    if (!ios() || !W || !W.saveSlotState || typeof caches === 'undefined') return Promise.resolve(false);
+    return W.saveSlotState(0).then(function (d) {
+      if (!d || !d.byteLength) return false;
+      return caches.open(LEIDO).then(function (c) { return c.put(LEIDO_URL, new Response(d, { headers: { 'X-Huella': huella(sis), 'Content-Type': 'application/octet-stream' } })); }).then(function () { return true; });
+    }).catch(function () { return false; });
+  }
+  function recuperarLeido(sis) {
+    if (!ios() || !W || !W.restoreSlotState || typeof caches === 'undefined') return Promise.resolve(false);
+    return caches.open(LEIDO).then(function (c) { return c.match(LEIDO_URL); }).then(function (r) {
+      if (!r || r.headers.get('X-Huella') !== huella(sis)) return false;
+      return r.arrayBuffer().then(function (b) { return W.restoreSlotState(new Uint8Array(b), 0); }).then(function (n) { return n > 0; });
+    }).catch(function () { return false; });
+  }
+  function borrarLeido() { try { if (typeof caches !== 'undefined') caches.delete(LEIDO).catch(function () {}); } catch (e) {} }
   function calentar(capas) {
     var sis = sistema(capas || capasAhora());
     marcaCalc(true);
     return W.createChatCompletion({ messages: [{ role: 'system', content: sis }, { role: 'user', content: 'hola' }], max_tokens: 1, temperature: 0, stream: false, chat_template_kwargs: { enable_thinking: false } })
-      .then(function () { sisCaliente = sis; marcaCalc(false); }, function () { marcaCalc(false); return null; });
+      .then(function () { sisCaliente = sis; marcaCalc(false); return guardarLeido(sis); }, function () { marcaCalc(false); return null; });
+  }
+  // al cargar: si lo leído la última vez sirve para las instrucciones de ahora, se recupera; si no, se lee
+  function calentarOrecuperar() {
+    var c = capasAhora(), sis = sistema(c);
+    marcaCalc(true);
+    return recuperarLeido(sis).then(function (ok) { marcaCalc(false); if (ok) { sisCaliente = sis; recuperado = true; return; } return calentar(c); });
   }
   function alDia() {
     if (!listo || !W || ocupado || (typeof document !== 'undefined' && document.hidden)) return;
@@ -234,7 +286,7 @@
       // iPhone/iPad: motor acolchado y la configuración probada en el aparato (una conversación, lotes de 32, sin tarjeta gráfica)
       return prepararMotorIos().then(function () { return W.loadModelFromUrl(url, { n_ctx: 1024, n_batch: 32, n_parallel: 1, flash_attn: false, n_gpu_layers: 0, useCache: true }); })
         .then(function (x) { soltarMotorIos(); return x; }, function (e) { soltarMotorIos(); throw e; });
-    }).then(function () { emitir('calentando'); return calentar(); }).then(function () {
+    }).then(function () { emitir('calentando'); return calentarOrecuperar(); }).then(function () {
       listo = true; error = ''; lentos = 0;
       if (!reloj && window.PONY && PONY.capasLocal) reloj = setInterval(alDia, 12000);
       var a = ajuste(); a.instalado = true; a.activo = true; a.url = url; a.fallos = 0; delete a.intento;
@@ -261,7 +313,7 @@
   }
   function quitar() {
     var a = ajuste(); a.activo = false; a.instalado = false; a.quitado = true; delete a.url; delete a.version; delete a.nueva; delete a.intento; delete a.calc; delete a.ios_ok; guardar(a);
-    listo = false; ancla = ''; sisCaliente = ''; clearInterval(reloj); reloj = 0;
+    listo = false; ancla = ''; sisCaliente = ''; clearInterval(reloj); reloj = 0; borrarLeido();
     var w = W; W = null;
     return (w ? Promise.resolve().then(function () { return w.exit(); }).catch(function () {}).then(function () { return w.cacheManager.clear(); }) : motor().then(function (m) { return m.cacheManager.clear(); }))
       .catch(function () {}).then(function () { emitir('quitado'); });
@@ -270,12 +322,14 @@
   // 'cargar' (ya estaba), 'bajar' (lo baja sola), 'preguntar' (móvil sin saber si hay wifi: que decida la persona), 'no'.
   function arrancar() {
     var a = ajuste(), MO = M();
-    if (ios() && !a.ios_ok) return Promise.resolve('no');   // en iPhone/iPad solo si la persona lo encendió en Ajustes (en pruebas): ni se baja solo ni se pregunta
+    if (ios() && !a.ios_ok) { limpiarAlAbrir(); return Promise.resolve('no'); }   // en iPhone/iPad solo si la persona lo encendió en Ajustes (en pruebas)
+  // en iPhone/iPad solo si la persona lo encendió en Ajustes (en pruebas): ni se baja solo ni se pregunta
+    if (a.intento_pausa) { delete a.intento_pausa; guardar(a); }
     if (a.calc) { a.fallos = (a.fallos || 0) + 1; delete a.calc; guardar(a); }
     if (a.intento) { a.fallos = (a.fallos || 0) + 1; delete a.intento; guardar(a); }
     if (a.bajando) { a.cortes = (a.cortes || 0) + 1; delete a.bajando; guardar(a); }
-    if (a.quitado || (a.fallos || 0) >= 2 || (a.cortes || 0) >= 3 || !estado().soporta || listo || cargando) return Promise.resolve('no');
-    if (a.instalado && a.activo === false) return Promise.resolve('no');
+    if (a.quitado || (a.fallos || 0) >= 2 || (a.cortes || 0) >= 3 || !estado().soporta || listo || cargando) { if (!listo && !cargando) limpiarAlAbrir(); return Promise.resolve('no'); }
+    if (a.instalado && a.activo === false) { limpiarAlAbrir(); return Promise.resolve('no'); }
     var viejo = a.instalado && a.url && a.url !== MO.url && a.nueva !== MO.version ? a.url : '';
     return enCache(viejo || MO.url).then(function (esta) {
       if (esta && !viejo) { cargarDe(MO.url); return 'cargar'; }
