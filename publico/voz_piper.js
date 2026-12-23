@@ -79,7 +79,11 @@
         if (hechos !== meta.bytes) throw fallo('corrupta');
         return guardar(id, [new File(partes, id + '.onnx'), new File([meta.cfg], id + '.onnx.json')]);   // se guarda ya; el motor se prepara al hablar (o ahora, sin esperar)
       });
-    }).then(function () { progreso(100); try { preparar(id).catch(function () {}); } catch (e) {} }, function (e) { throw e && e.codigo ? e : fallo('red'); });
+    }).then(function () { progreso(100);
+      // v225: preparar el motor (onnx/wasm) bloquea la página más de un segundo. La primera vez que se abre la app coincidía con la entrada de Maui dando vueltas
+      // («se encalla un poquito»). Ahora espera a que pasen ~6 s desde que se abrió la página; si Mía habla antes, preparar() se llama igual desde hablar().
+      var espera = Math.max(0, 6000 - (window.performance && performance.now ? performance.now() : 6000));
+      setTimeout(function () { try { preparar(id).catch(function () {}); } catch (e) {} }, espera); }, function (e) { throw e && e.codigo ? e : fallo('red'); });
   }
 
   function preparar(id) {
