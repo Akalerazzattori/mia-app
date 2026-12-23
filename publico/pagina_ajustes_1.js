@@ -468,6 +468,7 @@ MEM.listo.then(CUENTA.exigir).then(function () {
   function pintar() {
     var e = CL.estado(), puesto = e.listo || e.instalado, pc = Math.round((e.avance || 0) * 100);
     if (e.ios) {   // v214: en iPhone y iPad es una opción en pruebas; no se pone sola
+      var tam = document.getElementById('cerLocalTam'); if (tam) tam.textContent = '';   // v217: en iPhone no son 535 MB; el tamaño va en el botón
       bt.hidden = false; bt.disabled = !!e.cargando;
       bt.textContent = e.cargando ? 'Bajando…' : e.apartado ? 'Volver a probar' : puesto ? 'Quitar (libera 440 MB)' : 'Probar en este iPhone (440 MB)';
       es.textContent = e.cargando ? (e.fase === 'bajando' ? 'Bajando… ' + pc + ' %' : 'Preparándolo… La primera vez tarda unos 2 minutos; mientras, Pony contesta como siempre.')
