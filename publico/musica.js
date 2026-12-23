@@ -32,7 +32,22 @@
       credito: 'Orquestación propia de «Para Elisa» (Ludwig van Beethoven, m. 1827, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
     { id: 'beethoven_oda_intro', titulo: 'Beethoven · Oda a la alegría · intro de Mía', url: 'musica/intro_oda.mp3', incluida: true,
       claves: 'oda a la alegria himno de la alegria beethoven novena sinfonia',
-      credito: 'Orquestación propia de la «Oda a la alegría» (Ludwig van Beethoven, m. 1827, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' }
+      credito: 'Orquestación propia de la «Oda a la alegría» (Ludwig van Beethoven, m. 1827, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
+    { id: 'early_morning_intro', titulo: 'Early One Morning (tradicional) · intro de Mía', url: 'musica/intro_earlymorning.mp3', incluida: true,
+      claves: 'early one morning una manana temprano',
+      credito: 'Orquestación propia de «Early One Morning» (canción tradicional, dominio público; notas de la partitura de «140 Folk-Songs», 1922, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
+    { id: 'what_child_intro', titulo: 'What Child Is This (tradicional) · intro de Mía', url: 'musica/intro_whatchild.mp3', incluida: true,
+      claves: 'what child is this que nino es este villancico ingles',
+      credito: 'Orquestación propia de «What Child Is This» (canción tradicional, dominio público; notas de la partitura de «140 Folk-Songs», 1922, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
+    { id: 'all_through_intro', titulo: 'All Through the Night (tradicional) · intro de Mía', url: 'musica/intro_allthrough.mp3', incluida: true,
+      claves: 'all through the night durante la noche nana galesa',
+      credito: 'Orquestación propia de «All Through the Night» (canción tradicional, dominio público; notas de la partitura de «140 Folk-Songs», 1922, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
+    { id: 'lorelei_intro', titulo: 'Die Lorelei (tradicional) · intro de Mía', url: 'musica/intro_lorelei.mp3', incluida: true,
+      claves: 'lorelei la loreley',
+      credito: 'Orquestación propia de «Die Lorelei» (canción tradicional, dominio público; notas de la partitura de «140 Folk-Songs», 1922, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' },
+    { id: 'auld_lang_syne_intro', titulo: 'Auld Lang Syne (tradicional) · intro de Mía', url: 'musica/intro_auldlangsyne.mp3', incluida: true,
+      claves: 'auld lang syne nochevieja',
+      credito: 'Orquestación propia de «Auld Lang Syne» (canción tradicional, dominio público; notas de la partitura de «140 Folk-Songs», 1922, dominio público), con el SoundFont FluidR3_GM (licencia MIT).' }
   ];
   var NIV = [0.20, 0.40, 0.60, 0.80, 1.0];        // los 5 niveles de volumen
   var TOPE = 1.0;                                  // nunca al máximo del aparato
@@ -427,7 +442,8 @@
   document.addEventListener('visibilitychange', function () {
     try {
       if (document.visibilityState === 'hidden') { oculta = Date.now(); clearTimeout(tOculta); tOculta = setTimeout(function () { if (document.visibilityState === 'hidden' && sonando) M.parar(); }, 3000); }   // v202: un parpadeo (el aviso del micrófono) no corta la música
-      else if (oculta) { var largo = Date.now() - oculta > 15000; oculta = 0; if (largo && M.encendida()) { window.__musica_hecha = false; M.parar(); M.otraIntro(); M.precarga(); M.iniciar(); } }
+      else if (oculta) { var movil = /iP(hone|ad|od)|Android/.test(navigator.userAgent || ''); var largo = Date.now() - oculta > (movil ? 15000 : 300000); oculta = 0; if (largo && M.encendida() && window.__musica_hecha === true) {   // solo si ya había sonado (si nunca has pulsado «Despertar», no arranca ni cambia de música)
+        window.__musica_hecha = false; M.parar(); M.otraIntro(); M.precarga(); M.iniciar(); } }
     } catch (e) {}
   });
   setTimeout(function () { try { if (M.encendida()) M.precarga(); } catch (e) {} }, 900);
