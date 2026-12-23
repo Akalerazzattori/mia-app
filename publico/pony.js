@@ -657,7 +657,7 @@ var PONY = (function () {
   function estado() {   // para Ajustes: qué le pasa a cada cerebro
     var e = EST(), t = ahora(), out = [];
     CONEX.LISTA.concat(['mia']).forEach(function (p) {
-      var c = CONEX.activo(p), x = e.stats[p] || {}, s = { p: p, nombre: CONEX.INFO[p].nombre, conectado: c, hoy: x.ok || 0, err: x.ult_err || '', espera: '' };
+      var c = CONEX.activo(p), x = e.stats[p] || {}, s = { p: p, nombre: CONEX.INFO[p].nombre, conectado: c, hoy: x.ok || 0, ok: x.ok || 0, e429: x.e429 || 0, otros: x.otros || 0, err: x.ult_err || '', errHace: x.ult_err_t ? Math.max(1, Math.round((t - x.ult_err_t) / 60)) + ' min' : '', espera: '' };
       if ((e.cool[p] || 0) > t) s.espera = 'en pausa hasta las ' + horaLocal(e.cool[p]) + ' (' + ({ dia: 'cupo del día', minuto: 'cupo por minuto', clave: 'clave', roto: 'no responde bien', lento: 'lento' }[e.motivo[p]] || 'fallo') + ')';
       s.cap = capacidad(p); out.push(s);
     });

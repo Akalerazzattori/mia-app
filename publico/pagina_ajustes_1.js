@@ -225,11 +225,13 @@ function pintarEstado() {
   PONY.estado().forEach(function (s) {
     if (!s.conectado) return;
     var t = '  ' + s.nombre + ': hoy ' + s.hoy + (s.cap.cap ? ' de ~' + s.cap.cap + ' (' + s.cap.conf + ')' : '') + (s.cap.suele ? ' · suele agotarse sobre las ' + s.cap.suele : '');
-    if (s.espera) t += ' · ⏸ ' + s.espera; if (s.err) t += '\n     último fallo: ' + s.err;
+    if (s.espera) t += ' · ⏸ ' + s.espera; else t += ' · activo';
+    t += '\n     hoy: ' + (s.ok || 0) + ' bien, ' + (s.e429 || 0) + ' avisos de límite (429), ' + (s.otros || 0) + ' otros fallos'; if (s.err) t += '\n     último fallo' + (s.errHace ? ' (hace ' + s.errHace + ')' : '') + ': ' + s.err;
     L.push(t);
   });
   $('estado').textContent = L.join('\n');
 }
+$('copiarEstado').onclick = function () { var t = $('estado').textContent; function ok() { $('copiadoEstado').textContent = 'Copiado'; } try { navigator.clipboard.writeText(t).then(ok, function () { $('copiadoEstado').textContent = 'No se pudo copiar: selecciónalo a mano'; }); } catch (e) { $('copiadoEstado').textContent = 'No se pudo copiar: selecciónalo a mano'; } };
 $('olvidar').onclick = function () { PONY.olvidarEsperas(); pintarEstado(); };
 
 /* ---------- tú ---------- */

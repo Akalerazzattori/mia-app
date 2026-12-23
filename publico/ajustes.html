@@ -117,8 +117,9 @@ details{margin:10px 0}#pie{text-align:center;margin-top:28px;line-height:2}
  <div id="cerebros"></div>
  <div class="fila"><button id="probarTodos">Probar todos</button></div>
  <div class="res" id="probarRes"></div>
- <details style="margin-top:8px"><summary>Ver detalle por cerebro</summary>
+ <details open style="margin-top:8px"><summary>Ver detalle por cerebro (estado, pausa y último fallo)</summary>
   <div id="estado" class="res"></div>
+  <div class="fila"><button id="copiarEstado" title="Copia este detalle para pegarlo en el chat y que lo revisen">Copiar detalle</button> <span id="copiadoEstado" class="peq"></span></div>
   <div class="fila"><button id="olvidar" title="Si un cerebro se quedó en pausa por un error, vuelve a probarlo ya">Volver a probar los cerebros en pausa</button></div>
  </details>
 </div>
