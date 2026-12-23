@@ -201,7 +201,7 @@ function explicaEstado(){var m=IC.mic,k=IC.tec;
  if(speaking)return L('Estoy hablando. Toca '+m+' si quieres interrumpirme.','Estic parlant. Toca '+m+' si vols interrompre\'m.','I\'m speaking. Tap '+m+' to interrupt me.');
  if(/Pensando|Pensant|Thinking/.test(ESTADO_TXT))return L('Estoy pensando la respuesta. Un momento.','Estic pensant la resposta. Un moment.','I\'m thinking. One moment.');
  if(!active)return L('Estoy dormida. Toca '+m+' para hablar conmigo o escríbeme con '+k+'.','Estic adormida. Toca '+m+' per parlar amb mi o escriu-me amb '+k+'.','I\'m asleep. Tap '+m+' to talk to me or type with '+k+'.');
- if(/pantalla|screen/.test(ESTADO_TXT))return L('Toca la pantalla y te saludo: el móvil no me deja sonar hasta que lo tocas.','Toca la pantalla i et saludo: el mòbil no em deixa sonar fins que el toques.','Tap the screen and I\'ll say hello: your phone won\'t let me make a sound until you touch it.');
+ if(/pantalla|screen/.test(ESTADO_TXT))return /iP(hone|ad|od)|Android/.test(navigator.userAgent||'')?L('Toca la pantalla y te saludo: el móvil no me deja sonar hasta que lo tocas.','Toca la pantalla i et saludo: el mòbil no em deixa sonar fins que el toques.','Tap the screen and I\'ll say hello: your phone won\'t let me make a sound until you touch it.'):L('Toca la pantalla y te saludo: el navegador no me deja sonar hasta que lo tocas.','Toca la pantalla i et saludo: el navegador no em deixa sonar fins que el toques.','Click the screen and I\'ll say hello: the browser won\'t let me make a sound until you do.');
  if(SORDA)return L('Este aparato no me deja oírte. Escríbeme con '+k+'.','Aquest aparell no em deixa sentir-te. Escriu-me amb '+k+'.','This device won\'t let me hear you. Type with '+k+'.');
  if(awake)return L('Te escucho: habla cuando quieras. Toca '+m+' para que deje de escuchar.','T\'escolto: parla quan vulguis. Toca '+m+' perquè deixi d\'escoltar.','I\'m listening. Tap '+m+' to stop.');
  return L('Estoy atenta. Toca '+m+' para hablar o escríbeme con '+k+'.','Estic atenta. Toca '+m+' per parlar o escriu-me amb '+k+'.','I\'m here. Tap '+m+' to talk or type with '+k+'.')}
@@ -643,7 +643,7 @@ function say(text,emotion,after,forzar,reanudar){
  if(VOZ_PERFIL!=='mia'&&lgP==='es'&&window.VozPiper){var vid=VOZ_PERFIL,rP=(VP[emo2]||VP.hablando)[0],fr=VozPiper.plan(text,emo2,rP),k0=0,pend=[];
   function gen(k){if(k<fr.textos.length&&!pend[k])pend[k]=VozPiper.trozo(vid,fr.textos[k],fr.rates[k]);return pend[k]}
   function falla(e){if(my!==SAYN||done)return;console.warn('Voz '+vid+':',e);
-   if(e&&e.name==='NotAllowedError'&&au.src){info('🔇 El móvil no me deja sonar sola: toca la pantalla y me oyes');var tq=function(){document.removeEventListener('pointerdown',tq,true);if(my===SAYN&&!done)au.play().then(function(){CUR_AUDIO_OK=true;talking=true;info('')}).catch(function(){viaBrowser()})};document.addEventListener('pointerdown',tq,true);return}info('La voz de Rocío no ha podido hablar aquí: uso la normal');text=fr.textos.slice(Math.max(0,k0-1)).join(' ')||text;viaBrowser()}
+   if(e&&e.name==='NotAllowedError'&&au.src){info(/iP(hone|ad|od)|Android/.test(navigator.userAgent||'')?'🔇 El móvil no me deja sonar sola: toca la pantalla y me oyes':'🔇 El navegador no me deja sonar sola: toca la pantalla y me oyes');var tq=function(){document.removeEventListener('pointerdown',tq,true);if(my===SAYN&&!done)au.play().then(function(){CUR_AUDIO_OK=true;talking=true;info('')}).catch(function(){viaBrowser()})};document.addEventListener('pointerdown',tq,true);return}info('La voz de Rocío no ha podido hablar aquí: uso la normal');text=fr.textos.slice(Math.max(0,k0-1)).join(' ')||text;viaBrowser()}
   function sig(){if(my!==SAYN||done)return;if(k0>=fr.textos.length){fin();return}var k=k0++;if(CUR){CUR.pos=fr.pos[k];CUR.audio=false}
    gen(k).then(function(b){if(my!==SAYN||done)return;gen(k+1);au.onended=fr.pausas[k]?function(){setTimeout(sig,fr.pausas[k])}:sig;au.onerror=falla;au.src=URL.createObjectURL(b);
     return au.play().then(function(){CUR_AUDIO_OK=true;setEmo(emo2);talking=true;if(!REMOTO)hookAmp();vigila(0)})}).catch(falla)}
@@ -2351,7 +2351,7 @@ function mejoraDice(t){if(!MEJ_ON())return t;try{MEJ_CAMBIOS.forEach(function(c)
 window.MIA_MEJORA_DICE=mejoraDice;   // para las pruebas
 function privAplicar(d){if(!d)return;var antes=PRIV.local;PRIV.local=!!d.local;PRIV.sin_memoria=!!d.sin_memoria;if('piper' in d)PRIV.piper=!!d.piper;
  try{$('priv').classList.toggle('on',PRIV.local);$('privb').classList.toggle('on',PRIV.local);$('smw').classList.toggle('on',PRIV.local);$('sinmem').checked=PRIV.sin_memoria;
- mejoraEtq();$('privv').textContent=(MEJ_ON()&&!PRIV.sin_memoria?L(' · Mía Lab puede revisar esta charla',' · Mía Lab pot revisar aquesta conversa',' · Mía Lab can review this chat'):'')+(PRIV.sin_memoria?' · sin memoria':'')+(PRIV.piper?'':' · sin voz local: solo texto')+(REMOTO?' · en el móvil, el oído es el del teléfono':'');
+ mejoraEtq();$('privv').textContent=(MEJ_ON()&&!PRIV.sin_memoria?L(' · Mía Lab puede revisar esta charla',' · Mía Lab pot revisar aquesta conversa',' · Mía Lab can review this chat'):'')+(PRIV.sin_memoria?' · sin memoria':'')+(PRIV.piper?'':' · sin voz local: solo texto')+(REMOTO?(/iP(hone|ad|od)|Android/.test(navigator.userAgent||'')?' · en el móvil, el oído es el del teléfono':' · aquí el oído es el de este aparato'):'');
  if(PRIV.local)$('modo').classList.remove('on');$('ene').style.opacity=PRIV.local?.35:1}catch(e){}
  if(antes&&!PRIV.local&&active&&awake&&!speaking){ESC_L=false;startSR()}
  if(!antes&&PRIV.local&&!REMOTO){try{rec&&(rec.onend=null,rec.abort())}catch(e){}}}
@@ -3142,8 +3142,8 @@ setInterval(micUI,120);
 $('masb').onclick=function(){modoTeclado(!document.body.classList.contains('kb'))};
 
 
-/* v195: pantalla de entrada «Despierta a Mía». En móvil el sistema no deja sonar nada hasta un toque real: se pide uno, delante de todo, cada vez que se abre la app (y al volver tras un rato). Ese toque despierta audio, música, micro y saludo, y no suena nada antes (ni pitidos ni música). */
-var ENTRADA=false;try{ENTRADA=REMOTO&&/iP(hone|ad|od)|Android/.test(navigator.userAgent||'')&&localStorage.getItem('mia_entrada')!=='0'&&!/[?&]entrada=0/.test(location.search)}catch(e){}
+/* v195: pantalla de entrada «Despierta a Mía» (v219: también en el navegador del ordenador, que igual exige un toque antes de sonar; en el Fujitsu, localhost, no sale). En móvil el sistema no deja sonar nada hasta un toque real: se pide uno, delante de todo, cada vez que se abre la app (y al volver tras un rato). Ese toque despierta audio, música, micro y saludo, y no suena nada antes (ni pitidos ni música). */
+var ENTRADA=false;try{ENTRADA=REMOTO&&localStorage.getItem('mia_entrada')!=='0'&&!/[?&]entrada=0/.test(location.search)}catch(e){}
 function entradaVer(b){var o=$('entra');if(o)o.style.display=b?'flex':'none';ENTRADA_VISIBLE=!!b}
 var ENTRADA_VISIBLE=false;
 if(ENTRADA){entradaVer(true);
