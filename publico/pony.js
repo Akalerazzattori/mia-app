@@ -350,7 +350,22 @@ var PONY = (function () {
     return t;
   }
   var TURNO_SALUD = false;
+  /* v222: lo que se ve en la charla tiene que quedar guardado. Las respuestas «de casa» (música, acciones, «no la he entendido»…) no pasaban por guardarCharla
+     y al recargar desaparecían del historial. guardarTurno lo apunta desde la pantalla, sin duplicar lo que ya guardó otro camino. */
+  var ULT_USER = 0, DICHOS = [];
+  function guardarTurno(tu, mia, t0, primera) {
+    t0 = t0 || (Date.now() - 5000);
+    var haceYa = ULT_USER >= t0, c = hoyConv(), ps = [];
+    mia = String(mia || '').trim(); tu = String(tu || '').trim();
+    if (!mia) return Promise.resolve(0);
+    if (primera && haceYa) return Promise.resolve(0);   // otro camino ya guardó este turno (frase y respuesta)
+    if (DICHOS.some(function (d) { return d.t === mia && d.ts >= t0; })) return Promise.resolve(0);
+    if (primera && tu) ps.push(guardarCharla(c, 'user', tu));
+    ps.push(guardarCharla(c, 'assistant', mia));
+    return Promise.all(ps);
+  }
   function guardarCharla(conv, rol, texto) {
+    if (rol === 'user') ULT_USER = Date.now(); else { DICHOS.push({ t: String(texto || '').trim(), ts: Date.now() }); if (DICHOS.length > 30) DICHOS.shift(); }
     if (window.SENS) texto = SENS.tapar(texto);   // v168: lo sensible ni se guarda
     if (rol === 'user') TURNO_SALUD = saludSinPermiso(texto);   // la respuesta de Mía va con la frase de la persona
     if (TURNO_SALUD) conv = String(conv).replace(/^mia-/, 'priv-');   // v150: lo de salud sin permiso no se sube a la cuenta
@@ -640,6 +655,6 @@ var PONY = (function () {
   function olvidarEsperas() { var e = EST(); e.cool = {}; e.motivo = {}; e.sondeo = {}; guardarEst(); }
 
   return { capasLocal: function () { return capasLocal(PRIV()); }, permisoNube: permisoNube, permisoSalud: permisoSalud, esSalud: esSalud, saludSinPermiso: saludSinPermiso, preguntar: preguntar, energia: energia, estado: estado, olvidarEsperas: olvidarEsperas, reflexionar: reflexionar,
-    nombre: nombre, ponerNombre: ponerNombre, contradice: contradice, memoriaMedida: memoriaMedida, _vigila: vigilaRecuerdos, ponerPreferencia: ponerPreferencia, hechos: hechos, _ordenColada: ordenColada, _dichoPorElla: dichoPorElla, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, hoyConv: hoyConv, mejoraTurno: mejoraTurno,
+    nombre: nombre, ponerNombre: ponerNombre, contradice: contradice, memoriaMedida: memoriaMedida, _vigila: vigilaRecuerdos, ponerPreferencia: ponerPreferencia, hechos: hechos, _ordenColada: ordenColada, _dichoPorElla: dichoPorElla, vetos: vetos, prefs: prefs, guardarCharla: guardarCharla, guardarTurno: guardarTurno, hoyConv: hoyConv, mejoraTurno: mejoraTurno,
     _t: { persona: persona, hechoMalo: hechoMalo, P2: P2, P3: P3, esPreferencia: esPreferencia, esCorreccion: esCorreccion, analizar429: analizar429, apuntarCorrigiendo: apuntarCorrigiendo, otraPersona: otraPersona, confirmarNombre: confirmarNombre, ordenesMemoria: ordenesMemoria } };
 })();
