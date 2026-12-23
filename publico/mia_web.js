@@ -244,6 +244,7 @@
   function abrirAjustes(h) {
     if (AJF) return;
     AJ_LS = fotoLS();
+    try { window.auraPausa && auraPausa(true); } catch (e) {}   // v225: con Ajustes encima, el aura (si la llevas) se para
     AJF = document.createElement('iframe'); AJF.id = 'ajustesMarco'; AJF.title = 'Ajustes';
     AJF.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#050305';
     AJF.src = 'ajustes.html' + (h || '');
