@@ -2378,13 +2378,14 @@ setInterval(function(){if(!CAIDO||!REMOTO)return;fetchT('/perfil',4000).then(fun
 if('serviceWorker' in navigator&&location.protocol==='https:'){var swHabia=!!navigator.serviceWorker.controller,swRecarga=false;
  // v187: la app instalada se actualiza sola. Busca versión nueva al abrir, al volver a ella (el móvil la deja dormida, no la cierra), al recuperar la conexión y cada 30 min.
  // Al llegar la nueva: si no estás hablando con ella se recarga al momento; si estás, sale un aviso «Hay versión nueva» y se recarga al tocarlo o en cuanto quedes libre. La sesión (cookie) y los datos (localStorage/IndexedDB) no se tocan.
- var libre=function(){return !speaking&&!active&&!(committed+interim).trim()&&!$('typed').value};   // v202: con Mía despierta no se recarga sola (en el iPhone volvía a salir «toca para despertar» justo tras el primer toque)
+ var libre=function(){return !speaking&&!active&&!MIC_PIDE&&!(committed+interim).trim()&&!$('typed').value};   // v202: con Mía despierta no se recarga sola (en el iPhone volvía a salir «toca para despertar» justo tras el primer toque)
  var avisoSW=function(){if($('swAviso'))return;var d=document.createElement('button');d.id='swAviso';d.type='button';d.textContent='✨ Hay versión nueva · toca para actualizar';
   d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:99999;padding:10px 16px;border-radius:20px;border:1px solid #c9a24a;background:#1b1419;color:#f3e9d2;font:600 14px system-ui,sans-serif;box-shadow:0 4px 18px #0008';
   d.onclick=function(){recargaSW()};document.body.appendChild(d)};
+ var T_TOQUE=0,MIC_PIDE=false;   // v230: la recarga no ocurre mientras sale el aviso del micro ni en el minuto y medio tras el primer toque (recargaba y volvía a pedir el micro)
  var recargaSW=function(){if(swRecarga)return;swRecarga=true;location.reload()};
  var swPend=false;   // v216: con la pantalla «Despierta a Mía» a la vista no se recarga (se veía la entrada, un parpadeo y la entrada otra vez): se aplica al salir de la app
- var hayNueva=function(){if(!swHabia||swRecarga)return;if(typeof ENTRADA_VISIBLE!=='undefined'&&ENTRADA_VISIBLE){swPend=true;return}if(libre())recargaSW();else avisoSW()};
+ var hayNueva=function(){if(!swHabia||swRecarga)return;if((typeof ENTRADA_VISIBLE!=='undefined'&&ENTRADA_VISIBLE)||MIC_PIDE||Date.now()-T_TOQUE<90000){swPend=true;return}if(libre())recargaSW();else avisoSW()};
  navigator.serviceWorker.register('sw.js').then(function(reg){
   var mira=function(){try{reg.update().catch(function(){})}catch(er){}};
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&swPend)recargaSW();if(document.visibilityState==='visible'){mira();if($('swAviso')&&libre())recargaSW()}});
@@ -3061,13 +3062,15 @@ var OIDO_G=((!SR||IOS)&&window.MIA_WEB&&navigator.mediaDevices&&navigator.mediaD
    if(d.error)diag(d.error==='cupo_usuario'||d.error==='cupo_global'?L('Hoy ya no puedo oírte más por aquí: escríbeme con ⌨','Avui ja no et puc sentir més: escriu-me amb ⌨','I can\'t listen any more today: type to me'):L('No te he entendido bien','No t\'he entès bé','I didn\'t catch that'),1);
    rest();status(textoEstado());O.empezar()}).catch(function(){diag(L('Sin internet: no te puedo oír','Sense internet: no et puc sentir','No internet: I can\'t hear you'),1);rest();O.empezar()})}
  var O={empezar:function(){if(vivo||!active||speaking)return;vivo=true;sesionAudio('escuchar');
-   (st?Promise.resolve(st):navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})).then(function(s){
+   (st&&st.getTracks().some(function(t){return t.readyState==='live'})?Promise.resolve(st):navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})).then(function(s){
     if(!vivo){return}st=s;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
     if(!an){an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(s).connect(an);try{meter(s)}catch(e){}}
     mr=new MediaRecorder(s);mr.ondataavailable=function(e){if(e.data&&e.data.size)trozos.push(e.data)};
     mr.onstop=function(){var b=new Blob(trozos,{type:mr.mimeType||'audio/mp4'});trozos=[];enviar(b)};
-    srOk=true;diag(L('Escuchando ✓','Escoltant ✓','Listening ✓'));bucle()}).catch(function(e){vivo=false;micError(e)})},
+    O.__r=0;srOk=true;diag(L('Escuchando ✓','Escoltant ✓','Listening ✓'));bucle()}).catch(function(e){vivo=false;st=null;var nn=e&&e.name;if(O.__r<3&&active&&(nn==='InvalidStateError'||nn==='AbortError'||nn==='NotReadableError'||nn==='OverconstrainedError')){O.__r++;setTimeout(function(){O.empezar()},700*O.__r);return}O.__r=0;micError(e)})},   // v230: el iPhone tarda en soltar el micro: se reintenta 3 veces antes de rendirse
+  __r:0,
   parar:function(){vivo=false;clearTimeout(tm);if(oye){oye=false;trozos=[];try{mr.onstop=null;mr.stop()}catch(e){}}},
+  adopta:function(s){st=s},
   apagar:function(){O.parar();try{st&&st.getTracks().forEach(function(t){t.stop()})}catch(e){}st=null;an=null}};
  return O;
 })():null;
@@ -3112,6 +3115,7 @@ function micError(err){
  else if(n==='NotAllowedError'||n==='SecurityError')msg=(location.protocol==='file:'?'Chrome bloquea el micrófono en archivos sueltos. ':'')+'Si ves el candado, elige Permitir.';
  else if(n==='NotFoundError')msg='No encuentro ningún micrófono conectado.';
  else if(n==='NotReadableError')msg='Otro programa está usando el micrófono. Ciérralo y reintenta.';
+ else if(n==='InvalidStateError'||n==='AbortError')msg='El iPhone no ha soltado el micrófono a tiempo. Toca el micro para volver a despertarme.';
  else msg='Error de micrófono: '+(n||err);
  diag(msg,1);active=false;uiOff();
 }
@@ -3178,7 +3182,7 @@ $('go').onclick=function(){
  diag('Pidiendo permiso de micrófono…');
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){diag('Este navegador no deja usar el micrófono desde aquí.',1);return}
  MIC_PIDE=true;navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){
-  MIC_PIDE=false;if(IOS){try{s.getTracks().forEach(function(t){t.stop()})}catch(e){}micStream=null}else{micStream=s;meter(s)}   // v202: en iPhone el micro abierto deja a Mía y a la música casi mudas (sonido al altavoz de llamadas): solo se pedía el permiso; oír, oye el reconocedor
+  MIC_PIDE=false;if(IOS){if(OIDO_G&&(SRBLOQ||!SR))OIDO_G.adopta(s);else{try{s.getTracks().forEach(function(t){t.stop()})}catch(e){}}micStream=null}   // v230: el micro pedido se queda para el oído de grabación (no se suelta y se vuelve a abrir)else{micStream=s;meter(s)}   // v202: en iPhone el micro abierto deja a Mía y a la música casi mudas (sonido al altavoz de llamadas): solo se pedía el permiso; oír, oye el reconocedor
   active=true;try{localStorage.setItem('mia_on','1')}catch(e){}$('go').classList.add('on');$('go').title='Dormir';
   rest();sfx('despertar');quick=0;empezarOido();pantallaEncendida(true);latido();if(aSala)pub({encender:true});
  }).catch(function(e){MIC_PIDE=false;micError(e)});
@@ -3216,7 +3220,7 @@ window.MIA_HABLA=function(){return speaking||!!(String(interim||'').trim())};   
 function gestoReal(e){if(e&&e.isTrusted===false)return;if(e&&e.target&&e.target.closest&&e.target.closest('#entra'))return;   // v195: el botón de entrada lo lleva su propio código   // un .click() de la propia app (arranque automático) no es un gesto: no gasta el desbloqueo
  if(GESTO_OK&&!(window.MUSICA&&MUSICA.dormida&&MUSICA.dormida()))return;GESTO_OK=true;try{desbloquearAudio()}catch(e){}try{if(window.MUSICA)MUSICA.iniciar()}catch(e){}try{if(SALUDO_PEND&&active)saludarYa()}catch(e){}}
 ['touchend','click','keydown'].forEach(function(ev){document.addEventListener(ev,gestoReal,true)});
-var T_OCULTA=0,MIC_PIDE=false,OCULTA_LARGA=false;   // v202: solo cuenta si la app estuvo oculta de verdad (y no mientras sale el aviso del micro)
+var T_OCULTA=0,OCULTA_LARGA=false;   // v202: solo cuenta si la app estuvo oculta de verdad (y no mientras sale el aviso del micro)
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){OCULTA_LARGA=!!(T_OCULTA&&!MIC_PIDE&&Date.now()-T_OCULTA>15000);if(OCULTA_LARGA)GESTO_OK=false;T_OCULTA=0}else if(document.visibilityState==='hidden')T_OCULTA=Date.now()});   // v191: al volver a la app, el siguiente toque vuelve a desbloquear sonido y música
 setInterval(function(){var b=$('toca');if(!b)return;var ver=!GESTO_OK&&(SALUDO_PEND||!AUDIO_OK)&&Date.now()-T_ABRIR>900;b.style.display=ver?'':'none'},300);
 var T_ABRIR=Date.now();
@@ -3231,7 +3235,7 @@ var ENTRADA=false;try{ENTRADA=REMOTO&&localStorage.getItem('mia_entrada')!=='0'&
 function entradaVer(b){var o=$('entra');if(o)o.style.display=b?'flex':'none';ENTRADA_VISIBLE=!!b}
 var ENTRADA_VISIBLE=false;
 if(ENTRADA){entradaVer(true);
- $('entra').addEventListener('click',function(e){if(e&&e.isTrusted===false)return;entradaVer(false);GESTO_OK=true;
+ $('entra').addEventListener('click',function(e){if(e&&e.isTrusted===false)return;T_TOQUE=Date.now();entradaVer(false);GESTO_OK=true;
   try{if(window.MUSICA){window.__musica_hecha=false;MUSICA.parar()}}catch(x){}
   try{desbloquearAudio()}catch(x){}   // el toque despierta audio y música
   try{sfx('despertar')}catch(x){}
