@@ -251,7 +251,7 @@
      · las órdenes cortas («otra», «sube», «para», «más bajo») solo valen si la música suena o sonó hace poco, y nunca mientras Mía está hablando
        (si la interrumpes, hablas con ella, no con la música);
      · «ponme la de X» solo si X es una canción que tengo marcada; si no, sigue su camino (YouTube/Spotify, como hasta ahora). */
-  var PREF = /^(?:(?:mia|oye|hola|vale|venga|pues|ey|anda|a ver|bueno|ya|y|entonces|por favor|porfa)\s+)+/;
+  var PREF = /^(?:(?:mia|oye|hola|vale|venga|pues|ey|anda|a ver|bueno|ya|y|pero|entonces|por favor|porfa)\s+)+/;
   var SUF = /\s+(?:por favor|porfa|mia|gracias|ahora|ya)$/;
   var APPSN = /\b(?:youtube|you tube|spotify|deezer|apple music|netflix|radio|internet|la nube|google|alexa)\b/;
   var PEND = null;   // {ts}: esperando «¿Spotify, YouTube o una mía?»
