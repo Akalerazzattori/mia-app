@@ -442,8 +442,9 @@ MEM.listo.then(CUENTA.exigir).then(function () {
   function pinta() {
     $('musSw').checked = M.encendida();
     var sel = $('musIntro'); sel.innerHTML = '';
+    var oa = document.createElement('option'); oa.value = 'azar'; oa.textContent = '🎲 Al azar: una distinta cada vez'; sel.appendChild(oa);
     M.todas().forEach(function (c) { if (!M.marcada(c.id)) return; var o = document.createElement('option'); o.value = c.id; o.textContent = c.titulo; sel.appendChild(o); });
-    var it = M.intro(); if (it) sel.value = it.id;
+    sel.value = M.fija();
     $('musNiv').value = M.nivel(); $('musNivT').textContent = M.nivel() + ' de ' + M.NIVELES;
     var L = $('musLista'); L.innerHTML = '';
     M.todas().forEach(function (c) {
