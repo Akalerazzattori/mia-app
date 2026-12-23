@@ -31,6 +31,13 @@ document.addEventListener('click', function (e) {
 });
 
 
+// v219: la «i» abre y cierra el texto largo de al lado
+document.addEventListener('click', function (e) {
+  var b = e.target && e.target.closest && e.target.closest('.inf'); if (!b) return;
+  e.preventDefault(); var m = $(b.dataset.i); if (!m) return;
+  m.hidden = !m.hidden; b.setAttribute('aria-expanded', m.hidden ? 'false' : 'true');
+});
+
 /* ---------- v95: voz e idioma (antes en la pantalla de Mía) ---------- */
 // mismos filtros que la cara (mia.html): sin voces de hombre ni de broma; la voz manda el idioma
 var VOZ_RARA = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical|grandpa|grandma|eddy|reed|rocko|fred|junior|ralph|espeak/i;
@@ -291,7 +298,8 @@ function pintarConectores() {
     var on = CONECTORES.activo(k.id), extra = '';
     if (k.google && on) { var t = ACCESO.pase(k.google); extra = t ? '<div class="peq ok">✓ Permiso de Google activo en este aparato</div>' : '<div class="fila"><button class="pri" data-pase="' + k.id + '">Dar permiso a Google</button></div>'; }
     h += '<label class="con"><span class="ic">' + k.icono + '</span><span class="tx"><b>' + esc(k.nombre) + '</b>' + (k.red ? '' : ' <span class="peq ok">sin internet</span>') +
-      '<div class="peq">' + esc(k.que) + '</div><div class="sale">Qué sale: ' + esc(k.salen) + '</div>' + extra + '<div class="res" id="cr_' + k.id + '"></div></span>' +
+      ' <button type="button" class="inf" data-i="cm_' + k.id + '" aria-expanded="false" aria-label="Más información" title="Más información">i</button>' +
+      '<div class="peq">' + esc(k.que) + '</div><div class="mas sale" id="cm_' + k.id + '" hidden>Qué sale: ' + esc(k.salen) + '</div>' + extra + '<div class="res" id="cr_' + k.id + '"></div></span>' +
       '<input type="checkbox" data-con="' + k.id + '"' + (on ? ' checked' : '') + '></label>';
   });
   $('conectores').innerHTML = h;

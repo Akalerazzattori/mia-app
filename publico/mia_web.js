@@ -255,7 +255,10 @@
         var w = AJF.contentWindow.location;
         if (/\/ajustes(\.html)?$/.test(w.pathname)) return;
         if (/\/(privacidad|terminos|cookies|creditos|cuida)(\.html)?$/.test(w.pathname)) {
-          var d = AJF.contentDocument, tx = { es: '← Volver a Ajustes', ca: '← Tornar a Ajustos', en: '← Back to Settings' }[idioma()] || '← Volver a Ajustes';
+          var d = AJF.contentDocument;
+          // Páginas legales: si en el marco ha salido la cara de Mía (o nada) en vez de la página, se reintenta una vez y, si sigue, se abre entera
+          if (!d.querySelector('a[href="./"]')) { if (!AJF.dataset.reint) { AJF.dataset.reint = '1'; AJF.src = w.pathname + '?r=' + Date.now(); } else { location.href = w.pathname; } return; }
+          var tx = { es: '← Volver a Ajustes', ca: '← Tornar a Ajustos', en: '← Back to Settings' }[idioma()] || '← Volver a Ajustes';
           Array.prototype.forEach.call(d.querySelectorAll('a[href="./"]'), function (a) {
             a.textContent = tx;
             a.addEventListener('click', function (ev) { ev.preventDefault(); if (AJF) AJF.src = 'ajustes.html'; });
