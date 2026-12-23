@@ -242,7 +242,8 @@
   // La música «está en contexto» si suena, o sonó hace menos de 5 minutos.
   M.enContexto = function () { return (sonando || pausada) || (ultimaVez && Date.now() - ultimaVez < 300000); };
 
-  setInterval(function () { if (sonando) M.hablando(habla()); }, 150);
+  var SOLTAR = 0;   // v216: tras callar Mía o Marc, la música espera 1,2 s antes de subir
+  setInterval(function () { if (!sonando) return; var h = habla(); if (h) SOLTAR = Date.now() + 1200; M.hablando(h || Date.now() < SOLTAR); }, 150);
 
   /* ---------- órdenes de voz ----------
      MUSICA.orden(raw, t) → {r, e, src} | null. Estrictas (frase entera) y con prudencia:

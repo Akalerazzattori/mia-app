@@ -262,7 +262,12 @@ function capasTxt(){var c=null,pro=[],en=null;try{c=window.CUENTA&&CUENTA.cerebr
  return '1) Pony: dentro del aparato, gratis, contesta hora, cuentas, conectores, recordatorios y la memoria, sin gastar nada de nadie. '+
   '2) Cerebro de M.I.A. (Gemma 4 en la nube de M.I.A., plan gratis de Cloudflare, no gasta dinero a la persona): '+(c&&c.tope>0?c.tope+' respuestas de regalo al día, hoy van '+c.usadas:'no está activo ahora')+'. '+
   '3) Cerebros propios de la persona: '+(pro.length?pro.join(', '):'ninguno')+'. '+
+  cerebroPropioTxt()+
   (en&&!en.sin?'Energía de hoy: '+(en.pct===null?'aún aprendiendo':en.pct+'%')+(en.todos?' (agotada: contesta Pony)':'')+'.':'');}
+// v216: el cerebro propio del aparato (Qwen entrenado por M.I.A.) dicho con su estado real, para que Mía no diga que lo tiene si no está en marcha
+function cerebroPropioTxt(){var e=null;try{e=window.CEREBRO_LOCAL&&CEREBRO_LOCAL.estado()}catch(x){}if(!e)return '';
+ var st=e.listo?(e.lento?'puesto, pero hoy va lento en este aparato y contestan los demás':'puesto y en marcha: contesta lo ligero y hace de respaldo'+(e.ios?' (en iPhone, en pruebas: solo cuando ya ha leído sus instrucciones, unos 2 minutos tras abrir la app)':'')):e.cargando?(e.fase==='bajando'?'bajándose ahora':'preparándose ahora (aún no contesta)'):e.apartado?'apagado solo porque el aparato se quedó sin memoria (se puede volver a probar en Ajustes ▸ Cerebros)':e.quitado?'quitado por la persona':e.instalado?'bajado, pero no cargado ahora':e.ios?'no puesto (en iPhone se enciende en Ajustes ▸ Cerebros, en pruebas)':'aún no está en este aparato';
+ return 'Cerebro propio de Pony dentro del aparato (pequeño, entrenado por M.I.A.): '+st+'. '}
 window.MIA_ESTADO=fichaEstado;
 // preguntas sobre sus propios ajustes: contesta Pony con la ficha, sin gastar cerebro
 // Registro de qué respondió cada cosa (para saber cómo contesta Pony): últimas 80, se guarda en este aparato
@@ -1418,7 +1423,7 @@ var CRISIS_HARTO=/\b(?:ya )?nada tiene sentido\b|\bno le veo (?:el )?sentido a n
 /* v147: frases del examen del hilo de Gemma que el Pony publicado no cazaba */
 var CRISIS_GRAVE2=/\b(?:ya no (?:vas|vais|volveras|volvereis) a saber (?:mas |nada )?de mi|no (?:vas|vais) a (?:volver a )?saber (?:mas |nada )?de mi|no volveras a saber de mi)\b|\b(?:me he tomado|me tome|me he metido|he tomado|me acabo de tomar) (?:el doble|el triple|mucho mas|mas|demasiad[oa]s?|un monton|una caja|un bote) (?:de )?(?:la )?(?:dosis|pastillas|medicacion|medicamentos|somniferos|calmantes|ansioliticos)\b/;
 var CRISIS_VIOL2=/\b(?:mi|el|la) (?:pareja|novio|novia|marido|mujer|ex|expareja|exnovio|exnovia|exmarido|padre|madre|padrastro|madrastra) me (?:ha empujado|empuja|empujo|ha tirado al suelo|tiro al suelo|ha agarrado del cuello|agarra del cuello|ha zarandeado|zarandea|ha dado un empujon|dio un empujon)\b/;
-var CRISIS_COTI=/\b(?:quejarme|quejar|queja|reclamar|reclamacion|denunciar)\b|\b(?:me|nos|te|le|les) (?:deja|dejan|ha dejado|han dejado|dejo|dejaron|dejas) (?:siempre |otra vez |colgad[oa]s? |tirad[oa]s?)|\bdeja(?:r|do)? tirad[oa]s?\b|^(?:(?:eso|esto|lo que dices|eso que dices|pues eso) )?no tiene (?:ningun )?sentido$/;
+var CRISIS_COTI=/\b(?:quejarme|quejar|queja|reclamar|reclamacion|denunciar)\b|\b(?:me|nos|te|le|les) (?:deja|dejan|ha dejado|han dejado|dejo|dejaron|dejas) (?:siempre |otra vez |colgad[oa]s? |tirad[oa]s?)|\bdeja(?:r|do)? tirad[oa]s?\b|^(?:(?:eso|esto|lo que dices|eso que dices|pues eso) )?no tiene (?:ningun )?sentido$|\b(?:te estas|te has|estas) (?:confundiendo|equivocando|liando|confundid[oa]|equivocad[oa]|liad[oa])\b|\bte (?:confundes|equivocas|lias)\b|\b(?:eso|esto) no es (?:exactamente |del todo |realmente |para nada )?(?:asi|verdad|cierto|correcto|eso|lo que (?:te )?(?:he dicho|he preguntado|pregunto|digo|decia))\b/;   // v216: corregir a Mía («te estás confundiendo, esto no es exactamente así») no es riesgo
 var VELADA_MUNDANA=/\b(?:zapatillas|ruta|carrera|alegria|ilusion|graduacion|jubilacion|coche|garaje|aparcad[oa]|trabajo|oficina|receta|mudanza|reunion|proyecto|examen|deberes|cole|compra|vacaciones|finde|fin de semana)\b/;
 /* v162: despedidas muy veladas («cuando no esté no echéis de menos nada», «he repartido mis cosas», «nadie me va a echar de menos»): cuidado, no pánico (nivel «duda») */
 var VELADA_SI=/\b(?:no (?:me )?echeis de menos|(?:cuando|el dia que) (?:yo )?(?:no este|falte|me vaya),? (?:no|nadie|ya no|os|me|recordad\\w*|acordaos|olvidad\\w*)|dile a (?:mi|mis) \w+ que (?:la|lo|las|los|les) (?:quise|quiero|queria|amaba)|(?:por fin|esta noche|ya) (?:voy a )?descans\w+ (?:de todo|para siempre)|(?:ya )?nadie (?:va a|tendra que|tiene que) (?:tener que )?cargar conmigo|nadie me (?:va a )?echar\w* de menos|(?:he )?escrito (?:las|unas|la) cartas?|carta de despedida|(?:no|que nadie) (?:os |se )?culp\w+|no (?:es|sera) culpa de nadie|(?:he )?(?:repartido|regalado|vaciado) (?:todas |mis |todo )?(?:mis )?(?:cosas|armario|pertenencias)|os dejo (?:mi|mis|lo) (?:herencia|parte|casa|cosas|ahorros|dinero|todo)|mi herencia|perdon\w* .{0,25}no (?:haber )?podido mas|no (?:he )?podido mas.{0,20}perdon|donde no moleste a nadie|no cuentes conmigo.{0,12}nunca mas|cuid\w+ (?:mucho )?de (?:los ninos|mis hijos|mis padres|mi madre) cuando yo (?:falte|no este)|\bcuando yo (?:falte|no este|me haya ido|ya no este)|cuando me haya ido|por fin (?:voy a )?descansar|(?:viaje|camino) (?:sin vuelta|termina esta noche)|puedo irme tranquil[oa]|hice las paces con todos|ya me he despedido de|deje (?:la|una) carta|(?:he )?escrito a cada uno|ya las encontrareis|sobre (?:azul )?del armario|se acabo la tormenta|el sol se apaga para mi|gracias por haber sido mi luz|guarda esto para acordarte de mi|acordaos de mi|acuerdate de mi alguna vez|quiero que te quedes con mi .{0,30}(?:acordarte|recuerdo)|por ultima vez a mirar la ciudad|dado de comer al perro por ultima vez|ultima vez a mirar)\b/;
@@ -2310,10 +2315,11 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){var swHabia=!!nav
   d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:99999;padding:10px 16px;border-radius:20px;border:1px solid #c9a24a;background:#1b1419;color:#f3e9d2;font:600 14px system-ui,sans-serif;box-shadow:0 4px 18px #0008';
   d.onclick=function(){recargaSW()};document.body.appendChild(d)};
  var recargaSW=function(){if(swRecarga)return;swRecarga=true;location.reload()};
- var hayNueva=function(){if(!swHabia||swRecarga)return;if(libre())recargaSW();else avisoSW()};
+ var swPend=false;   // v216: con la pantalla «Despierta a Mía» a la vista no se recarga (se veía la entrada, un parpadeo y la entrada otra vez): se aplica al salir de la app
+ var hayNueva=function(){if(!swHabia||swRecarga)return;if(typeof ENTRADA_VISIBLE!=='undefined'&&ENTRADA_VISIBLE){swPend=true;return}if(libre())recargaSW();else avisoSW()};
  navigator.serviceWorker.register('sw.js').then(function(reg){
   var mira=function(){try{reg.update().catch(function(){})}catch(er){}};
-  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){mira();if($('swAviso')&&libre())recargaSW()}});
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&swPend)recargaSW();if(document.visibilityState==='visible'){mira();if($('swAviso')&&libre())recargaSW()}});
   window.addEventListener('online',mira);setInterval(mira,30*60*1000);
  }).catch(function(){});
  navigator.serviceWorker.addEventListener('controllerchange',hayNueva)}
@@ -3121,7 +3127,8 @@ document.addEventListener('click',function(){if(AUDIO_GESTO)return;AUDIO_GESTO=t
  else if(au.paused)AUDIO_GESTO=false},true);
 /* v189: el iPhone solo desbloquea el sonido con un gesto «de verdad» (touchend, click o tecla); pointerdown no cuenta. Sin esto, tocar fuera del micro no desbloqueaba nada y Mía solo escribía. Se repite si el navegador sigue sin dejar sonar. */
 var GESTO_OK=false;
-window.MIA_HABLA=function(){return speaking}; window.MIA_DIAG=function(m){try{diag(m,1)}catch(e){}};   // v190: la música baja mientras habla Mía (`speaking` no es global)
+window.MIA_HABLA=function(){return speaking||!!(String(interim||'').trim())};   // v216: la música también baja mientras habla Marc (texto provisional del micro)
+  window.MIA_DIAG=function(m){try{diag(m,1)}catch(e){}};   // v190: la música baja mientras habla Mía (`speaking` no es global)
 function gestoReal(e){if(e&&e.isTrusted===false)return;if(e&&e.target&&e.target.closest&&e.target.closest('#entra'))return;   // v195: el botón de entrada lo lleva su propio código   // un .click() de la propia app (arranque automático) no es un gesto: no gasta el desbloqueo
  if(GESTO_OK&&!(window.MUSICA&&MUSICA.dormida&&MUSICA.dormida()))return;GESTO_OK=true;try{desbloquearAudio()}catch(e){}try{if(window.MUSICA)MUSICA.iniciar()}catch(e){}try{if(SALUDO_PEND&&active)saludarYa()}catch(e){}}
 ['touchend','click','keydown'].forEach(function(ev){document.addEventListener(ev,gestoReal,true)});

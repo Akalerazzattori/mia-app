@@ -472,7 +472,7 @@ MEM.listo.then(CUENTA.exigir).then(function () {
       bt.textContent = e.cargando ? 'Bajando…' : e.apartado ? 'Volver a probar' : puesto ? 'Quitar (libera 440 MB)' : 'Probar en este iPhone (440 MB)';
       es.textContent = e.cargando ? (e.fase === 'bajando' ? 'Bajando… ' + pc + ' %' : 'Preparándolo… La primera vez tarda unos 2 minutos; mientras, Pony contesta como siempre.')
         : e.apartado ? 'Se ha apagado solo: el navegador se quedó sin memoria. Puedes volver a probar.'
-        : e.listo ? '✓ Puesto y listo (en pruebas).'
+        : e.listo ? '✓ Puesto y listo (en pruebas).' + (e.lento ? ' Hoy va lento en este aparato: contestan los demás.' : e.contestadas ? ' Respuestas suyas desde que abriste la app: ' + e.contestadas + '.' : ' Desde que abriste la app aún no ha contestado ninguna.')
         : e.instalado ? '✓ Bajado: se carga al abrir la app.'
         : e.error ? '✗ No se ha podido: ' + e.error
         : 'En iPhone y iPad está en pruebas: va más lento y, si el navegador se queda sin memoria, se apaga solo. Mejor con wifi.';
