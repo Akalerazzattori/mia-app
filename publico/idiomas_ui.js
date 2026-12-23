@@ -3,6 +3,82 @@
    No toca la conversación ni los textos legales (Términos, Privacidad, Cookies, «Cómo cuida Mía»: los lleva su propio hilo).
    Tabla: tools/idiomas_frases/pantallas.json (castellano → [català, English]); este archivo se genera con tools/idiomas_faltan.py. */
 window.IDIOMAS_PANTALLAS = {
+"Más información": [
+"Més informació",
+"More info"
+],
+"Mía te contesta en el idioma de la voz.": [
+"La Mia et contesta en l'idioma de la veu.",
+"Mía answers in the voice's language."
+],
+"Que suenen aunque cierres la app.": [
+"Que sonin encara que tanquis l'app.",
+"They ring even if you close the app."
+],
+"Suena un trozo de canción al abrir Mía.": [
+"Sona un tros de cançó en obrir la Mia.",
+"A bit of a song plays when you open Mía."
+],
+"Marca las que quieras. Las tuyas se quedan solo en este aparato.": [
+"Marca les que vulguis. Les teves es queden només en aquest aparell.",
+"Tick the ones you like. Yours stay on this device only."
+],
+"Lo que Mía mira por su cuenta. Apaga los que no quieras.": [
+"El que la Mia mira per ella mateixa. Apaga els que no vulguis.",
+"What Mía checks on her own. Turn off the ones you don't want."
+],
+"Encendido: contesta solo Pony, dentro de este aparato. Nada va a cerebros de fuera.": [
+"Encès: només contesta Pony, dins d'aquest aparell. Res va a cervells de fora.",
+"On: only Pony answers, inside this device. Nothing goes to outside brains."
+],
+"Solo con el candado puesto. Sale solo una frase corta, nunca tu charla.": [
+"Només amb el cadenat posat. Surt només una frase curta, mai la teva conversa.",
+"Only with the padlock on. Only a short phrase leaves, never your chat."
+],
+"Apagado (por defecto): lo de tu salud se queda solo en este aparato.": [
+"Apagat (per defecte): el de la teva salut es queda només en aquest aparell.",
+"Off (default): your health info stays on this device only."
+],
+"Apagado (por defecto): Mía Lab no guarda tus conversaciones.": [
+"Apagat (per defecte): Mía Lab no guarda les teves converses.",
+"Off (default): Mía Lab doesn't keep your conversations."
+],
+"Recomendado: Mía te responde como alguien que te conoce.": [
+"Recomanat: la Mia et respon com algú que et coneix.",
+"Recommended: Mía answers like someone who knows you."
+],
+"Micrófono sin preguntar cada vez.": [
+"Micròfon sense preguntar cada cop.",
+"Microphone without asking every time."
+],
+"En Safari: icono a la izquierda de la dirección ▸ «Ajustes del sitio web» ▸ «Micrófono» ▸ «Permitir».": [
+"A Safari: icona a l'esquerra de l'adreça ▸ «Ajustos del lloc web» ▸ «Micròfon» ▸ «Permet».",
+"In Safari: icon left of the address ▸ “Website Settings” ▸ “Microphone” ▸ “Allow”."
+],
+"En la pantalla de inicio, el iPhone lo pregunta siempre: no se puede cambiar.": [
+"A la pantalla d'inici, l'iPhone ho pregunta sempre: no es pot canviar.",
+"On the Home Screen the iPhone always asks: it can't be changed."
+],
+"¿Mía suena muy bajo o no suena?": [
+"La Mia sona molt baix o no sona?",
+"Is Mía too quiet or silent?"
+],
+"Quita el modo silencio, sube el volumen y dile «no te oigo».": [
+"Treu el mode silenci, puja el volum i digues-li «no et sento».",
+"Turn off silent mode, raise the volume and tell her “I can't hear you”."
+],
+"Denunciar una respuesta.": [
+"Denunciar una resposta.",
+"Report an answer."
+],
+"Toca esa respuesta en la conversación y pulsa": [
+"Toca aquesta resposta a la conversa i prem",
+"Tap that answer in the chat and press"
+],
+"Léelo aquí": [
+"Llegeix-ho aquí",
+"Read it here"
+],
 "Ajustes · M.I.A.": [
 "Ajustos · M.I.A.",
 "Settings · M.I.A."
