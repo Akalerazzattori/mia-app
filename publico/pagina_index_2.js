@@ -3196,7 +3196,8 @@ if(/[?&]emos=1/.test(location.search)){document.body.classList.add('emos');try{$
 var TURNO={me:'',mia:[]},PEGADO=true;
 function burbuja(quien,t,k){var d=document.createElement('div');d.className='b '+quien;d.textContent=t;if(k)d.setAttribute('data-k',k);return d}
 var TURNON=0;
-function turnoMia(t){if(!TURNO)return;t=String(t||'').trim();if(t&&TURNO.mia[TURNO.mia.length-1]!==t){TURNO.mia.push(t);
+function turnoMia(t){if(!TURNO)return;t=String(t||'').trim();if(t&&TURNO.mia[TURNO.mia.length-1]!==t){var prim=!TURNO.mia.length;TURNO.mia.push(t);
+ try{if(window.PONY&&PONY.guardarTurno&&(TURNO.raw||TURNO.me))PONY.guardarTurno(TURNO.raw||TURNO.me,t,TURNO.t0||0,prim)}catch(e){}   // v222: lo que sale en pantalla se guarda en el historial
  // «Ayudar a mejorar a Mía»: solo con ese permiso dado, el turno (lo que dijo la persona y lo que contesta Mía) se apunta para Mía Lab. PONY.mejoraTurno decide (salud, crisis, sin memoria: no)
  try{var PM=window.PONY&&window.PONY.mejoraTurno;if(PM){PM(TURNO._mej?'':(TURNO.env||TURNO.raw||TURNO.me||''),t,TURNO);TURNO._mej=1}}catch(e){}}}
 var ME_VIVO=false,EDIT=false;
