@@ -87,20 +87,21 @@ var PONY = (function () {
     return { cap: cap ? Math.round(cap) : null, minimo: minimo, dias: agot.length, conf: !agot.length ? 'aprendiendo' : (agot.length >= 3 && varia < 0.35 ? 'fiable' : 'aproximada'), suele: suele, hoy: (h[hoy] || {}).ok || 0 };
   }
   function energia() {
-    var e = EST(), t = ahora(), tot = 0, rest = 0, det = {}, sabe = false, vuelve = [];
+    var e = EST(), t = ahora(), tot = 0, rest = 0, det = {}, sabe = false, vuelve = [], sinCap = [];
     CONEX.activos().forEach(function (p) {
       var c = capacidad(p), ag = (e.cool[p] || 0) > t;
       if (p === 'mia') { var cc = window.CUENTA && CUENTA.cerebro(); if (cc) { c.cap = cc.tope; c.hoy = cc.usadas; c.conf = 'fiable'; } }
       ag = ag && ['dia', 'clave', 'roto'].indexOf(e.motivo[p]) >= 0;
       if (ag) vuelve.push(e.cool[p]);
-      c.agotado = ag; det[p] = c;
+      c.agotado = ag; det[p] = c; if (!c.cap && p !== 'pollinations') sinCap.push(CONEX.INFO[p].nombre);   // v228: cerebros que aún no cuentan en el porcentaje
       if (c.cap) { sabe = true; tot += c.cap; rest += ag ? 0 : Math.max(c.hoy >= c.cap ? 1 : 0, c.cap - c.hoy); }
     });
     var ks = Object.keys(det), todos = ks.length > 0 && ks.every(function (p) { return det[p].agotado; });
     var confs = ks.filter(function (p) { return det[p].cap; }).map(function (p) { return det[p].conf; });
-    return { pct: todos ? 0 : (sabe && tot ? Math.round(100 * rest / tot) : null), quedan: sabe ? rest : null,
+    return { pct: todos ? 0 : (sabe && tot && !sinCap.length ? Math.round(100 * rest / tot) : null), quedan: sabe && !sinCap.length ? rest : null,   // v228: si hay un cerebro conectado cuyo cupo aún no se conoce (Gemini), el % no se inventa: «?» hasta que se aprenda (antes solo contaba el cerebro de M.I.A. y la barra saltaba de golpe)
+     
       conf: !confs.length ? 'aprendiendo' : (confs.every(function (x) { return x === 'fiable'; }) ? 'fiable' : 'aproximada'),
-      todos: todos, local: PRIV().local, vuelve: todos && vuelve.length ? horaLocal(Math.min.apply(null, vuelve)) : '', det: det, sin: !ks.length };
+      todos: todos, sinCap: sinCap, local: PRIV().local, vuelve: todos && vuelve.length ? horaLocal(Math.min.apply(null, vuelve)) : '', det: det, sin: !ks.length };
   }
 
   /* ---------- lo personal (solo en este aparato) ---------- */
@@ -393,7 +394,7 @@ var PONY = (function () {
   function recuerdosNube() { return MEM.get('recuerdos_nube', true) !== false; }   // por defecto sí: la memoria es parte de M.I.A. (se puede apagar en Ajustes)
   function orden(solo, texto, web) {
     if (solo) return CONEX.activo(solo) ? [solo] : [];
-    var act = CONEX.activos(), en = energia().det, pref = dificil(texto || '', web) ? BASE : LIGERO;
+    var act = CONEX.activos(), en = energia().det, pref = BASE;   // v228: Gemini (el mejor y con más cupo) primero siempre; antes lo corto iba a Groq/OpenRouter y Gemini quedaba el tercero
     return pref.filter(function (p) { return act.indexOf(p) >= 0; }).sort(function (a, b) {   // primero el que toca por la pregunta; los casi agotados, al final
       if (a === 'pollinations' || b === 'pollinations') return a === 'pollinations' ? 1 : -1;
       var ba = en[a] && en[a].cap && en[a].hoy >= en[a].cap * 0.9 ? 1 : 0, bb = en[b] && en[b].cap && en[b].hoy >= en[b].cap * 0.9 ? 1 : 0;
@@ -556,6 +557,7 @@ var PONY = (function () {
             var hz = r.match(/\[\[\s*haz\s*:\s*([a-z]+)(?:\s+(\d))?\s*\]\]/i);
             if (hz && window.MIA_CUERPO) { var hzN = hz[1].toLowerCase(), hzV = +(hz[2] || 1); setTimeout(function () { try { if (MIA_CUERPO.tiene() && MIA_CUERPO.haz(hzN, hzV)) window.CUERPO_ULT = { acc: hzN, v: hzV, ts: Date.now() }; } catch (e) {} }, 400); }
             // v227: aura galáctica: [[dibuja: gato]] / [[cara: risa]] / [[símbolo: paz]] (como mucho una): no se dice ni se ve, pero se guarda con su sitio en la frase para el aura
+            r = r.replace(/\[{1,2}\s*((?:dibuja|cara|s[ií]mbolo)\s*:\s*[^\]\[]{1,40})\]{1,2}/gi, '[[$1]]');   // v228: el modelo a veces la escribe con un solo corchete
             var dib = r.match(/\[\[\s*(?:dibuja|cara|s[ií]mbolo)\s*:\s*[^\]]{1,40}\]\]/i);
             window.__auraDib = dib ? { m: dib[0], sig: (r.slice(dib.index + dib[0].length).replace(/\[\[[^\]]*\]\]/g, '').trim().split(/\s+/)[0] || '').replace(/[.,;:!?¡¿)("«»]/g, ''), u: r.slice(0, dib.index).replace(/\[\[[^\]]*\]\]/g, '').length / Math.max(1, r.replace(/\[\[[^\]]*\]\]/g, '').length), ts: Date.now() } : null;
             r = r.replace(/\[\[[^\]]*\]\]/g, '');
@@ -656,7 +658,7 @@ var PONY = (function () {
   function estado() {   // para Ajustes: qué le pasa a cada cerebro
     var e = EST(), t = ahora(), out = [];
     CONEX.LISTA.concat(['mia']).forEach(function (p) {
-      var c = CONEX.activo(p), x = e.stats[p] || {}, s = { p: p, nombre: CONEX.INFO[p].nombre, conectado: c, hoy: x.ok || 0, err: x.ult_err || '', espera: '' };
+      var c = CONEX.activo(p), x = e.stats[p] || {}, s = { p: p, nombre: CONEX.INFO[p].nombre, conectado: c, hoy: x.ok || 0, ok: x.ok || 0, e429: x.e429 || 0, otros: x.otros || 0, err: x.ult_err || '', errHace: x.ult_err_t ? Math.max(1, Math.round((t - x.ult_err_t) / 60)) + ' min' : '', espera: '' };
       if ((e.cool[p] || 0) > t) s.espera = 'en pausa hasta las ' + horaLocal(e.cool[p]) + ' (' + ({ dia: 'cupo del día', minuto: 'cupo por minuto', clave: 'clave', roto: 'no responde bien', lento: 'lento' }[e.motivo[p]] || 'fallo') + ')';
       s.cap = capacidad(p); out.push(s);
     });

@@ -89,7 +89,7 @@ var CONEX = (function () {
   function textoFlujo(r) { if (!String(r.texto).trim()) throw new Error('respuesta vacía (fin: ' + (r.fin || '?') + ')'); return r.texto; }
 
   /* ---------- Gemini (Google), con clave ---------- */
-  var NO_BUSCA = '\n\nESTA VEZ NO HAS PODIDO BUSCAR EN INTERNET (el buscador no ha respondido): si piden datos de ahora, di en una frase que no puedes mirarlo en este momento; no los inventes ni prometas buscarlos luego.';
+  var NO_BUSCA = '\n\nESTA VEZ NO HAS PODIDO BUSCAR EN INTERNET (el buscador no ha respondido): si piden datos de ahora, di en una frase que ahora mismo no te ha respondido el buscador y que lo intenten otra vez en un momento (NO digas que no tienes acceso a internet: sí lo tienes); no los inventes ni prometas buscarlos luego.';
   function gemini(sistema, hist, op) {
     var k = clave('gemini'), modelo = op.modelo || 'gemini-flash-latest', sinSis = op.sinSistema;
     sinSis = sinSis || /gemma/.test(modelo);
@@ -138,7 +138,9 @@ var CONEX = (function () {
     var a = new Uint8Array(48); crypto.getRandomValues(a); var ver = b64url(a);
     try { localStorage.setItem('mia_or_ver', ver); } catch (e) {}
     return crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)).then(function (h) {
-      location.href = 'https://openrouter.ai/auth?callback_url=' + encodeURIComponent(vuelta) + '&code_challenge=' + b64url(h) + '&code_challenge_method=S256';
+      var url = 'https://openrouter.ai/auth?callback_url=' + encodeURIComponent(vuelta) + '&code_challenge=' + b64url(h) + '&code_challenge_method=S256';
+      // v228: Ajustes vive en un marco dentro de la app y OpenRouter no se deja abrir en un marco (se quedaba en blanco): se abre en la ventana entera
+      try { window.top.location.href = url; } catch (e) { location.href = url; }
     });
   }
   function orCanjear(code) {
