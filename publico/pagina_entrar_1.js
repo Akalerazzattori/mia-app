@@ -4,14 +4,16 @@
   var $ = function (i) { return document.getElementById(i); }, crear = false;
   function modo(c) {
     crear = c; $('tEntrar').classList.toggle('on', !c); $('tCrear').classList.toggle('on', c);
-    ['filaNombre', 'filaRep', 'filaAcepto', 'filaMejora'].forEach(function (i) { $(i).classList.toggle('oculto', !c); });
+    ['filaNombre', 'filaRep', 'filaAcepto', 'filaSalud', 'filaMejora'].forEach(function (i) { $(i).classList.toggle('oculto', !c); });
     $('boton').textContent = c ? 'Crear cuenta' : 'Entrar'; $('pass').autocomplete = c ? 'new-password' : 'current-password'; $('msg').textContent = '';
     $('olvido').classList.toggle('oculto', c);
   }
   // «Ayudar a mejorar a Mía»: casilla opcional y sin marcar. Con Google se sale de la página y se vuelve: se recuerda solo durante este registro
   function mejoraMarcada() { try { return sessionStorage.getItem('mia_mejora_reg') === '1'; } catch (e) { return false; } }
   $('mejora').onchange = function () { try { sessionStorage.setItem('mia_mejora_reg', this.checked ? '1' : '0'); } catch (e) {} };
-  function irA() { return CUENTA.sincronizar().then(function () { location.replace('./'); }); }
+  // Casilla de salud (RGPD art. 9: explícita y SIN marcar). Con Google se sale de la página: se recuerda solo durante este registro
+  $('salud').onchange = function () { try { sessionStorage.setItem('mia_salud_reg', this.checked ? '1' : '0'); } catch (e) {} };
+  function irA() { try { if (sessionStorage.getItem('mia_salud_reg') === '1') MEM.set('permiso_salud', true); sessionStorage.removeItem('mia_salud_reg'); } catch (e) {} return CUENTA.sincronizar().then(function () { location.replace('./'); }); }
   // Google: entrar o crear la cuenta en un paso
   ACCESO.botonGoogle($('gbtn'), 'entrar').then(function (si) { $('conGoogle').classList.toggle('oculto', !si); });
   // recuperar la contraseña con Google: 1) Google confirma el correo, 2) se elige la contraseña nueva
