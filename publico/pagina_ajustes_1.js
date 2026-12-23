@@ -94,7 +94,7 @@ mirarRocio();
 // v170: UN solo interruptor (antes había dos que eran el mismo al revés: «Modo privado» y «Dejar que Mía pregunte a la nube»).
 // Encendido = solo Pony en este aparato. Apagarlo aquí, leyendo lo que sale a la nube, es dar el permiso de nube (queda con la cuenta).
 function pintarPrivado() { var p = MEM.get('privado', { local: false, sin_memoria: false }) || {}, pn = MEM.get('permiso_nube', null); $('privado').checked = !!p.local || pn === false; $('sinMem').checked = !!p.sin_memoria; $('sinMemW').hidden = !$('privado').checked; pintarBuscaPriv();
-  $('privNota').textContent = !$('privado').checked && pn !== true ? 'Aún no has dicho si Mía puede usar la nube: te lo preguntará la primera vez que la necesite.' : ''; }
+  $('privNota').textContent = !$('privado').checked && pn !== true && CUENTA.invitado() ? 'Aún no has dicho si Mía puede usar la nube: te lo preguntará la primera vez que la necesite.' : ''; }
 function pintarBuscaPriv() { var on = $('privado').checked; $('buscaPrivW').hidden = !on; if (!on) $('buscaPrivAviso').hidden = true; if ($('buscaPrivAviso').hidden) $('buscaPriv').checked = MEM.get('busca_privada', false) === true; }
 // v172: apagado de fábrica; al encender se explica y solo vale con «Sí, activar»
 $('buscaPriv').onchange = function () { if (this.checked) { $('buscaPrivAviso').hidden = false; } else { MEM.set('busca_privada', false); $('buscaPrivAviso').hidden = true; } };

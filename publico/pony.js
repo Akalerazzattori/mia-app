@@ -108,7 +108,9 @@ var PONY = (function () {
   // v150: permisos (Apple 5.1.2(i) y RGPD art. 9). null = aún no ha contestado. En las pruebas automáticas, sí por defecto
   // (salvo localStorage «mia_permiso_prueba»), igual que el tutorial no sale solo.
   function enPrueba() { try { return !!navigator.webdriver && !localStorage.getItem('mia_permiso_prueba'); } catch (e) { return false; } }
-  function permisoNube() { var p = MEM.get('permiso_nube', null); return p === null && enPrueba() ? true : p; }
+  function conCuenta() { try { return !!JSON.parse(localStorage.getItem('mia_sesion') || 'null'); } catch (e) { return false; } }
+  // v225: con cuenta creada (y aceptados Términos y Privacidad, que lo dicen) la nube va permitida de serie; «Solo en mi móvil» o el candado siguen mandando
+  function permisoNube() { var p = MEM.get('permiso_nube', null); return p === null && (enPrueba() || conCuenta()) ? true : p; }
   function permisoSalud() { var p = MEM.get('permiso_salud', null); return p === null && enPrueba() ? true : p === true; }
   // Lo que cuenta de SU salud (física o mental). Sin el permiso de salud, eso se queda en el aparato: no va a la nube, no se sube a la cuenta
   // y no se apunta en la memoria que se sincroniza. Solo frases en primera persona o muy claras: «el médico de cabecera» suelto no cuenta.
