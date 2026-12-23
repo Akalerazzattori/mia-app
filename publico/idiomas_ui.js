@@ -235,6 +235,18 @@ window.IDIOMAS_PANTALLAS = {
 "Mia · només ulls de llum (la d'abans)",
 "Mía · just eyes of light (the original)"
 ],
+"Mía · aura galáctica (nube de luz)": [
+"Mia · aura galàctica (núvol de llum)",
+"Mía · galactic aura (cloud of light)"
+],
+"Qué es el aura galáctica": [
+"Què és l'aura galàctica",
+"What the galactic aura is"
+],
+"Una nube de humo y plasma que ocupa la pantalla y cambia de color y de movimiento con lo que siente Mía, con tu voz y con la suya. Un dedo invisible dibuja gestos en ella (círculos, ochos, corazones…) y tú también puedes mover la nube con el dedo. Solo se carga si la eliges; si tu aparato no puede dibujarla, se queda Maui.": [
+"Un núvol de fum i plasma que ocupa la pantalla i canvia de color i de moviment amb el que sent la Mia, amb la teva veu i amb la seva. Un dit invisible hi dibuixa gestos (cercles, vuits, cors…) i tu també pots moure el núvol amb el dit. Només es carrega si la tries; si el teu aparell no la pot dibuixar, es queda Maui.",
+"A cloud of smoke and plasma that fills the screen and changes colour and movement with what Mía feels, with your voice and hers. An invisible finger draws gestures in it (circles, figure eights, hearts…) and you can move the cloud with your finger too. It only loads if you pick it; if your device can't draw it, Maui stays."
+],
 "Sin memoria:": [
 "Sense memòria:",
 "No memory:"

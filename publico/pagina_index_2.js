@@ -58,7 +58,8 @@ function dyn(T,tl,tr){
 var MAUI=null,MAUI_C=null,MAUI_E='',ENE_MAUI=1;
 /* v118: Maui sale por defecto; quien eligió la de siempre la conserva (guardada como 'mia') */
 var ESPIRITU=false;
-function apariencia(){var a='',l='';try{a=localStorage.getItem('mia_apariencia')||'';l=localStorage.getItem('mia_ligera')||''}catch(e){}
+function apariencia(){var a='',l='',x='';try{a=localStorage.getItem('mia_apariencia')||'';l=localStorage.getItem('mia_ligera')||'';x=localStorage.getItem('mia_aura_sin')||''}catch(e){}
+ if(a==='aura'&&!x&&auraSoporte())return 'aura';   /* v225: Aura galáctica (si el aparato no puede con ella, Maui) */
  if(a!=='maui'&&l==='1')a='mia';   /* v137: si el aparato iba justo con Maui, la cara de ojos (más ligera); si eliges Maui a mano, Maui */
  return a!=='mia'&&window.MAUI?'maui':'mia'}
 /* v137: mide si el aparato mueve a Maui con soltura. Solo si nadie ha elegido apariencia a mano: dos tandas de 4 s por debajo de 20 imágenes por segundo → cara ligera */
@@ -72,7 +73,42 @@ function mideLigera(ts){if(LIGERA.hecho)return;var a='';try{a=localStorage.getIt
   if(LIGERA.malas>=2){LIGERA.hecho=true;try{localStorage.setItem('mia_ligera','1')}catch(e){}diag('Maui iba a '+Math.round(fps)+' imágenes por segundo: pongo la cara ligera.');aplicaApariencia();return}
   if(LIGERA.n>=6){LIGERA.hecho=true;return}}
  requestAnimationFrame(mideLigera)}
+/* ---------- v225: apariencia «Aura galáctica» (aura/index.html en un marco; se habla con postMessage) ----------
+   Solo se baja y se monta cuando se elige: con otra apariencia no existe (ni memoria ni red). Recibe lo mismo que Maui: emoción, si habla y con qué fuerza,
+   si te escucha y cuánto oyes; además el texto de lo que dices y de lo que contesta (para que el dedo fantasma dibuje el gesto que toca). */
+var AURA_F=null,AURA_OK=false,AURA_S={emo:'',habla:false,oye:false},AURA_SOP=null;
+function auraSoporte(){if(AURA_SOP!==null)return AURA_SOP;AURA_SOP=false;
+ try{var c=document.createElement('canvas'),g=c.getContext('webgl2');if(g){AURA_SOP=!!(g.getExtension('EXT_color_buffer_float')||g.getExtension('EXT_color_buffer_half_float'));var x=g.getExtension('WEBGL_lose_context');if(x)x.loseContext()}}catch(e){}
+ return AURA_SOP}
+/* v227: el cerebro de la nube puede pedir UN dibujo con [[dibuja: gato]] (también [[cara: risa]], [[símbolo: paz]]). pony.js la quita del texto que se ve y se dice
+   y deja aquí cuál era y en qué punto de la frase; aquí se vuelve a poner en ese punto, solo para el aura (que la lee y la quita). */
+function auraConMarca(t){var d=window.__auraDib;window.__auraDib=null;
+ if(!d||!AURA_F||Date.now()-d.ts>20000)return t;
+ var i=Math.round(Math.max(0,Math.min(1,d.u))*t.length);var j=t.lastIndexOf(' ',i);i=j>=0&&i-j<12?j+1:i;
+ if(d.sig&&d.sig.length>1){var k=t.toLowerCase().indexOf(d.sig.toLowerCase(),Math.max(0,i-25));if(k<0)k=t.toLowerCase().indexOf(d.sig.toLowerCase());if(k>=0&&(k===0||t.charAt(k-1)===' '))i=k}   /* justo antes de la palabra que sigue a la marca */
+ return t.slice(0,i)+d.m+t.slice(i)}
+function auraEnvia(m){if(!AURA_F||!AURA_F.contentWindow)return;m.aura=1;try{AURA_F.contentWindow.postMessage(m,location.origin)}catch(e){}}
+function auraMonta(){if(AURA_F)return;var f=document.createElement('iframe');f.id='aura';
+ f.title=L('Mía con la apariencia de aura galáctica: una nube de luz que se mueve con lo que dice','La Mia amb l\'aparença d\'aura galàctica: un núvol de llum que es mou amb el que diu','Mía with the galactic aura look: a cloud of light that moves with what she says');
+ f.setAttribute('scrolling','no');f.src='aura/index.html#incrustada';$('stage').appendChild(f);AURA_F=f;AURA_OK=false;AURA_S={emo:'',habla:false,oye:false}}
+function auraQuita(){if(!AURA_F)return;try{AURA_F.src='about:blank'}catch(e){}try{AURA_F.remove()}catch(e){}AURA_F=null;AURA_OK=false}
+window.auraPausa=function(on){if(AURA_F&&AURA_OK)auraEnvia({k:'pausa',on:!!on})};
+window.auraPersona=function(t){if(AURA_F&&AURA_OK)auraEnvia({k:'persona',v:String(t||'')})};
+window.addEventListener('message',function(e){if(e.origin!==location.origin||!AURA_F||e.source!==AURA_F.contentWindow)return;var m=e.data;if(!m||m.aura!==1)return;
+ if(m.k==='listo'){AURA_OK=true;AURA_S={emo:'',habla:false,oye:false}}
+ else if(m.k==='toque'){despiertaPorToque()}
+ else if(m.k==='sin'){try{localStorage.setItem('mia_aura_sin','1')}catch(x){}diag('Aura galáctica: este aparato no la puede dibujar; vuelvo a Maui.');aplicaApariencia()}});
+function puenteAura(){if(!AURA_OK)return;
+ if(AURA_S.emo!==emo){AURA_S.emo=emo;auraEnvia({k:'emo',v:emo})}
+ var habla=!!(talking&&speaking);
+ if(habla!==AURA_S.habla){AURA_S.habla=habla;if(habla&&window.__auraTxt){auraEnvia({k:'texto',v:window.__auraTxt});window.__auraTxt=''}var du=0;try{if(habla&&au&&isFinite(au.duration)&&au.duration>0&&!au.paused)du=au.duration}catch(e){}auraEnvia({k:'habla',on:habla,dur:du})}
+ if(habla)auraEnvia({k:'nivel',v:ta});
+ var oye=active&&!speaking;
+ if(oye){AURA_S.oye=true;auraEnvia({k:'oye',on:true,v:Math.min(1,Math.max(0,level-.02)*3.2)})}else if(AURA_S.oye){AURA_S.oye=false;auraEnvia({k:'oye',on:false})}}
 function aplicaApariencia(){var a=apariencia();
+ if(a==='aura'){if(MAUI){MAUI.pausa(true);MAUI=null;document.body.classList.remove('maui')}
+  document.body.classList.add('aura');if(!AURA_F)auraMonta();else auraPausa(false);return}
+ if(AURA_F){auraQuita();document.body.classList.remove('aura')}
  if(a==='maui'){if(!MAUI_C){MAUI_C=window.MAUI.monta($('maui'),'maui/',{toque:function(q){if(q==='despierta'){despiertaPorToque();return}sfx(SFX[q]?q:'suelta')},espiritu:function(on){ESPIRITU=on;document.body.classList.toggle('espiritu',on);sfx(on?'espiritu':'espirituSe')}});MAUI_C.energia(ENE_MAUI)}
   if(!MAUI){MAUI=MAUI_C;MAUI_E='';document.body.classList.add('maui');MAUI.pausa(false);MAUI.entrada();setTimeout(function(){sfx('aparece')},150)}}
  else if(MAUI){MAUI.pausa(true);MAUI=null;document.body.classList.remove('maui')}}
@@ -134,7 +170,8 @@ function frame(now){
  for(var i=0;i<3;i++)cur.col[i]=lerp(cur.col[i],tg.col[i],k);
  var asleep=emo==='dormida';
  ta=lerp(ta,talking?(ampExt>=0?Math.min(1,ampExt*3):(.35+.65*Math.abs(Math.sin(T*9.3)*Math.sin(T*4.1+1)))):0,1-Math.exp(-dt*18));
- onda(dt);   /* ondas suaves alrededor de la cara cuando habla ella */
+ if(!AURA_F)onda(dt);   /* ondas suaves alrededor de la cara cuando habla ella (con el aura no: ya es luz) */
+ if(AURA_F){puenteAura();requestAnimationFrame(frame);return}   /* v225: con el aura, ni la cara ni Maui se pintan */
  if(MAUI){puenteMaui();if(!ESPIRITU){requestAnimationFrame(frame);return}}   /* v137: con el espíritu a la vista, la cara de siempre también se pinta */   /* v105: con la apariencia Maui, la cara SVG no se pinta */
  nextBlink-=dt;
  if(nextBlink<=0&&!asleep&&emo!=='enamorada'){blinkT=.16;nextBlink=Math.random()<.2?.28:2.4+Math.random()*3.6}
@@ -245,8 +282,8 @@ function fichaEstado(){var ua=navigator.userAgent,v=null;try{v=mejorVoz($('lang'
   app_instalada:inst,navegador:/CriOS|Chrome/.test(ua)&&!/Edg/.test(ua)?'Chrome':/Edg/.test(ua)?'Edge':/Firefox|FxiOS/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'otro',
   idioma:LG(),voz:vozTxt()||(v?v.name+' (voz del aparato)':'la del sistema (no consta cuál)'),
   voces_de_mia:vocesTxt(),
-  apariencia:apariencia()==='maui'?'Maui (robot mascota de cerámica, madera y piedra turquesa)':'la de siempre (ojos de luz)',
-  cuerpo:apariencia()==='maui'?'lleva a Maui: puede saltar, dar vueltas, saludar, bailar, presumir, girarse, enseñar la espalda, levantar los brazos, desaparecer y volver; y la persona puede tocarla (saltito), girarla arrastrando y moverle los brazos':'con la cara de siempre no tiene cuerpo: solo ojos y emociones',
+  apariencia:apariencia()==='aura'?'Aura galáctica (una nube de luz y plasma sin cuerpo)':apariencia()==='maui'?'Maui (robot mascota de cerámica, madera y piedra turquesa)':'la de siempre (ojos de luz)',
+  cuerpo:apariencia()==='aura'?'lleva el aura galáctica: una nube de luz que cambia de color y de movimiento con lo que siente, escucha y dice, y dibuja gestos con un dedo invisible; no tiene cuerpo ni brazos como Maui, pero la persona puede tocar la nube con el dedo y moverla':apariencia()==='maui'?'lleva a Maui: puede saltar, dar vueltas, saludar, bailar, presumir, girarse, enseñar la espalda, levantar los brazos, desaparecer y volver; y la persona puede tocarla (saltito), girarla arrastrando y moverle los brazos':'con la cara de siempre no tiene cuerpo: solo ojos y emociones',
   donde_se_cambia:'Ajustes ⚙ (arriba a la derecha): Personalización (voz, idioma, apariencia, avisos de recordatorios, lo que sé de ti, temas vetados, cómo prefieres que te hable), Tu cuenta, Cerebros y energía (cerebros propios), Conectores, Memoria y datos (🔒 modo privado, sin memoria, salud, copia, borrar), Mía Plus y Ayuda y denuncias',
   la_app:(window.GUIA?GUIA.resumen():''),
   sin_memoria:!!PRIV.sin_memoria,
@@ -333,7 +370,7 @@ function estadoRespuesta(t){var f=fichaEstado();
  // Preguntas sobre la propia Mía (v102): se contestan aquí, nunca se mandan a internet
  if(t.length<90&&/\b(que|quien) (es|son|significa) (el |la |tu )?(mini ?pony|pony)\b|\bque es eso de (mini ?pony|pony)\b/.test(t))return /mini ?pony/.test(t)?L('Pony soy yo en modo básico: lo que sé hacer aquí mismo, en tu aparato, sin gastar nada. La hora, el tiempo, cuentas, recordatorios, música, Wikipedia y charla.','Pony sóc jo en mode bàsic: el que sé fer aquí mateix, al teu aparell, sense gastar res. L\'hora, el temps, comptes, recordatoris, música, Viquipèdia i xerrar.','Pony is me in basic mode: what I can do right here on your device, without spending anything. The time, the weather, maths, reminders, music, Wikipedia and chatting.'):L('Pony es mi forma de pensar: elige qué cerebro de la nube contesta cada pregunta. Cuando no hay ninguno, sigo yo sola con Pony.','Pony és la meva manera de pensar: tria quin cervell del núvol contesta cada pregunta. Quan no n\'hi ha cap, segueixo jo sola amb Pony.','Pony is how I think: it picks which cloud brain answers each question. When there isn\'t one, I carry on by myself with Pony.');
  // v105: apariencia (la de siempre o Maui)
- if(t.length<90&&(/\b(como|donde|puedo|quiero|se puede) (cambio|cambiar|se cambia|pongo|poner|elijo|elegir|ver)\b.*\b(apariencia|aspecto|cara|cuerpo|look|maui)\b/.test(t)||/\bque es maui\b|\bquien es maui\b/.test(t)))return L('Tengo dos apariencias: la de siempre, con ojos de luz, y Maui, un robot de cerámica, madera y piedra turquesa. Se elige en Ajustes ▸ Personalización ▸ Apariencia.','Tinc dues aparences: la de sempre, amb ulls de llum, i Maui, un robot de ceràmica, fusta i pedra turquesa. Es tria a Ajustos ▸ Personalització ▸ Aparença.','I have two looks: the usual one with light eyes, and Maui, a robot made of ceramic, wood and turquoise stone. You choose it in Settings ▸ Personalisation ▸ Appearance.');
+ if(t.length<90&&(/\b(como|donde|puedo|quiero|se puede) (cambio|cambiar|se cambia|pongo|poner|elijo|elegir|ver)\b.*\b(apariencia|aspecto|cara|cuerpo|look|maui|aura)\b/.test(t)||/\bque es maui\b|\bquien es maui\b|\bque es (?:el )?aura\b/.test(t)))return L('Tengo tres apariencias: Maui, un robot de cerámica, madera y piedra turquesa; la de ojos de luz, y el aura galáctica, una nube de luz que se mueve con lo que siento. Se elige en Ajustes ▸ Personalización ▸ Apariencia.','Tinc tres aparences: Maui, un robot de ceràmica, fusta i pedra turquesa; la d\'ulls de llum, i l\'aura galàctica, un núvol de llum que es mou amb el que sento. Es tria a Ajustos ▸ Personalització ▸ Aparença.','I have three looks: Maui, a robot made of ceramic, wood and turquoise stone; the light-eyes one; and the galactic aura, a cloud of light that moves with how I feel. You choose it in Settings ▸ Personalisation ▸ Appearance.');
  if(t.length<90&&/\b(como|donde|puedo) (cambio|cambiar|se cambia|pongo|poner|elijo|elegir) (la |tu |de )?(voz|idioma)\b/.test(t)){ULT_TEMA={n:'voz',ts:Date.now()};return L('En Ajustes ▸ Personalización eliges la voz y el idioma.','A Ajustos ▸ Personalització tries la veu i l\'idioma.','Under Settings ▸ Personalisation you pick the voice and the language.')}
  if(t.length<90&&/\b(darme|doy|dar|me quiero dar|como me doy) de baja\b|\b(borrar|borro|eliminar|elimino|cerrar|cierro|quitar|quito|cancelar|cancelo|anular|anulo) (mi|la) cuenta\b/.test(t))return L('En Ajustes ▸ Tu cuenta tienes «Borrar cuenta». Ojo, que es para siempre. Si solo quieres un descanso, cierra la sesión y ya está.','A Ajustos ▸ El teu compte tens «Esborrar compte». Compte, que és per sempre. Si només vols un descans, tanca la sessió i ja està.','In Settings ▸ Your account there\'s «Delete account». Careful, it\'s forever. If you just want a break, sign out and that\'s it.');
  if(t.length<80&&/^(?:(?:pues|pero|si|vale|oye|mia) )*(?:yo )?(?:tengo|hay) (?:una )?(?:cobertura|wifi|internet|conexion|datos)(?: perfect[oa]| buen[oa]| de sobra| a tope| total)?$/.test(t))return L(navigator.onLine?'Perfecto 🙂 Con eso puedo buscarte lo que quieras: dime «busca en internet…». (Lo que a veces se me acaba es el cerebro grande, que es otra cosa.)':'Pues a mí no me llega internet ahora mismo. Prueba a recargar la página.','Sí, internet n\'hi ha. El que s\'acaba és el cervell gran.','Yes, there\'s internet. What runs out sometimes is the big brain.');
@@ -621,6 +658,7 @@ function say(text,emotion,after,forzar,reanudar){
  if(window.EXPRESIONES&&(forzar||$('lang').value.slice(0,2))==='es')text=EXPRESIONES.voz(text)||text;   // v150: «Mmm» se dice «Hum» (si no, la voz lee la letra «M»), «Wow» → «Guau», «Zzz» → «Ronc, ronc»…
  if(window.CARACTER&&!reanudar&&!forzar&&LG()==='es')try{text=CARACTER.paraVoz(text,'es',ENT0,window.PONY&&window.PONY.prefs&&window.PONY.prefs())}catch(e){}   // CARÁCTER (E1): se oye lo primero, el resto se lee en pantalla
  // Solo habla una frase a la vez: lo que estuviera sonando se corta y sus avisos pendientes quedan anulados
+ window.__auraTxt=auraConMarca(text);   // v227: el aura lee la frase para elegir el gesto del dedo fantasma (y el dibujo que pidió el cerebro, [[dibuja: gato]])
  var my=++SAYN;try{au.onended=au.onerror=null;au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
  $('mia').textContent=ver;if(BOT&&BOT.length){var bx=document.createElement('span');bx.className='accs';BOT.forEach(function(o){var a=document.createElement('a');a.href=o.u;a.target='_blank';a.rel='noopener';a.className='acc';a.textContent=o.t;bx.appendChild(a)});$('mia').appendChild(bx)}
  if(!reanudar)turnoMia(ver);graceUntil=Date.now()+25000;pub({emo:emotion||'hablando',mia:ver});
@@ -2548,8 +2586,10 @@ function pony(raw,tono){
    CUERPO_TXT es lo que leen los cerebros de la nube (pony.js): pueden mover el cuerpo con [[haz: baila]] o [[haz: salta 3]]. */
 var CUERPO_EMO={triste:'triste',tristona:'triste',pena:'triste',contenta:'contenta',contento:'contenta',feliz:'contenta',alegre:'contenta',alegria:'contenta',enfadada:'enfadada',enfadado:'enfadada',enfado:'enfadada',cabreada:'enfadada',cabreado:'enfadada',enojada:'enfadada',enojado:'enfadada',mosqueada:'enfadada',seria:'enfadada',serio:'enfadada',rabia:'enfadada',sorprendida:'sorprendida',sorprendido:'sorprendida',sorpresa:'sorprendida',asustada:'asustada',asustado:'asustada',miedo:'asustada',susto:'asustada',pensativa:'pensando',pensativo:'pensando',pensando:'pensando',cansada:'cansada',cansado:'cansada',sueno:'cansada',enamorada:'enamorada',enamorado:'enamorada',amor:'enamorada',picara:'picara',picaro:'picara',traviesa:'picara',pillina:'picara',curiosa:'curiosa',curioso:'curiosa',llorando:'llorando',lloras:'llorando',llorar:'llorando',riendo:'riendo',risa:'riendo',reir:'riendo',ries:'riendo',dormida:'dormida',dormido:'dormida',duermes:'dormida'};
 var CUERPO_NUM={un:1,una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:5,siete:5,ocho:5,nueve:5,diez:5,mil:5,cien:5};
-var CUERPO_TXT='Puedes llevar dos apariencias: la de siempre (solo ojos de luz, sin cuerpo) o Maui, un robot mascota de cerámica, madera y piedra turquesa con cuerpo y brazos (mira «apariencia» y «cuerpo» en tu estado). Si llevas a Maui y te piden algo con el cuerpo, HAZLO: escribe en tu respuesta la orden [[haz: X]] (o [[haz: X N]] para repetir, N de 1 a 5), una sola vez, y di una frase corta y graciosa sin explicar la técnica. X puede ser: salta, vuelta, saluda, baila, presume (vuelta, brazos arriba y salto: para cuando te dicen algo bonito), algo (algo divertido al azar: para «haz algo»), izquierda, derecha, espalda, brazos, desaparece (vuelves sola al rato) y aparece. Las emociones del principio ([contenta], [triste], [girando], [saludando]…) también se ven en tu cuerpo. Si te dicen que eres guapa, presume; si te dicen que eres fea, contesta con humor y sin enfadarte (puedes darte la vuelta con [[haz: espalda]]). Nunca digas que no puedes moverte llevando a Maui. Si llevas la cara de siempre, no tienes cuerpo: dilo con gracia y explica que con «ponte Maui» (o en Ajustes ▸ Personalización ▸ Apariencia) te sale el cuerpo. La persona también puede tocarte: un toque corto te hace dar un saltito, arrastrarte te gira y te puede mover los brazos con el dedo.';
+var CUERPO_TXT='Puedes llevar tres apariencias: Maui (el predeterminado), la de siempre (solo ojos de luz, sin cuerpo) o el aura galáctica (una nube de luz y plasma que cambia de color y de movimiento con lo que sientes, escuchas y dices; sin cuerpo ni brazos; se elige en Ajustes ▸ Personalización ▸ Apariencia o con «ponte el aura»). La que sigue es Maui:' + ' Maui, un robot mascota de cerámica, madera y piedra turquesa con cuerpo y brazos (mira «apariencia» y «cuerpo» en tu estado). Si llevas a Maui y te piden algo con el cuerpo, HAZLO: escribe en tu respuesta la orden [[haz: X]] (o [[haz: X N]] para repetir, N de 1 a 5), una sola vez, y di una frase corta y graciosa sin explicar la técnica. X puede ser: salta, vuelta, saluda, baila, presume (vuelta, brazos arriba y salto: para cuando te dicen algo bonito), algo (algo divertido al azar: para «haz algo»), izquierda, derecha, espalda, brazos, desaparece (vuelves sola al rato) y aparece. Las emociones del principio ([contenta], [triste], [girando], [saludando]…) también se ven en tu cuerpo. Si te dicen que eres guapa, presume; si te dicen que eres fea, contesta con humor y sin enfadarte (puedes darte la vuelta con [[haz: espalda]]). Nunca digas que no puedes moverte llevando a Maui. Si llevas la cara de siempre o el aura galáctica, no tienes cuerpo: dilo con gracia y explica que con «ponte Maui» (o en Ajustes ▸ Personalización ▸ Apariencia) te sale el cuerpo. La persona también puede tocarte: un toque corto te hace dar un saltito, arrastrarte te gira y te puede mover los brazos con el dedo.';
 window.CUERPO_TXT=CUERPO_TXT;
+/* v227: lo que leen los cerebros de la nube cuando la persona lleva el aura galáctica (pony.js lo añade solo con esa apariencia) */
+window.AURA_TXT='Ahora eres una nube de luz y plasma (aura galáctica) que se mueve con tus emociones y con tu voz, y un dedo invisible dibuja gestos en ella. Puedes pedir que dibuje UNA cosa para expresar lo que dices escribiendo en tu respuesta [[dibuja: gato]] (también [[cara: risa]] o [[símbolo: paz]]) justo ANTES de la palabra que la nombra. Como mucho una marca por respuesta, solo si de verdad ayuda a entenderte o a expresar lo que sientes, y NINGUNA en malas noticias, tristeza, salud, crisis ni temas graves. Nunca hables de la marca ni la expliques. Dibujos: avión, despertador, manzana, bicicleta, pájaro, tarta de cumpleaños, libro, coche, gato, nube, café, perro, carta, pez, flor, guitarra, casa, llave, bombilla, luna, montaña, pizza, arcoíris, estrella, sol, teléfono, tele, árbol, paraguas. Caras: risa, alegre, triste, llorar, sorpresa, enfadada, guiño, corazón, pensar, duda, empollona, nervios, enferma, cantar. Símbolos: amor, alegría, tristeza, pregunta, idea, ayuda, hogar, amigo, familia, hola, adiós, gracias, pensar, música, dormir, comida, agua, sol, tiempo, paz, esperanza, miedo, sorpresa, trabajo, persona. Si la persona te pide un dibujo («dibújame un gato», «pon cara de risa»), hazlo con la marca. Solo se puede dibujar lo de estas listas: si piden otra cosa, dilo con gracia.';
 function cuerpoSabe(){var m=window.MIA_CUERPO&&MIA_CUERPO.tiene();
  return L((m?'Con este cuerpo de Maui ':'Ahora llevo la cara de siempre, solo ojos. Con Maui ')+'sé bailar, saltar (dime cuántas veces), dar vueltas, saludar, enseñarte la espalda, girarme a un lado, levantar los brazos, presumir, esconderme y volver a salir, y hacer algo divertido si me dices «haz algo». Caras también: contenta, triste, enfadada, sorprendida, asustada, enamorada, pícara… Y si me tocas doy un saltito; si me arrastras, me giro.'+(m?'':' Dime «ponte Maui» y me lo pongo.'),
   'Sé ballar, saltar, fer voltes, saludar, ensenyar l\'esquena, aixecar els braços i presumir. Si em toques, faig un saltet.'+(m?'':' Digues «posa\'t Maui».'),
@@ -2575,6 +2615,10 @@ function cuerpo(t){
  if(m&&/^(?:sorprendeme|dame una sorpresa|hazme una sorpresa)$/.test(t))return {r:elige(L(['¡Mira esto! 😄','Ahí va una de las mías 😏'],['Mira això! 😄'],['Watch this! 😄']),'cu_algo'),e:'contenta',acc:'algo'};
  if(m&&/^que (?:mas )?(?:cosas )?(?:sabes|puedes) hacer$/.test(t))return {r:cuerpoSabe()+(PRIV.local&&LG()==='es'?' Y además, aquí mismo: '+nucPuede()+'.':L(' Y además: el tiempo, cuentas, recordatorios, canciones, chistes y charlar.',' I a més: el temps, comptes, recordatoris i xerrar.',' Plus weather, sums, reminders, songs and chat.')),e:'contenta',acc:'saluda'};
  // apariencia de palabra
+ if(R('(?:ponte|pon|cambiate a|cambia a|cambiame a|quiero ver|quiero|activa|sal como|hazte|vuelve a ser|ponme)\\s+(?:la apariencia de |la apariencia |el aspecto de |la cara de |en |como )?(?:el |la |tu )?(?:aura galactica|aura|nebulosa|galaxia|nube galactica|nube de luz)')){
+  if(!auraSoporte())return {r:L('Este aparato no puede dibujar mi aura galáctica; me quedo como estoy.','Aquest aparell no pot dibuixar la meva aura galàctica; em quedo com estic.','This device can\'t draw my galactic aura, so I\'ll stay as I am.'),e:'triste'};
+  try{localStorage.setItem('mia_apariencia','aura');localStorage.removeItem('mia_aura_sin')}catch(e){}aplicaApariencia();
+  return {r:L('Aquí estoy, hecha de luz. ✨ Tócame con el dedo y verás cómo se mueve la nube.','Aquí sóc, feta de llum. ✨ Toca\'m amb el dit i veuràs com es mou el núvol.','Here I am, made of light. ✨ Touch me with your finger and watch the cloud move.'),e:'contenta',hold:2600}}
  if(R('(?:ponte|pon|cambiate a|cambia a|cambiame a|quiero ver a|quiero|activa|sal como|hazte|vuelve a ser|ponme a|ponme el|ponme la)\\s+(?:la apariencia de |el cuerpo de |el aspecto de |la cara de |en )?(?:el |la )?(?:maui|robot|robotito|cuerpo de robot|modo robot|cuerpo)')){
   try{localStorage.setItem('mia_apariencia','maui');localStorage.removeItem('mia_ligera')}catch(e){}aplicaApariencia();
   return {r:L('¡Aquí estoy, con mi cuerpo de Maui! 🤖 Pídeme que baile, que dé una vuelta o que salude.','Aquí sóc, amb el meu cos de Maui! 🤖 Demana\'m que balli, que faci una volta o que saludi.','Here I am, in my Maui body! 🤖 Ask me to dance, spin around or wave.'),e:'contenta',hold:2600}}
@@ -3207,7 +3251,7 @@ function turnoMia(t){if(!TURNO)return;t=String(t||'').trim();if(t&&TURNO.mia[TUR
  try{var PM=window.PONY&&window.PONY.mejoraTurno;if(PM){PM(TURNO._mej?'':(TURNO.env||TURNO.raw||TURNO.me||''),t,TURNO);TURNO._mej=1}}catch(e){}}}
 var ME_VIVO=false,EDIT=false;
 function meVivo(x){if(EDIT)return;ME_VIVO=true;if(!speaking&&($('mia').textContent||'').trim()&&TURNO&&!TURNO.abierto){turnoNuevo('');TURNO.abierto=1}$('me').style.opacity=1;$('me').textContent=x}
-function turnoNuevo(raw){var h=$('hist');if(!TURNO)TURNO={me:'',mia:[]};document.querySelectorAll('.denb').forEach(function(z){z.remove()});
+function turnoNuevo(raw){try{window.auraPersona&&auraPersona(raw)}catch(e){}var h=$('hist');if(!TURNO)TURNO={me:'',mia:[]};document.querySelectorAll('.denb').forEach(function(z){z.remove()});
  if(!TURNO.me&&!TURNO.mia.length){var m0=($('mia').textContent||'').trim();if(m0)TURNO.mia.push(m0)}   // el saludo escrito al abrir
  if(TURNO.me){var by=burbuja('yo',TURNO.me);by.setAttribute('data-raw',TURNO.env||TURNO.raw||'');by.setAttribute('data-desde',TURNO.t0||0);h.appendChild(by)}
  TURNO.mia.forEach(function(t){h.appendChild(burbuja('ella',t))});

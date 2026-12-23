@@ -31,6 +31,8 @@ html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 30%,#24
 #onda{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#face,#maui{position:relative;z-index:1}#halo{display:none}
 #face{width:100%;height:100%}
 #maui{display:none;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}body.maui #face{display:none}body.maui #maui{display:block}
+/* v225: tercera apariencia, «Aura galáctica»: una página aparte (aura/) dentro de un marco; solo se monta si se elige */
+#aura{display:none;position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1;background:#02030a;touch-action:none}body.aura #face,body.aura #maui,body.aura #onda{display:none}body.aura #aura{display:block}
 /* v137: el espíritu de Mía (secreto): con Maui, mantener pulsado en el fondo deja ver detrás, en holograma, la cara de siempre con su boca de ondas */
 body.maui #face{display:block;position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;visibility:hidden;transform:scale(1.4) translateY(-29%);transition:opacity 1.2s ease,visibility 0s 1.2s,transform 1.6s ease;
  filter:blur(.7px) drop-shadow(0 0 14px rgba(94,235,255,.55));-webkit-mask-image:repeating-linear-gradient(to bottom,#000 0 2px,rgba(0,0,0,.45) 2px 4px);mask-image:repeating-linear-gradient(to bottom,#000 0 2px,rgba(0,0,0,.45) 2px 4px)}
@@ -263,7 +265,7 @@ body.kbopen #app{padding-bottom:0}
 <body data-emo="dormida">
 <noscript><div style="position:fixed;inset:0;z-index:99;overflow:auto;background:#0b0d12;color:#e8ecf5;padding:24px;font-family:system-ui,sans-serif;line-height:1.6"><h1>Mía, tu compañera de IA con cara y voz</h1><p>M.I.A. necesita JavaScript para funcionar. Mía es una IA con cara, voz y carácter propio: charla contigo, te recuerda cosas y te avisa. Habla castellano, català y English.</p><p><a style="color:#9db4ff" href="conoce-a-mia">Conoce a Mía</a> · <a style="color:#9db4ff" href="coneix-la-mia">Coneix la Mía</a> · <a style="color:#9db4ff" href="meet-mia">Meet Mía</a> · <a style="color:#9db4ff" href="privacidad">Privacidad</a></p></div></noscript>
 <div id="app">
- <div id="top"><span id="clock" title="MIA">MIA</span><span id="ver">M.I.A. · v226</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube"><s id="rayo"><img class="ico" src="iconos/energia.webp" alt="" draggable="false"></s><i><u id="enef"></u></i><b id="enet">?</b><img id="ponyi" class="ico" src="iconos/pony.webp" alt="Modo básico" draggable="false"></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes"><img class="ico" src="iconos/ajustes.webp" alt="" draggable="false"></button></span></div>
+ <div id="top"><span id="clock" title="MIA">MIA</span><span id="ver">M.I.A. · v227</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube"><s id="rayo"><img class="ico" src="iconos/energia.webp" alt="" draggable="false"></s><i><u id="enef"></u></i><b id="enet">?</b><img id="ponyi" class="ico" src="iconos/pony.webp" alt="Modo básico" draggable="false"></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes"><img class="ico" src="iconos/ajustes.webp" alt="" draggable="false"></button></span></div>
  <div id="stage">
  <canvas id="onda" aria-hidden="true"></canvas>
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
