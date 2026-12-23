@@ -556,6 +556,7 @@ var PONY = (function () {
             var hz = r.match(/\[\[\s*haz\s*:\s*([a-z]+)(?:\s+(\d))?\s*\]\]/i);
             if (hz && window.MIA_CUERPO) { var hzN = hz[1].toLowerCase(), hzV = +(hz[2] || 1); setTimeout(function () { try { if (MIA_CUERPO.tiene() && MIA_CUERPO.haz(hzN, hzV)) window.CUERPO_ULT = { acc: hzN, v: hzV, ts: Date.now() }; } catch (e) {} }, 400); }
             // v227: aura galáctica: [[dibuja: gato]] / [[cara: risa]] / [[símbolo: paz]] (como mucho una): no se dice ni se ve, pero se guarda con su sitio en la frase para el aura
+            r = r.replace(/\[{1,2}\s*((?:dibuja|cara|s[ií]mbolo)\s*:\s*[^\]\[]{1,40})\]{1,2}/gi, '[[$1]]');   // v228: el modelo a veces la escribe con un solo corchete
             var dib = r.match(/\[\[\s*(?:dibuja|cara|s[ií]mbolo)\s*:\s*[^\]]{1,40}\]\]/i);
             window.__auraDib = dib ? { m: dib[0], sig: (r.slice(dib.index + dib[0].length).replace(/\[\[[^\]]*\]\]/g, '').trim().split(/\s+/)[0] || '').replace(/[.,;:!?¡¿)("«»]/g, ''), u: r.slice(0, dib.index).replace(/\[\[[^\]]*\]\]/g, '').length / Math.max(1, r.replace(/\[\[[^\]]*\]\]/g, '').length), ts: Date.now() } : null;
             r = r.replace(/\[\[[^\]]*\]\]/g, '');

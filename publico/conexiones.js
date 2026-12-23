@@ -89,7 +89,7 @@ var CONEX = (function () {
   function textoFlujo(r) { if (!String(r.texto).trim()) throw new Error('respuesta vacía (fin: ' + (r.fin || '?') + ')'); return r.texto; }
 
   /* ---------- Gemini (Google), con clave ---------- */
-  var NO_BUSCA = '\n\nESTA VEZ NO HAS PODIDO BUSCAR EN INTERNET (el buscador no ha respondido): si piden datos de ahora, di en una frase que no puedes mirarlo en este momento; no los inventes ni prometas buscarlos luego.';
+  var NO_BUSCA = '\n\nESTA VEZ NO HAS PODIDO BUSCAR EN INTERNET (el buscador no ha respondido): si piden datos de ahora, di en una frase que ahora mismo no te ha respondido el buscador y que lo intenten otra vez en un momento (NO digas que no tienes acceso a internet: sí lo tienes); no los inventes ni prometas buscarlos luego.';
   function gemini(sistema, hist, op) {
     var k = clave('gemini'), modelo = op.modelo || 'gemini-flash-latest', sinSis = op.sinSistema;
     sinSis = sinSis || /gemma/.test(modelo);
