@@ -375,8 +375,8 @@ function pintarMenu() {
 }
 function pintarPlus() {
   var c = CUENTA.cerebro(), inv = CUENTA.invitado(), ya = MEM.get('plus_aviso', null);
-  $('plusHoy').textContent = c && c.tope ? 'te quedan ' + Math.max(0, c.tope - c.usadas) + ' de ' + c.tope + ' respuestas avanzadas.' : 'no consta.';
-  if (c && c.mes !== undefined && c.mes !== null) $('plusHoy').textContent += ' Este mes llevas el ' + c.mes + ' % de tu cupo de Plus' + (c.mes >= 100 ? ': contesta Pony hasta el día 1.' : '.');   // Plus L1
+  $('plusHoy').textContent = c && c.tope ? 'hoy te quedan ' + Math.max(0, c.tope - c.usadas) + ' de ' + c.tope + ' respuestas avanzadas. Se renuevan cada día: lo que no gastes no se acumula para otro día.' : 'no consta.';
+  if (c && c.mes !== undefined && c.mes !== null) $('plusHoy').textContent += ' Tope mensual de uso razonable: llevas el ' + c.mes + ' %' + (c.mes >= 100 ? '. Contesta Pony hasta el día 1.' : ' (solo importa si te acercas al 100 %).');   // Plus L1
   $('plusAvisar').textContent = inv ? 'Crea tu cuenta primero' : ya ? '✓ Te avisaremos' : 'Avisarme cuando salga';
   $('plusAvisar').disabled = !inv && !!ya;
   if (typeof pintarPago === 'function') pintarPago();
@@ -390,8 +390,8 @@ function pintarPago() {
   $('plusAvisar').hidden = venta || plus;
   $('plusGestion').hidden = !(plus && d.gestion);
   $('plusGestion').onclick = function () { if (d && d.gestion) window.open(d.gestion, '_blank', 'noopener,noreferrer'); };
-  if (plus) $('plusNota').textContent = d.plus_hasta ? 'Mía Plus está activo. Se renueva solo cada mes; si lo cancelas, sigues con Plus hasta ' + new Date(d.plus_hasta * 1000).toLocaleDateString('es') + '.' : 'Mía Plus está activo en tu cuenta.';
-  else if (venta) $('plusNota').textContent = (PAGOS.texto || 'Precio mensual') + ' al mes, IVA incluido. Se renueva cada mes hasta que lo canceles (aquí mismo). Paga Paddle, que se encarga también del IVA y del recibo; Mía no guarda tu tarjeta. Al suscribirte aceptas los Términos (apartado 5) y que Plus empiece ya.';
+  if (plus) $('plusNota').textContent = d.plus_hasta ? 'Mía Plus está activo. Es una suscripción: se cobra y se renueva sola cada mes. Para darte de baja, pulsa «Gestionar o cancelar»: sigues con Plus hasta ' + new Date(d.plus_hasta * 1000).toLocaleDateString('es') + ' y no se cobra más.' : 'Mía Plus está activo en tu cuenta.';
+  else if (venta) $('plusNota').textContent = (PAGOS.texto || 'Precio mensual') + ' al mes, IVA incluido. Es una suscripción: se cobra y se renueva sola cada mes hasta que te des de baja. Puedes cancelar cuando quieras, aquí mismo (Ajustes ▸ Mía Plus ▸ Gestionar o cancelar), y sigues con Plus hasta el final del mes pagado. Paga Paddle, que se encarga también del IVA y del recibo; Mía no guarda tu tarjeta. Al suscribirte aceptas los Términos (apartado 5) y que Plus empiece ya.';
 }
 function esperarPlus(n) {   // el servidor se entera del pago por un aviso de Paddle: se mira cada 3 s hasta 1 minuto
   CUENTA.yo().then(function () { pintarPago(); pintarPlus(); if (CUENTA.datos().plan === 'plus') { $('plusRes').textContent = '✓ ¡Ya tienes Mía Plus!'; return; } if (n > 0) setTimeout(function () { esperarPlus(n - 1); }, 3000); else $('plusRes').textContent = 'Pago recibido. Plus puede tardar unos minutos en aparecer: si no sale, vuelve a abrir Ajustes.'; }, function () {});

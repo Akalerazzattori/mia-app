@@ -85,6 +85,7 @@ html{background:#050305}
 /* v132: encabezado propio — «Mía» con la versión debajo, iconos con la estética de la app y explicaciones al tocar */
 #clock{font-weight:700;letter-spacing:.14em;color:#e8ecff;font-size:15px;text-shadow:0 0 10px rgba(94,235,255,.35)}
 #clock::first-letter{color:var(--c)}
+#plusb{font-size:9px;font-weight:700;letter-spacing:.12em;color:#0b0d12;background:linear-gradient(90deg,#5eebff,#ff7ad9);padding:2px 7px;border-radius:999px;margin-left:8px;vertical-align:middle}#plusb[hidden]{display:none}
 #ver{font-size:0!important;opacity:.4}#ver::after{content:attr(data-v);font-size:9px;letter-spacing:.08em}
 .ic{width:56%;height:56%;display:block;filter:drop-shadow(0 0 4px rgba(94,235,255,.35))}
 #aj,#masb,#pausab{color:var(--c);border-color:rgba(94,235,255,.28);background:radial-gradient(circle at 50% 35%,#1f2a33,#14181f)}
@@ -268,7 +269,7 @@ body.kbopen #app{padding-bottom:0}
 <body data-emo="dormida">
 <noscript><div style="position:fixed;inset:0;z-index:99;overflow:auto;background:#0b0d12;color:#e8ecf5;padding:24px;font-family:system-ui,sans-serif;line-height:1.6"><h1>Mía, tu compañera de IA con cara y voz</h1><p>M.I.A. necesita JavaScript para funcionar. Mía es una IA con cara, voz y carácter propio: charla contigo, te recuerda cosas y te avisa. Habla castellano, català y English.</p><p><a style="color:#9db4ff" href="conoce-a-mia">Conoce a Mía</a> · <a style="color:#9db4ff" href="coneix-la-mia">Coneix la Mía</a> · <a style="color:#9db4ff" href="meet-mia">Meet Mía</a> · <a style="color:#9db4ff" href="privacidad">Privacidad</a></p></div></noscript>
 <div id="app">
- <div id="top"><span id="clock" title="MIA">MIA</span><span id="ver">M.I.A. · v236</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube"><s id="rayo"><img class="ico" src="iconos/energia.webp" alt="" draggable="false"></s><i><u id="enef"></u></i><b id="enet">?</b><img id="ponyi" class="ico" src="iconos/pony.webp" alt="Modo básico" draggable="false"></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes"><img class="ico" src="iconos/ajustes.webp" alt="" draggable="false"></button></span></div>
+ <div id="top"><span id="clock" title="MIA">MIA</span><span id="plusb" title="Tienes Mía Plus" hidden>PLUS</span><span id="ver">M.I.A. · v237</span><span id="ene" title="Energía de hoy: cuánto cupo gratis le queda a su cerebro en la nube"><s id="rayo"><img class="ico" src="iconos/energia.webp" alt="" draggable="false"></s><i><u id="enef"></u></i><b id="enet">?</b><img id="ponyi" class="ico" src="iconos/pony.webp" alt="Modo básico" draggable="false"></span><span id="topr"><span id="status">Micro apagado · pulsa 🎤</span><button id="aj" class="rb chico" title="Ajustes" aria-label="Ajustes"><img class="ico" src="iconos/ajustes.webp" alt="" draggable="false"></button></span></div>
  <div id="stage">
  <canvas id="onda" aria-hidden="true"></canvas>
  <svg id="face" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
@@ -323,6 +324,7 @@ body.kbopen #app{padding-bottom:0}
  </div>
 </div>
 <script src="pagina_index_2.js"></script>
+<script src="pagina_index_3.js"></script>
 </body>
 </html>
 
