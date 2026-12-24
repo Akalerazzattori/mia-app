@@ -298,8 +298,8 @@ function fichaEstado(){var ua=navigator.userAgent,v=null;try{v=mejorVoz($('lang'
   musica:musicaTxt(),
   conexion:navigator.onLine?'con internet':'sin internet',modo_privado:!!PRIV.local}}
 // v224: lo que de verdad hace la música de Mía (para que ningún cerebro diga que «no lleva reproductor» y luego ofrezca botones)
-function musicaTxt(){var n=0;try{n=window.MUSICA?MUSICA.marcadas().length:0}catch(e){}
- return 'Música de Mía: tengo música propia sin derechos (la intro y '+n+' canciones marcadas en este aparato) que suena dentro de la app, con «ponme música» y «una de las tuyas», y órdenes «otra», «para», «sube/baja». Si prefiere una canción o un artista concreto, le dejo un botón para abrirla en YouTube o Spotify (suena allí, no en la app). Nunca digas que no llevas reproductor ni que dependa de un conector.'}
+function musicaTxt(){var n=0,tt='';try{n=window.MUSICA?MUSICA.marcadas().length:0;tt=window.MUSICA?MUSICA.marcadas().map(function(c){return '«'+String(c.titulo).replace(/ · intro de Mía$/,'')+'»'}).join(', '):''}catch(e){}
+ return 'Música de Mía: tengo música propia sin derechos (la intro y '+n+' canciones marcadas en este aparato) que suena dentro de la app, con «ponme música» y «una de las tuyas», y órdenes «otra», «para», «sube/baja». Si prefiere una canción o un artista concreto, le dejo un botón para abrirla en YouTube o Spotify (suena allí, no en la app). Nunca digas que no llevas reproductor ni que dependa de un conector.'+(tt?' Los temas que tienes ahora: '+tt+'. Si te preguntan qué canciones o temas tienes, di sus nombres (no solo cuántos).':'')}
 // Las capas de Mía: lo que sabe decir de sí misma, con datos reales de esta cuenta
 function capasTxt(){var c=null,pro=[],en=null;try{c=window.CUENTA&&CUENTA.cerebro()}catch(e){}try{pro=(window.CONEX&&CONEX.activos()||[]).filter(function(p){return p!=='mia'})}catch(e){}try{en=window.PONY&&PONY.energia&&PONY.energia()}catch(e){}
  return 'Mi cerebro es el conjunto de TRES NIVELES (no digas «tengo tres capas» ni mezcles el cerebro de M.I.A. con el conjunto): '+
@@ -2517,8 +2517,11 @@ var INTENC_X={
 };
 function entender(raw){ // → {id, t (texto limpio), q (es pregunta)}
  var t0=limpia(raw),q=/\?/.test(raw||'')||/^(que|como|cuando|donde|cual|cuanto|quien|por que|qui|com|quan|on|quin|quina|quant|per que|what|how|when|where|which|who|why)\b/.test(t0),t=t0.replace(RELLENO,' ').replace(/\s+/g,' ').trim()||t0;
- for(var i=0;i<INTENC.length;i++){var X=INTENC_X[INTENC[i].id];if(INTENC[i].re.test(t)||INTENC[i].re.test(t0)||(X&&X.test(t0)))return {id:INTENC[i].id,t:t,t0:t0,q:q}}
+ var queja=/\b(no te (he )?(pregunt|pedid)\w*|por que me (dices|das|cuentas|repites)|para que me (dices|das)|a que viene)\b/.test(t0);   // v236: «no te he preguntado la hora, ¿por qué me dices la hora?» no pide la hora
+ for(var i=0;i<INTENC.length;i++){if(queja&&/^(hora|momento|fecha)$/.test(INTENC[i].id))continue;var X=INTENC_X[INTENC[i].id];if(INTENC[i].re.test(t)||INTENC[i].re.test(t0)||(X&&X.test(t0)))return {id:INTENC[i].id,t:t,t0:t0,q:q}}
  var mejor=null,pm=0;INTENC.forEach(function(it){it.ej.forEach(function(e){var p=pareci(t,e);if(p>pm){pm=p;mejor=it.id}})});
+ if(queja&&/^(hora|momento|fecha)$/.test(mejor||''))pm=0;
+ if(/^(hora|momento|fecha)$/.test(mejor||'')&&!/\b(hora|horas|reloj|fecha|dia|hoy|manana|ayer|noche|tarde|mes|ano)\b/.test(t))pm=0;   // v236: «¿qué temas son?» se parecía a «¿qué horas son?»: sin palabra de hora/fecha, el parecido no vale
  return pm>=0.62&&t.length<60?{id:mejor,t:t,t0:t0,q:q,fuzzy:pm}:{id:null,t:t,t0:t0,q:q}}
 function cuentaLarga(raw){   // v153: cuentas de verdad desde la frase original: decimales con coma, paréntesis, varias operaciones y potencias. Sin eval.
  var s=norm(String(raw||'')).replace(/(\d)\.(\d{3})(?!\d)/g,'$1$2').replace(/(\d),(\d)/g,'$1.$2')

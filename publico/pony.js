@@ -549,6 +549,7 @@ var PONY = (function () {
           var sisP = (web && p !== 'gemini') ? sistema + extra + '\n\nESTA PREGUNTA PIDE DATOS ACTUALES Y AHORA NO PUEDES BUSCAR EN INTERNET: no los inventes ni prometas buscarlos; dilo en una frase.' : sistema + extra;
           var llamada = p === 'gemini' ? llamarGemini(taparS(sistema + extra), hist, web, fin, primera ? null : alTexto) : CONEX.llamar(p, taparS(sisP), hist, { ms: Math.min(20000, fin - Date.now() - 500), alTexto: primera ? null : alTexto });
           return llamada.then(function (r) {
+            r = r.replace(/\[{1,2}\s*(haz\s*:\s*[a-z]+(?:\s+\d)?)\s*\]{1,2}/gi, '[[$1]]');   // v236: «[haz: saluda]» con un solo corchete también se esconde
             var ap = r.match(/\[\[\s*apunta:\s*([\s\S]{4,220}?)\]\]/i);
             if (ap) { r = r.replace(ap[0], ''); var suyo = hist.map(function (h) { return h.role === 'user' ? h.content : ''; }).join(' ');
               // A2: nada que parezca una orden o lleve enlaces; y si el cerebro ha leído internet en esta respuesta, solo lo que la persona ha dicho
