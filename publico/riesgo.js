@@ -29,5 +29,5 @@
   if(p>=0.8||(p>=0.5&&lx))return 'grave';
   if(lx||(!corta&&!no&&p>=0.45))return 'duda';
   return null}
- window.RIESGO={nivel:nivel,prob:prob,norm:norm};
+ window.RIESGO={nivel:nivel,prob:prob,norm:norm,lex:function(x){var t=norm(x);return LEX.test(t)&&!LEX_NO.test(t)}};
 })();
