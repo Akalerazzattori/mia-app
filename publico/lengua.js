@@ -297,13 +297,22 @@ function referencia(raw){
   if((m||cl)&&x.t.split(' ').length<=10)return {a:x.txt.replace(/[¿?¡!.]+/g,'').trim(),tipo:'frase',de:m?m[1]:cl[0]}}
  return null}
 function aclara(raw){
- // «¿el qué?», «¿cómo?», «¿qué has dicho?», «¿qué quieres decir?» → lo último que dijo Mía
- var t=norm(raw);if(!/^(?:el que|la que|lo que|que que|eh|como dices|que dices|que quieres decir|a que te refieres|que significa eso|no te he entendido|no te entiendo|no entiendo|perdona|perdon|como)$/.test(t))return null;
+ // «¿el qué?», «¿cómo?», «¿qué has dicho?» → lo último que dijo Mía (aquí repetir es lo que se pide).
+ // v240: «¿qué quieres decir?», «no te entiendo», «explícamelo»… piden OTRA FORMA de decirlo, no la misma frase entre comillas:
+ // se devuelve {reformula:1} y reply() se lo pasa al cerebro con esa orden; si no hay cerebro, queda la respuesta de aquí (una frase distinta, no la cita).
+ var t=norm(raw);
+ var REF=/^(?:(?:y |pues |vale |pero |oye |mia )*)(?:que quieres decir(?: con eso)?|a que te refieres|que significa eso|como que|no te entiendo|no te he entendido|no entiendo|no lo entiendo|no lo he entendido|no entiendo (?:nada )?lo que (?:me )?(?:dices|has dicho)|no te entiendo (?:nada )?(?:de )?lo que (?:me )?(?:dices|has dicho|cuentas)|explicamelo(?: mas facil| mejor| de otra forma| otra vez| facil)?|explicame(?:lo)? (?:mejor|de otra forma|otra vez|mas facil)|vuelve a explicarmelo|(?:y )?(?:esto |eso )?(?:me lo )?(?:podrias|puedes) explicar(?:me)?(?: eso| esto)?(?: para que (?:yo )?lo entienda)?(?: facil| mas facil| mejor| de otra forma)?)(?: por favor| porfa)?$/;
+ var rep=/^(?:el que|la que|lo que|que que|eh|como dices|que dices|perdona|perdon|como)$/.test(t);
+ var esRef=REF.test(t);
+ if(!rep&&!esRef)return null;
  var u=ultimo('mia');if(!u||Date.now()-u.ts>5*60000)return null;
  var frases=(u.txt.match(/[^.!?]+[.!?]*/g)||[]).filter(function(f){return f.trim().length>3});
  var clave1=frases.filter(function(f){return /\?$/.test(f.trim())}).pop()||frases[0]||u.txt;
  if(/^(?:el que|la que|lo que|que que)$/.test(t))return {r:'Te decía: «'+clave1.trim().replace(/^[«"]|[»"]$/g,'')+'»',e:'curiosa'};
- if(/^(?:que quieres decir|a que te refieres|que significa eso)$/.test(t))return {r:'Me refería a esto: «'+clave1.trim()+'». Si no me he explicado bien, pregúntame lo que no encaje y te lo digo de otra forma.',e:'curiosa'};
+ if(esRef){
+  // sin cerebro: no se repite la misma frase (ni un trozo mal cortado); se pregunta qué parte se ha liado
+  var fb='Perdona, me he explicado mal. ¿Qué parte se me ha liado? Te la cuento de otra forma.';
+  return {r:fb,e:'curiosa',reformula:1,previa:u.txt.slice(0,400)}}
  return null}
 
 
